@@ -208,11 +208,18 @@ class GroongaPackageTask < PackagesGroongaOrgPackageTask
   end
 
   def download_packages(target_namespace)
-    super unless target_namespace == :windows
+    if target_namespace == :windows
+      # We don't need to download Windows packages because we use
+      # redirect to GitHub Releases. But we need the current .htaccess
+      # to keep existing redirects.
+      download_htaccess(target_namespace)
+    else
+      super
+    end
   end
 
-  def tag_name
-    "v#{@version}"
+  def tag_name(version=@version)
+    "v#{version}"
   end
 end
 

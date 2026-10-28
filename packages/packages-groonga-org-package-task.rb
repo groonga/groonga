@@ -176,6 +176,186 @@ class PackagesGroongaOrgPackageTask < PackageTask
     end
     desc "Release files for Windows"
     task windows: ["windows:clean"]
+
+    namespace :windows do
+      desc "Move old files on packages.groonga.org to GitHub Releases"
+      task :redirect_to_github do
+        windows_redirect_to_github
+      end
+    end
+  end
+
+  # Returns [[type, name, link_target], ...]. type is "-" for a
+  # regular file and "l" for a symbolic link.
+  def rsync_list(rsync_dir)
+    entries = []
+    output = IO.popen(["rsync", "--list-only", "--links",
+                       "--no-human-readable", "#{rsync_dir}/"],
+                      &:read)
+    raise "failed to list: #{rsync_dir}" unless $?.success?
+    output.each_line do |line|
+      permissions, _size, _date, _time, name = line.chomp.split(" ", 5)
+      type = permissions[0]
+      next unless ["-", "l"].include?(type)
+      name, link_target = name.split(" -> ", 2)
+      entries << [type, name, link_target]
+    end
+    entries
+  end
+
+  def github_release_assets(tag)
+    require "open3"
+    output, error, status =
+      Open3.capture3({"GH_TOKEN" => github_access_token},
+                     "gh", "release", "view", tag,
+                     "--repo", github_repository,
+                     "--json", "assets")
+    unless status.success?
+      return nil if error.include?("release not found")
+      raise "failed to get GitHub Release: #{tag}: #{error}"
+    end
+    JSON.parse(output)["assets"]
+  end
+
+  def github_asset_sha256(asset, download_dir)
+    digest = asset["digest"]
+    return digest.delete_prefix("sha256:") if digest
+    path = "#{download_dir}/github-#{asset["name"]}"
+    sh("curl", "--fail", "--silent", "--show-error", "--location",
+       "--output", path,
+       asset["url"])
+    begin
+      Digest::SHA256.file(path).hexdigest
+    ensure
+      rm_f(path)
+    end
+  end
+
+  # Old Windows files are put on packages.groonga.org. We want to
+  # put them on GitHub Releases to reduce disk usage on
+  # packages.groonga.org like newer Windows files.
+  #
+  # This uploads #{@package}-X.Y.Z-* files on packages.groonga.org to
+  # the corresponding GitHub Release if they don't exist or they are
+  # different, adds Redirect to .htaccess and removes the files from
+  # packages.groonga.org. Symbolic links to the moved files are
+  # replaced with Redirect too.
+  #
+  # Use DRY_RUN=yes to only show what will be done. Use
+  # VERSIONS=X.Y.Z,... to process only the specified versions.
+  def windows_redirect_to_github
+    require "digest/sha2"
+    require "json"
+
+    # Show our messages and outputs of external commands in order
+    # even when stdout isn't a TTY.
+    $stdout.sync = true
+    dry_run = (ENV["DRY_RUN"] == "yes")
+    target_versions = (ENV["VERSIONS"] || "").split(",")
+    url_path_prefix = "/windows/#{@package}"
+    rsync_dir = "#{repository_rsync_base_path}/windows/#{@package}"
+    host, remote_dir = rsync_dir.split(":", 2)
+    work_dir = "#{windows_dir}/tmp/redirect-to-github"
+    rm_rf(work_dir)
+    mkdir_p(work_dir)
+
+    htaccess_path = "#{work_dir}/.htaccess"
+    sh("rsync", "-av", "#{rsync_dir}/.htaccess", htaccess_path)
+    htaccess_content = File.read(htaccess_path)
+    file_pattern = /\A#{Regexp.escape(@package)}-(\d+\.\d+\.\d+)-/
+
+    entries = rsync_list(rsync_dir)
+    redirect_urls = {}
+    entries.each do |type, name, _link_target|
+      next unless type == "-"
+      match_data = file_pattern.match(name)
+      next if match_data.nil?
+      version = match_data[1]
+      next unless target_versions.empty? or target_versions.include?(version)
+
+      tag = tag_name(version)
+      assets = github_release_assets(tag)
+      if assets.nil?
+        puts("create release: #{tag}")
+        unless dry_run
+          sh({"GH_TOKEN" => github_access_token},
+             "gh", "release", "create", tag,
+             "--latest=false",
+             "--notes", "",
+             "--repo", github_repository,
+             "--verify-tag")
+        end
+        assets = []
+      end
+
+      asset = assets.find {|a| a["name"] == name}
+      path = "#{work_dir}/#{name}"
+      if asset.nil? and dry_run
+        puts("upload: #{name}: missing")
+      else
+        sh("rsync", "-av", "#{rsync_dir}/#{name}", path)
+        begin
+          if asset.nil?
+            puts("upload: #{name}: missing")
+            need_upload = true
+          elsif github_asset_sha256(asset, work_dir) !=
+                Digest::SHA256.file(path).hexdigest
+            puts("upload: #{name}: different")
+            need_upload = true
+          else
+            puts("same: #{name}")
+            need_upload = false
+          end
+          if need_upload and not dry_run
+            sh({"GH_TOKEN" => github_access_token},
+               "gh", "release", "upload", tag, path,
+               "--clobber",
+               "--repo", github_repository)
+          end
+        ensure
+          rm_f(path)
+        end
+      end
+      redirect_urls[name] =
+        "https://github.com/#{github_repository}/releases/download/" +
+        "#{tag}/#{name}"
+    end
+    entries.each do |type, name, link_target|
+      next unless type == "l"
+      redirect_url = redirect_urls[File.basename(link_target)]
+      next if redirect_url.nil?
+      puts("symbolic link: #{name} -> #{link_target}")
+      redirect_urls[name] = redirect_url
+    end
+    return if redirect_urls.empty?
+
+    # Don't add Redirect for paths that already have Redirect such as
+    # groonga-latest-x64-vs2022.zip. The existing Redirect is newer than
+    # the symbolic link on packages.groonga.org.
+    redirected_paths = []
+    htaccess_content.each_line do |line|
+      directive, path, = line.split(" ", 3)
+      redirected_paths << path if directive == "Redirect"
+    end
+    File.open(htaccess_path, "a") do |htaccess|
+      htaccess.puts unless htaccess_content.empty? or
+                           htaccess_content.end_with?("\n")
+      redirect_urls.each do |name, redirect_url|
+        path = "#{url_path_prefix}/#{name}"
+        next if redirected_paths.include?(path)
+        htaccess.puts("Redirect #{path} #{redirect_url}")
+      end
+    end
+    if dry_run
+      puts("Updated .htaccess: #{htaccess_path}")
+      return
+    end
+    # Update .htaccess before we remove files to avoid 404.
+    sh("rsync", "-av", htaccess_path, "#{rsync_dir}/.htaccess")
+    redirect_urls.keys.each_slice(100) do |names|
+      sh("ssh", host,
+         "rm", "-f", *names.collect {|name| "#{remote_dir}/#{name}"})
+    end
   end
 
   def docker_image(os, architecture)
@@ -203,7 +383,7 @@ class PackagesGroongaOrgPackageTask < PackageTask
   end
 
   def github_access_token
-    ENV["GITHUB_ACCESS_TOKEN"]
+    ENV["GITHUB_ACCESS_TOKEN"] || ENV["GH_TOKEN"]
   end
 
   def detect_built_package_url_github_actions(target_namespace,
@@ -326,9 +506,15 @@ class PackagesGroongaOrgPackageTask < PackageTask
       end
     end
 
+    download_htaccess(target_namespace)
+  end
+
+  def download_htaccess(target_namespace)
     case target_namespace
     when :source, :windows
       return unless use_packages_groonga_org?(target_namespace)
+      repositories_dir = download_repositories_dir(target_namespace)
+      mkdir_p(repositories_dir)
       rsync_dir =
         "#{repository_rsync_base_path}/#{target_namespace}/#{@package}/"
       sh("rsync",
@@ -354,11 +540,19 @@ class PackagesGroongaOrgPackageTask < PackageTask
       else
         htaccess_content = ""
       end
+      targets = __send__("#{target_namespace}_targets")
+      latest_targets = targets.collect do |target|
+        "/#{target_namespace}/#{@package}/#{target.gsub(@version, "latest")}"
+      end
       File.open(htaccess_path, "w") do |htaccess|
         htaccess_content.each_line do |line|
-          htaccess.puts(line) unless line.include?("-latest")
+          # Keep Redirect for old -latest files such as
+          # groonga-latest-x64-vs2019.zip.
+          _, redirect_target, = line.split(" ", 3)
+          redirect_target = redirect_target&.delete_suffix(".asc")
+          htaccess.puts(line) unless latest_targets.include?(redirect_target)
         end
-        __send__("#{target_namespace}_targets").each do |target|
+        targets.each do |target|
           redirect_url = built_package_url(target_namespace, target)
           [
             target,
@@ -376,8 +570,8 @@ class PackagesGroongaOrgPackageTask < PackageTask
     end
   end
 
-  def tag_name
-    @version
+  def tag_name(version=@version)
+    version
   end
 
   def release(target_namespace)
