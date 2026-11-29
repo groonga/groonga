@@ -3059,7 +3059,7 @@ grn_io_path_get_size_local(grn_ctx *ctx,
 {
   struct stat s;
   if (stat(path, &s) != 0) {
-    SERR("%s failed to get size: <%s>", tag, path);
+    ERRNO_ERR("%s failed to get size: <%s>", tag, path);
     return ctx->rc;
   }
   *size = (uint64_t)(s.st_size);
@@ -3083,7 +3083,10 @@ grn_io_path_rename_local(grn_ctx *ctx,
                          const char *tag)
 {
   if (rename(old_path, new_path) != 0) {
-    SERR("%s failed to rename path: <%s> -> <%s>", tag, old_path, new_path);
+    ERRNO_ERR("%s failed to rename path: <%s> -> <%s>",
+              tag,
+              old_path,
+              new_path);
     return ctx->rc;
   }
   return GRN_SUCCESS;
@@ -3205,7 +3208,7 @@ grn_io_warm_path(grn_ctx *ctx, grn_io *io, const char *path)
 {
   FILE *input = grn_fopen(path, "rb");
   if (!input) {
-    SERR("[io][warm] failed to open a file: <%s>", path);
+    ERRNO_ERR("[io][warm] failed to open a file: <%s>", path);
     return false;
   }
 
