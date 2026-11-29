@@ -1769,7 +1769,7 @@ grn_io_lock(grn_ctx *ctx, grn_io *io, int timeout)
     const grn_io_file_operations *operations = grn_io_get_file_operations();
     if (operations->sync_lock && operations->sync_lock(ctx, io) == -1) {
       GRN_ATOMIC_ADD_EX(io->lock, -1, lock);
-      SERR("[io][lock] failed to write lock marker: <%s>", io->path);
+      ERRNO_ERR("[io][lock] failed to write lock marker: <%s>", io->path);
       return ctx->rc;
     }
     return GRN_SUCCESS;
@@ -2627,7 +2627,7 @@ grn_io_file_close_posix(grn_ctx *ctx, fileinfo *fi)
 {
   if (fi->fd != -1) {
     if (grn_close(fi->fd) == -1) {
-      SERR("close");
+      ERRNO_ERR("close");
       return ctx->rc;
     }
     fi->fd = -1;
@@ -2670,11 +2670,11 @@ grn_io_file_write_back_emulation(grn_ctx *ctx, void *start, size_t length)
   }
   if (grn_mmap_emulation_pwrite(header->fd, start, length, header->offset) ==
       -1) {
-    SERR("[io][mmap][emulation] pwrite(%d,%" GRN_FMT_SIZE ",%" GRN_FMT_INT64D
-         ") failed",
-         header->fd,
-         length,
-         header->offset);
+    ERRNO_ERR("[io][mmap][emulation] pwrite(%d,%" GRN_FMT_SIZE
+              ",%" GRN_FMT_INT64D ") failed",
+              header->fd,
+              length,
+              header->offset);
     return -1;
   }
   return 0;
@@ -2746,13 +2746,14 @@ grn_io_file_map_emulation(grn_ctx *ctx,
       int64_t tail = offset + (int64_t)length;
       fd = fi->fd;
       if (fstat(fd, &s) == -1) {
-        SERR("[io][mmap][emulation] fstat(%d) failed", fd);
+        ERRNO_ERR("[io][mmap][emulation] fstat(%d) failed", fd);
         return NULL;
       }
       if (s.st_size < tail && ftruncate(fd, tail) == -1) {
-        SERR("[io][mmap][emulation] ftruncate(%d,%" GRN_FMT_INT64D ") failed",
-             fd,
-             tail);
+        ERRNO_ERR("[io][mmap][emulation] ftruncate(%d,%" GRN_FMT_INT64D
+                  ") failed",
+                  fd,
+                  tail);
         return NULL;
       }
       file_size = (int64_t)(s.st_size);
@@ -2777,11 +2778,11 @@ grn_io_file_map_emulation(grn_ctx *ctx,
     if (!is_zero) {
       ssize_t r = grn_mmap_emulation_pread(fd, res, length, offset);
       if (r == -1) {
-        SERR("[io][mmap][emulation] pread(%d,%" GRN_FMT_SIZE ",%" GRN_FMT_INT64D
-             ") failed",
-             fd,
-             length,
-             offset);
+        ERRNO_ERR("[io][mmap][emulation] pread(%d,%" GRN_FMT_SIZE
+                  ",%" GRN_FMT_INT64D ") failed",
+                  fd,
+                  length,
+                  offset);
         GRN_FREE(header);
         return NULL;
       }
@@ -2827,7 +2828,7 @@ grn_io_file_sync_file_emulation(grn_ctx *ctx, fileinfo *fi)
   int r = fsync(fi->fd);
 #  endif
   if (r == -1) {
-    SERR("[io][mmap][emulation] failed to sync file: <%s>", fi->path);
+    ERRNO_ERR("[io][mmap][emulation] failed to sync file: <%s>", fi->path);
     return r;
   }
   return 0;
@@ -2887,7 +2888,7 @@ grn_io_file_map_mmap(grn_ctx *ctx,
       fd = fi->fd;
       if ((fstat(fd, &s) == -1) ||
           (s.st_size < tail && ftruncate(fd, tail) == -1)) {
-        SERR("fstat");
+        ERRNO_ERR("fstat");
         return NULL;
       }
       flags = MAP_SHARED;
@@ -2928,7 +2929,7 @@ grn_io_file_touch_mmap(grn_ctx *ctx, fileinfo *fi)
     time_specs[1] = time_specs[0];
     r = grn_futimens(fi->fd, time_values, time_specs);
     if (r == -1) {
-      SERR("%s failed: <%d>", grn_futimens_name, fi->fd);
+      ERRNO_ERR("%s failed: <%d>", grn_futimens_name, fi->fd);
     }
   }
 
@@ -2940,7 +2941,7 @@ grn_io_file_sync_mmap(grn_ctx *ctx, fileinfo *fi, void *start, size_t length)
 {
   int r = msync(start, length, MS_SYNC);
   if (r == -1) {
-    SERR("msync");
+    ERRNO_ERR("msync");
     return r;
   }
 
@@ -2962,7 +2963,7 @@ grn_io_file_sync_file_mmap(grn_ctx *ctx, fileinfo *fi)
 {
   int r = fdatasync(fi->fd);
   if (r == -1) {
-    SERR("fdatasync failed: <%s>", fi->path);
+    ERRNO_ERR("fdatasync failed: <%s>", fi->path);
     return r;
   }
 
@@ -2979,10 +2980,10 @@ grn_io_file_unmap_mmap(
   if (res == 0) {
     mmap_size -= length;
   } else {
-    SERR("munmap(%p,%" GRN_FMT_LLU ") failed <%" GRN_FMT_LLU ">",
-         start,
-         (unsigned long long int)length,
-         (unsigned long long int)mmap_size);
+    ERRNO_ERR("munmap(%p,%" GRN_FMT_LLU ") failed <%" GRN_FMT_LLU ">",
+              start,
+              (unsigned long long int)length,
+              (unsigned long long int)mmap_size);
   }
   return res;
 }
@@ -2994,7 +2995,7 @@ grn_io_file_read_posix(
 {
   ssize_t r = pread(fi->fd, buf, count, offset);
   if (r == -1) {
-    SERR("pread");
+    ERRNO_ERR("pread");
     return ctx->rc;
   }
   if ((size_t)r != count) {
@@ -3014,7 +3015,7 @@ grn_io_file_write_posix(
 {
   ssize_t r = pwrite(fi->fd, buf, count, offset);
   if (r == -1) {
-    SERR("pwrite");
+    ERRNO_ERR("pwrite");
     return ctx->rc;
   }
   if ((size_t)r != count) {
@@ -3033,7 +3034,7 @@ grn_io_file_get_size_posix(grn_ctx *ctx, fileinfo *fi, uint64_t *size)
 {
   struct stat st;
   if (fstat(fi->fd, &st) == -1) {
-    SERR("fstat(<%s>) failed", fi->path);
+    ERRNO_ERR("fstat(<%s>) failed", fi->path);
     return ctx->rc;
   }
   *size = (uint64_t)(st.st_size);
