@@ -1,0 +1,11 @@
+normalize \
+  'NormalizerHTML' \
+  "<p>1 < 2 and 3 > 2</p>"
+
+normalize \
+  'NormalizerHTML' \
+  "a <= b, I <3 Groonga"
+
+normalize \
+  'NormalizerHTML' \
+  "x <"

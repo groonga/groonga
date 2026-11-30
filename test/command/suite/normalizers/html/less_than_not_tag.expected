@@ -1,0 +1,6 @@
+normalize   'NormalizerHTML'   "<p>1 < 2 and 3 > 2</p>"
+[[0,0.0,0.0],{"normalized":"1 < 2 and 3 > 2","types":[],"checks":[]}]
+normalize   'NormalizerHTML'   "a <= b, I <3 Groonga"
+[[0,0.0,0.0],{"normalized":"a <= b, I <3 Groonga","types":[],"checks":[]}]
+normalize   'NormalizerHTML'   "x <"
+[[0,0.0,0.0],{"normalized":"x <","types":[],"checks":[]}]

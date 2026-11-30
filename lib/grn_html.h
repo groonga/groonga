@@ -39,6 +39,8 @@ grn_html_expand_named_char_ref(grn_ctx *ctx,
                                grn_obj *buffer,
                                const char *name,
                                size_t length);
+bool
+grn_html_is_tag_open(const char *next, const char *end);
 
 #ifdef __cplusplus
 }

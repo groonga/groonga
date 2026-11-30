@@ -226,7 +226,8 @@ html_extract_raw(grn_ctx *ctx,
         }
         break;
       default:
-        if ((options->remove_tag || use_selector) && *current == '<') {
+        if ((options->remove_tag || use_selector) && *current == '<' &&
+            grn_html_is_tag_open(current + 1, end)) {
           state = GRN_HTML_STATE_IN_TAG;
           start_tag = current;
           processed = true;
