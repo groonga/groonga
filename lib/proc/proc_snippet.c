@@ -115,10 +115,12 @@ snippet_exec(grn_ctx *ctx,
       if (rc != GRN_SUCCESS) {
         continue;
       }
-      grn_strncat(GRN_TEXT_VALUE(&snippet_buffer),
-                  GRN_BULK_WSIZE(&snippet_buffer),
-                  suffix,
-                  suffix_length);
+      if (suffix_length > 0) {
+        grn_strncat(GRN_TEXT_VALUE(&snippet_buffer),
+                    GRN_BULK_WSIZE(&snippet_buffer),
+                    suffix,
+                    suffix_length);
+      }
       grn_vector_add_element(ctx,
                              snippets,
                              GRN_TEXT_VALUE(&snippet_buffer),
