@@ -2677,7 +2677,8 @@ grn_ja_ensure_partition(grn_ctx *ctx, grn_ja *ja)
 {
   if (grn_ja_is_partitioning_available(ja)) {
     if (grn_ja_is_full(ja)) {
-      ; // TODO: implement ensuring partition map and create a new partition
+      /* TODO: Implement ensuring the partition map and creating a new
+       * partition. */
     }
   }
   return ja;
