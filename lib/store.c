@@ -2647,8 +2647,10 @@ grn_ja_max_n_ginfo_segments(grn_ja *ja)
    * "(GRN_ID_MAX / grn_ja_n_garbages_in_a_segment)"
    * + ja->header->n_element_variations (the number of variations).
    */
-  uint32_t grn_ja_n_max_released_chunk = GRN_ID_MAX;
-  return ((grn_ja_n_max_released_chunk / grn_ja_n_garbages_in_a_segment) +
+  /* The upper bound of the number of ginfo records is the maximum number of
+   * records. */
+  uint32_t n_max_ginfo_records = GRN_ID_MAX;
+  return ((n_max_ginfo_records / grn_ja_n_garbages_in_a_segment) +
           ja->header->n_element_variations);
 }
 
