@@ -2596,6 +2596,13 @@ grn_ja_find_free_segment(grn_ja *ja)
  * (the number of max segments - the number of maximum GINFO segments).
  *
  * This function calculates and returns the number of maximum GINFO segments.
+ *
+ * Note that this is a fixed worst-case reservation, not a dynamic one. The
+ * worst case costs only about 3.1% (2,062 out of 65,536 segments) of a
+ * partition. Reserving GINFO space dynamically (e.g. per new CHUNK segment,
+ * proportional to its slot size) can reduce that cost, but it makes the
+ * implementation more complex. There is no partitioning mechanism yet, so we
+ * start from this simple fixed reservation to build the foundation first.
  */
 static inline uint32_t
 grn_ja_max_n_ginfo_segments(grn_ja *ja)
@@ -2608,7 +2615,13 @@ grn_ja_max_n_ginfo_segments(grn_ja *ja)
    *
    * The reasons are as follows:
    *
-   * The maximum number of items that can be registered in ginfo is GRN_ID_MAX.
+   * The maximum number of items that can be registered in ginfo is
+   * GRN_ID_MAX. Freed slots of deleted records are bounded by the number of
+   * stored records (GRN_ID_MAX). Updated records can free more than one slot
+   * over time, but that excess stays near JA_N_GARBAGES_TH per variation
+   * because a new chunk allocation reuses a freed slot once the number of
+   * garbages exceeds the threshold. The tail segments counted below absorb
+   * that excess.
    * The maximum number of ginfo that can be registered in a GINFO segment is
    * grn_ja_n_garbages_in_a_segment.
    *
@@ -2661,7 +2674,13 @@ grn_ja_is_full(grn_ja *ja)
 
   /* "full" means the number of free segments no longer exceeds the number of
    * segments reserved for GINFO. Stop counting once one more free segment
-   * than the reservation is found, because the ja is not full then. */
+   * than the reservation is found, because the ja is not full then.
+   *
+   * Cost: this scans up to grn_ja_n_data_segments (65,536) segment infos and
+   * is called for each set_value() on a large scalar column. The early exit
+   * above keeps the cost low unless the ja is nearly full. We don't cache the
+   * number of free segments in the header to keep the implementation simple
+   * while there is no partitioning mechanism. */
   for (seg = 0; seg < grn_ja_n_data_segments; seg++) {
     if (SEGMENT_INFO_AT(ja, seg) == 0) {
       if (++n_free_segments > n_reserved_segments) {
