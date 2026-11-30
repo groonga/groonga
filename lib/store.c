@@ -2642,13 +2642,14 @@ grn_ja_max_n_ginfo_segments(grn_ja *ja)
 static inline bool
 grn_ja_is_partitioning_available(grn_ja *ja)
 {
-  if ((ja->header->flags & GRN_OBJ_COLUMN_LARGE) && (ja->io->path[0] != '\0')) {
-    if ((ja->header->flags & GRN_OBJ_COLUMN_TYPE_MASK) ==
-        GRN_OBJ_COLUMN_SCALAR) {
-      return true;
-    }
+  if (!(ja->header->flags & GRN_OBJ_COLUMN_LARGE)) {
+    return false;
   }
-  return false;
+  if (ja->io->path[0] == '\0') {
+    return false;
+  }
+  return (ja->header->flags & GRN_OBJ_COLUMN_TYPE_MASK) ==
+         GRN_OBJ_COLUMN_SCALAR;
 }
 
 static inline bool
