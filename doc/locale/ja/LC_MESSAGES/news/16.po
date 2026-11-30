@@ -179,6 +179,27 @@ msgstr "クラッシュリカバリーの準備ができなかった場合でも
 msgid "Groonga reports an error and stops removing the object in this case now."
 msgstr "エラーを報告してオブジェクトの削除を中止するようにしました。"
 
+msgid "Fixed a bug that storing an invalid JSON array text into a text vector column might leak memory and break the value"
+msgstr "不正なJSON配列のテキストをテキストのベクターカラムに格納したときにメモリリークが発生したり、値が壊れたりする問題を修正"
+
+msgid "Groonga parses a text as a JSON array when it stores the text into a text vector column such as `Vector<ShortText>`. It stores the whole text as the only element when it fails to parse the text as a JSON array."
+msgstr "Groongaは`Vector<ShortText>`のようなテキストのベクターカラムへテキストを格納するとき、そのテキストをJSON配列として解析します。JSON配列として解析できなかった場合は、テキスト全体を一つの要素として格納します。"
+
+msgid "Groonga might leak memory of the previously stored value in this case because it reused the internal buffer without releasing the value. Groonga might also store broken elements for a partially invalid JSON array such as `[\"ok\", invalid]` because it didn't reset partially parsed elements."
+msgstr "このとき、Groongaは内部のバッファーを以前の値を解放せずに再利用していたため、以前に格納されていた値のメモリをリークする可能性がありました。また、`[\"ok\", invalid]`のようにJSON配列として部分的にしか解析できなかったテキストでは、途中で解析できた要素をリセットしていなかったため、壊れた要素を格納する可能性がありました。"
+
+msgid "Groonga releases the previously stored value and resets partially parsed elements now. Groonga also copies the text into its own buffer instead of referring to the original text now."
+msgstr "Groongaは以前に格納されていた値を開放し、途中で解析できた要素をリセットするようにしました。また、元のテキストを参照するのではなく、テキストをGroonga自身のバッファーへコピーするようにしました。"
+
+msgid "[GH-3085](https://github.com/groonga/groonga/pull/3085) Patch by YOLOW92."
+msgstr "[GH-3085](https://github.com/groonga/groonga/pull/3085) YOLOW92さんのパッチ。"
+
+msgid "[Windows] Fixed wrong error messages of some file operations"
+msgstr "[Windows] 一部のファイル操作のエラーメッセージが誤っていた問題を修正"
+
+msgid "Groonga reported `GetLastError()` as the error of `stat()`, `rename()` and `grn_fopen()` on Windows. They set `errno` instead of the last error. So the error messages were wrong. Groonga reports `errno` for them now."
+msgstr "GroongaはWindowsで`stat()`、`rename()`と`grn_fopen()`のエラーとして`GetLastError()`を報告していました。これらの関数は最後のエラーではなく`errno`を設定するため、エラーメッセージが誤っていました。これらの関数については`errno`を報告するようにしました。"
+
 msgid "[WASI] Ensured that flush writes changes to the storage"
 msgstr "[WASI] フラッシュで変更を確実にストレージへ書き込むように変更"
 
@@ -196,6 +217,9 @@ msgstr "aqazreeさん"
 
 msgid "chan-mai"
 msgstr "chan-maiさん"
+
+msgid "YOLOW92"
+msgstr "YOLOW92さん"
 
 msgid "Release 16.1.5 - 2026-10-29"
 msgstr "16.1.5リリース - 2026-10-29"
