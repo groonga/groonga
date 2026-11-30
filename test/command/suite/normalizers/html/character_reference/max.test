@@ -1,0 +1,8 @@
+# U+10FFFF is the largest valid code point
+normalize \
+  'NormalizerHTML' \
+  "&#x10FFFF;"
+
+normalize \
+  'NormalizerHTML' \
+  "&#1114111;"

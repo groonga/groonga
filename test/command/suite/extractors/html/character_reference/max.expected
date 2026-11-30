@@ -1,0 +1,4 @@
+extract   --extractors 'ExtractorHTML'   --value "&#x10FFFF;"
+[[0,0.0,0.0],{"extracted":"􏿿"}]
+extract   --extractors 'ExtractorHTML'   --value "&#1114111;"
+[[0,0.0,0.0],{"extracted":"􏿿"}]
