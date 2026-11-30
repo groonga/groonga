@@ -2598,12 +2598,13 @@ grn_ja_find_free_segment(grn_ja *ja)
  * This function calculates and returns the number of maximum GINFO segments.
  */
 static inline uint32_t
-grn_ja_n_maximum_ginfo_segments(grn_ja *ja)
+grn_ja_max_n_ginfo_segments(grn_ja *ja)
 {
   /*
    * The maximum number of GINFO segments is estimated using the following
    * formula:
-   *   "(GRN_ID_MAX / grn_ja_n_garbages_in_a_segment) + 1 + 13".
+   *   "(GRN_ID_MAX / grn_ja_n_garbages_in_a_segment)
+   *     + the number of element variations".
    *
    * The reasons are as follows:
    *
@@ -2627,10 +2628,11 @@ grn_ja_n_maximum_ginfo_segments(grn_ja *ja)
    * at least one freed-but-not-yet-reused record, because each such variation
    * needs its own tail segment even if it holds only one record.
    * One of those tail segments is the remainder segment already counted by
-   * "+1", so the worst-case estimate is the previous formula + 13.
+   * "+1", so the worst-case estimate is the previous formula plus
+   * "(the number of variations - 1)".
    * In summary, the worst-case value is
    * "(GRN_ID_MAX / grn_ja_n_garbages_in_a_segment)"
-   * + 14 (the number of variations).
+   * + ja->header->n_element_variations (the number of variations).
    */
   uint32_t grn_ja_n_max_released_chunk = GRN_ID_MAX;
   return ((grn_ja_n_max_released_chunk / grn_ja_n_garbages_in_a_segment) +
@@ -2652,7 +2654,7 @@ grn_ja_is_partitioning_available(grn_ja *ja)
 static inline bool
 grn_ja_is_full(grn_ja *ja)
 {
-  uint32_t n_reserved_segments = grn_ja_n_maximum_ginfo_segments(ja);
+  uint32_t n_reserved_segments = grn_ja_max_n_ginfo_segments(ja);
   uint32_t n_free_segments = 0;
   uint32_t seg;
 
