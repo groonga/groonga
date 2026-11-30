@@ -700,6 +700,17 @@ grn_ra_set_generator(grn_ctx *ctx, grn_ra *ra, grn_raw_string generator)
  *     * CHUNK: The segment that stores element values of CHUNK element.
  *       Each segment has fixed size chunks. The size is defined for each
  *       segment. SEG_CHUNK tag and chunk size are stored in metadata.
+ *       A ja file has ja->header->n_element_variations CHUNK variations
+ *       (14 for the current format, 5 for an old DB). Each CHUNK segment
+ *       belongs to exactly one variation. The variations are distinguished
+ *       by their slot sizes. For the current format, the slot sizes are 8B,
+ *       16B, 32B, 64B, 128B, 256B, 512B, 1KiB, 2KiB, 4KiB, 8KiB, 16KiB,
+ *       32KiB, and 64KiB. The slot sizes range from 8B to 64KiB because the
+ *       values stored in a CHUNK segment range from 8B to 64KiB. Values
+ *       outside this size range are stored in a different area, not in a
+ *       CHUNK segment. For example, if the size of a value to be stored is
+ *       10B, the variation with 16B slots is used. If the size is 133B, the
+ *       variation with 256B slots is used.
  *       See also: CHUNK element type.
  *     * EINFO: The segment that stores element metadata (element information,
  *       einfo). Each element metadata is fixed size data. Corresponding
@@ -2597,30 +2608,10 @@ grn_ja_n_maximum_ginfo_segments(grn_ja *ja)
    * The maximum number of ginfo that can be registered in a GINFO segment is
    * grn_ja_n_garbages_in_a_segment.
    *
-   * A ja file has 14 variations of CHUNK segments, each divided into
-   * fixed-size slots. Each CHUNK segment belongs to exactly one variation.
-   * The 14 variations are distinguished by their slot sizes.
-   * The slot sizes are 8B, 16B, 32B, 64B, 128B, 256B, 512B, 1KiB, 2KiB, 4KiB,
-   * 8KiB, 16KiB, 32KiB, and 64KiB.
-   * The slot sizes range from 8B to 64KiB because the values stored in a CHUNK
-   * segment range from 8B to 64KiB.
-   * Values outside this size range are stored in a different area, not in a
-   * CHUNK segment.
-   *
-   * For example, if the size of a value to be stored is 10B, the variation with
-   * 16B slots is used.
-   * If the size is 133B, the variation with 256B slots is used.
-   *
-   * However, a ginfo record itself always has a fixed size of 8B.
-   * Only the 8B data ("grn_ja_ginfo->ja_pos->seg" and
-   * "grn_ja_ginfo->ja_pos->pos") is stored in a GINFO segment.
    * Each variation has its own chain of GINFO segments. A ginfo record of a
    * freed slot is stored in the chain of the variation that the freed slot
-   * belongs to.
-   * For example, if a value in the variation with 16B slots is deleted, ginfo
-   * is stored in that same variation.
-   * In other words, ginfo keeps track of the location of freed data in the
-   * variation it belongs to.
+   * belongs to. See the "jagged arrays, ja" comment above about CHUNK
+   * variations and GINFO segments.
    *
    * The minimum number of GINFO segments is used when all ginfo entries
    * belong to the same variation.
