@@ -1,0 +1,32 @@
+normalize   'NormalizerHTML'   "AT&T rocks"
+[[0,0.0,0.0],{"normalized":"AT&T rocks","types":[],"checks":[]}]
+normalize   'NormalizerHTML'   "a &é b"
+[[0,0.0,0.0],{"normalized":"a &é b","types":[],"checks":[]}]
+normalize   'NormalizerHTML'   "a &foo; b"
+[[0,0.0,0.0],{"normalized":"a &foo; b","types":[],"checks":[]}]
+normalize   'NormalizerHTML("report_source_offset", true)'   "AT&T rocks"
+[
+  [
+    0,
+    0.0,
+    0.0
+  ],
+  {
+    "normalized": "AT&T rocks",
+    "types": [],
+    "checks": [],
+    "offsets": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ]
+  }
+]

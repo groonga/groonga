@@ -1,0 +1,17 @@
+# The character after an unterminated character reference must be
+# output only once.
+normalize \
+  'NormalizerHTML' \
+  "AT&T rocks"
+
+normalize \
+  'NormalizerHTML' \
+  "a &é b"
+
+normalize \
+  'NormalizerHTML' \
+  "a &foo; b"
+
+normalize \
+  'NormalizerHTML("report_source_offset", true)' \
+  "AT&T rocks"

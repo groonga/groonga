@@ -6332,6 +6332,7 @@ html_normalize(grn_ctx *ctx, grn_string *string, html_options *options)
         state = HTML_STATE_TEXT;
         start_char_ref = NULL;
       }
+      break;
     default:
       grn_bulk_write(ctx, normalized, current, (size_t)char_length);
       substitutor_normalized(ctx,
