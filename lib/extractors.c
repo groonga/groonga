@@ -271,6 +271,12 @@ html_extract_raw(grn_ctx *ctx,
     if (!options->remove_tag && (!use_selector || in_matched_element)) {
       GRN_TEXT_PUT(ctx, output, start_tag, (size_t)(current - start_tag));
     }
+  } else if (state == GRN_HTML_STATE_IN_CHAR_REF) {
+    /* "...&NAME" case: The input ends before ";". Write it as-is. */
+    GRN_TEXT_PUT(ctx,
+                 output,
+                 start_char_ref,
+                 (size_t)(current - start_char_ref));
   }
 }
 

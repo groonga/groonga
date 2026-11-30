@@ -1,0 +1,7 @@
+extract \
+  --extractors 'ExtractorHTML' \
+  --value "AT&T"
+
+extract \
+  --extractors 'ExtractorHTML' \
+  --value "Tom &"

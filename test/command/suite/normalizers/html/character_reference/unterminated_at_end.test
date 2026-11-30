@@ -1,0 +1,11 @@
+normalize \
+  'NormalizerHTML' \
+  "AT&T"
+
+normalize \
+  'NormalizerHTML' \
+  "Tom &"
+
+normalize \
+  'NormalizerHTML("report_source_offset", true)' \
+  "AT&T"
