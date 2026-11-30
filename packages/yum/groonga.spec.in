@@ -510,6 +510,9 @@ exit 0
 %endif
 
 %changelog
+* Mon Nov 30 2026 Horimoto Yasuhiro <horimoto@clear-code.com> - 16.1.8-1
+- New upstream release.
+
 * Thu Oct 29 2026 Abe Tomoaki <abe@clear-code.com> - 16.1.5-1
 - New upstream release.
 
