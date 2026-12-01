@@ -57,6 +57,7 @@ libgroonga_c_sources =				\
 	grn_geo.h				\
 	grn_group.h				\
 	grn_hash.h				\
+	grn_html.h				\
 	grn_http_client.h			\
 	grn_ii.h				\
 	grn_ii_select_cursor.h			\
@@ -122,6 +123,7 @@ libgroonga_c_sources =				\
 	h3.c					\
 	hash.c					\
 	highlighter.c				\
+	html.c					\
 	http_client.c				\
 	id.c					\
 	index_column.c				\

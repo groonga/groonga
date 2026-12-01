@@ -18,6 +18,8 @@
 
 #include "grn_extractor.h"
 #include "grn_extractors.h"
+#include "grn_html.h"
+#include "grn_str.h"
 
 typedef struct {
   bool remove_tag;
@@ -96,110 +98,6 @@ html_extract_open_options(grn_ctx *ctx,
 }
 
 static bool
-html_expand_numeric_char_ref(grn_ctx *ctx, grn_obj *buffer, uint32_t code_point)
-{
-  /* Special code points.
-   * See also:
-   * https://html.spec.whatwg.org/multipage/parsing.html#numeric-character-reference-end-state
-   */
-  switch (code_point) {
-  case 0x80:
-    code_point = 0x20AC;
-    break;
-  case 0x82:
-    code_point = 0x201A;
-    break;
-  case 0x83:
-    code_point = 0x0192;
-    break;
-  case 0x84:
-    code_point = 0x201E;
-    break;
-  case 0x85:
-    code_point = 0x2026;
-    break;
-  case 0x86:
-    code_point = 0x2020;
-    break;
-  case 0x87:
-    code_point = 0x2021;
-    break;
-  case 0x88:
-    code_point = 0x02C6;
-    break;
-  case 0x89:
-    code_point = 0x2030;
-    break;
-  case 0x8A:
-    code_point = 0x0160;
-    break;
-  case 0x8B:
-    code_point = 0x2039;
-    break;
-  case 0x8C:
-    code_point = 0x0152;
-    break;
-  case 0x8E:
-    code_point = 0x017D;
-    break;
-  case 0x91:
-    code_point = 0x2018;
-    break;
-  case 0x92:
-    code_point = 0x2019;
-    break;
-  case 0x93:
-    code_point = 0x201C;
-    break;
-  case 0x94:
-    code_point = 0x201D;
-    break;
-  case 0x95:
-    code_point = 0x2022;
-    break;
-  case 0x96:
-    code_point = 0x2013;
-    break;
-  case 0x97:
-    code_point = 0x2014;
-    break;
-  case 0x98:
-    code_point = 0x02DC;
-    break;
-  case 0x99:
-    code_point = 0x2122;
-    break;
-  case 0x9A:
-    code_point = 0x0161;
-    break;
-  case 0x9B:
-    code_point = 0x203A;
-    break;
-  case 0x9C:
-    code_point = 0x0153;
-    break;
-  case 0x9E:
-    code_point = 0x017E;
-    break;
-  case 0x9F:
-    code_point = 0x0178;
-    break;
-  default:
-    break;
-  }
-  grn_text_code_point(ctx, buffer, code_point);
-  return true;
-}
-
-#include "normalizer_html_expand_named_char_ref.c"
-
-typedef enum {
-  HTML_STATE_TEXT,
-  HTML_STATE_IN_TAG,
-  HTML_STATE_IN_CHAR_REF,
-} html_state;
-
-static bool
 html_tag_match_selector(grn_ctx *ctx,
                         const char *start,
                         const char *end,
@@ -233,7 +131,7 @@ html_extract_raw(grn_ctx *ctx,
   const char *current = html;
   const char *end = current + html_length;
 
-  html_state state = HTML_STATE_TEXT;
+  grn_html_state state = GRN_HTML_STATE_TEXT;
   const char *start_tag = NULL;
   const char *start_char_ref = NULL;
 
@@ -251,7 +149,7 @@ html_extract_raw(grn_ctx *ctx,
     if (char_length == 1) {
       bool processed = false;
       switch (state) {
-      case HTML_STATE_IN_TAG:
+      case GRN_HTML_STATE_IN_TAG:
         if (*current == '>') {
           bool need_output_tag = !options->remove_tag;
           if (use_selector) {
@@ -275,12 +173,12 @@ html_extract_raw(grn_ctx *ctx,
           if (need_output_tag) {
             GRN_TEXT_PUT(ctx, output, start_tag, (current - start_tag + 1));
           }
-          state = HTML_STATE_TEXT;
+          state = GRN_HTML_STATE_TEXT;
           start_tag = NULL;
           processed = true;
         }
         break;
-      case HTML_STATE_IN_CHAR_REF:
+      case GRN_HTML_STATE_IN_CHAR_REF:
         if (*current == ';') {
           bool valid = false;
           if (start_char_ref[1] == '#') {
@@ -303,19 +201,20 @@ html_extract_raw(grn_ctx *ctx,
               }
             }
             if (code_point >= 0) {
-              valid =
-                html_expand_numeric_char_ref(ctx, output, (uint32_t)code_point);
+              valid = grn_html_expand_numeric_char_ref(ctx,
+                                                       output,
+                                                       (uint32_t)code_point);
             }
           } else {
             /* "&NAME;" */
-            valid = html_expand_named_char_ref(
+            valid = grn_html_expand_named_char_ref(
               ctx,
               output,
               start_char_ref + 1,
               (size_t)(current - start_char_ref - 1));
           }
           if (valid) {
-            state = HTML_STATE_TEXT;
+            state = GRN_HTML_STATE_TEXT;
             start_char_ref = NULL;
             processed = true;
           }
@@ -328,14 +227,14 @@ html_extract_raw(grn_ctx *ctx,
         break;
       default:
         if ((options->remove_tag || use_selector) && *current == '<') {
-          state = HTML_STATE_IN_TAG;
+          state = GRN_HTML_STATE_IN_TAG;
           start_tag = current;
           processed = true;
         } else if (use_selector && !in_matched_element) {
           /* Ignore the content out of the matched element. */
           processed = true;
         } else if (options->expand_character_reference && *current == '&') {
-          state = HTML_STATE_IN_CHAR_REF;
+          state = GRN_HTML_STATE_IN_CHAR_REF;
           start_char_ref = current;
           processed = true;
         }
@@ -347,15 +246,15 @@ html_extract_raw(grn_ctx *ctx,
     }
 
     switch (state) {
-    case HTML_STATE_IN_TAG:
+    case GRN_HTML_STATE_IN_TAG:
       break;
-    case HTML_STATE_IN_CHAR_REF:
+    case GRN_HTML_STATE_IN_CHAR_REF:
       {
         /* "&...(any multibyte character)...;" case: Write it as-is. */
         size_t length =
           (size_t)(current - start_char_ref) + (size_t)char_length;
         GRN_TEXT_PUT(ctx, output, start_char_ref, length);
-        state = HTML_STATE_TEXT;
+        state = GRN_HTML_STATE_TEXT;
         start_char_ref = NULL;
       }
       break;
@@ -368,7 +267,7 @@ html_extract_raw(grn_ctx *ctx,
       break;
     }
   }
-  if (state == HTML_STATE_IN_TAG) {
+  if (state == GRN_HTML_STATE_IN_TAG) {
     if (!options->remove_tag && (!use_selector || in_matched_element)) {
       GRN_TEXT_PUT(ctx, output, start_tag, (size_t)(current - start_tag));
     }
