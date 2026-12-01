@@ -9666,7 +9666,7 @@ grn_vector2updspecs(grn_ctx *ctx,
   if (in->u.v.body) {
     grn_obj *source_column = nullptr;
     auto n_sources = DB_OBJ(ii)->source_size / sizeof(grn_id);
-    if (n_sources > 0 && original_section > 0) {
+    if (original_section > 0 && original_section <= n_sources) {
       auto source_ids = static_cast<grn_id *>(DB_OBJ(ii)->source);
       auto source_id = source_ids[original_section - 1];
       source_column = grn_ctx_at(ctx, source_id);
