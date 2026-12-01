@@ -16284,7 +16284,7 @@ grn_ii_builder_term_append(grn_ctx *ctx,
 
 typedef struct {
   uint64_t offset; /* File offset */
-  uint32_t rest;   /* Remaining size */
+  uint64_t rest;   /* Remaining size */
   uint8_t *buf;    /* Buffer (to be freed) */
   uint8_t *cur;    /* Current pointer */
   uint8_t *end;    /* End pointer */
@@ -18177,7 +18177,7 @@ namespace grn::ii {
         auto prev_block = &(blocks_[n_blocks_ - 1]);
         block->offset = prev_block->offset + prev_block->rest;
       }
-      block->rest = static_cast<uint32_t>(file_offset - block->offset);
+      block->rest = file_offset - block->offset;
       n_blocks_++;
       return GRN_SUCCESS;
     }
@@ -18743,7 +18743,7 @@ namespace grn::ii {
       }
       buf_rest = options_.block_buf_size - buf_rest;
       if (block->rest < buf_rest) {
-        buf_rest = block->rest;
+        buf_rest = static_cast<uint32_t>(block->rest);
       }
       ssize_t size = grn_read(fd_, block->end, buf_rest);
       if (size <= 0) {
@@ -19050,6 +19050,13 @@ namespace grn::ii {
           uint32_t weight;
           rc = read_from_block(block_id, &value);
           if (rc != GRN_SUCCESS) {
+            if (rc == GRN_END_OF_DATA) {
+              auto ctx = ctx_;
+              ERR(GRN_FILE_CORRUPT,
+                  "[ii][builder][read-to-chunk] unexpected EOF while reading weight: block_id=%u",
+                  block_id);
+              return ctx->rc;
+            }
             return rc;
           }
           weight = static_cast<uint32_t>(value);
@@ -19064,6 +19071,13 @@ namespace grn::ii {
           for (;;) {
             rc = read_from_block(block_id, &value);
             if (rc != GRN_SUCCESS) {
+              if (rc == GRN_END_OF_DATA) {
+                auto ctx = ctx_;
+                ERR(GRN_FILE_CORRUPT,
+                    "[ii][builder][read-to-chunk] unexpected EOF while reading positions: block_id=%u",
+                    block_id);
+                return ctx->rc;
+              }
               return rc;
             }
             if (!value) {
@@ -19091,6 +19105,13 @@ namespace grn::ii {
         } else {
           rc = read_from_block(block_id, &value);
           if (rc != GRN_SUCCESS) {
+            if (rc == GRN_END_OF_DATA) {
+              auto ctx = ctx_;
+              ERR(GRN_FILE_CORRUPT,
+                  "[ii][builder][read-to-chunk] unexpected EOF while reading frequency: block_id=%u",
+                  block_id);
+              return ctx->rc;
+            }
             return rc;
           }
           freq = static_cast<uint32_t>(value);
