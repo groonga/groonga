@@ -9717,6 +9717,9 @@ grn_vector2updspecs(grn_ctx *ctx,
                      token_cursor->pos,
                      v->weight);
                 grn_token_cursor_close(ctx, token_cursor);
+                if (source_column) {
+                  grn_obj_unref(ctx, source_column);
+                }
                 return ctx->rc;
               }
             }
@@ -9736,6 +9739,9 @@ grn_vector2updspecs(grn_ctx *ctx,
                    token_cursor->pos,
                    v->weight);
               grn_token_cursor_close(ctx, token_cursor);
+              if (source_column) {
+                grn_obj_unref(ctx, source_column);
+              }
               return ctx->rc;
             }
           }
