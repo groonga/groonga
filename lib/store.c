@@ -653,10 +653,19 @@ grn_ra_set_generator(grn_ctx *ctx, grn_ra *ra, grn_raw_string generator)
 /*
  * Summary:
  *
- *   * A jagged array has multiple (JA_N_DATA_SEGMENTS, 65536) segments.
- *   * A segment can store JA_SEGMENT_SIZE (4MiB) raw data.
- *   * Each element has metadata (element info, einfo).
+ *   * A jagged array (JA) stores variable-length values. Each record ID
+ *     can have one value in the JA.
+ *
+ *     A JA can use up to 65,536 segments (JA_N_DATA_SEGMENTS). Each segment
+ *     is 4 MiB (JA_SEGMENT_SIZE), so the total segment capacity is 256 GiB.
+ *     Values and their metadata share this space.
+ *
  *   * Element types:
+ *
+ *     Each value has an 8-byte element info entry (EINFO).
+ *     The size of the value determines which of the following
+ *     four formats we use:
+ *
  *     * TINY: Element size is less than 8B. The value is embedded into
  *       the element info.
  *     * HUGE: Element size + sizeof(grn_id) (8B) is larger than segment size
@@ -708,7 +717,119 @@ grn_ra_set_generator(grn_ctx *ctx, grn_ra *ra, grn_raw_string generator)
  *       element is stored to 16B fixed size chunk, 1B space is wasted.
  *       But CHUNK element is space effective for massive replace use case.
  *       We can reuse each chunk effectively by GINFO segment.
- *   * TODO: How to update element value?
+ *
+ *   * How to find an EINFO entry
+ *
+ *     First, find the EINFO segment for the record ID:
+ *
+ *       index = record_id >> JA_W_EINFO_IN_A_SEGMENT;
+ *       segment = ja->header->element_segs[index];
+ *
+ *     If segment is JA_ELEMENT_SEG_VOID, there is no EINFO segment yet for
+ *     this range of record IDs. Otherwise, get the array of EINFO entries:
+ *
+ *       grn_ja_einfo *einfo = grn_io_seg_ref(ctx, ja->io, segment);
+ *
+ *     If einfo is not NULL, use the low bits of the record ID as the array
+ *     index. einfo[entry_index] is the entry for this record ID:
+ *
+ *       entry_index = record_id & JA_M_EINFO_IN_A_SEGMENT;
+ *       grn_ja_einfo *entry = &einfo[entry_index];
+ *
+ *     After using the entry, call grn_io_seg_unref(ctx, ja->io, segment).
+ *
+ *     To check whether a segment is an EINFO segment, read its type tag:
+ *
+ *       (SEGMENT_INFO_AT(ja, segment) & SEG_MASK) == SEG_EINFO
+ *
+ *     For an EINFO segment, the other bits store the index in
+ *     ja->header->element_segs. See grn_ja_check_segment_einfo_validate().
+ *
+ *   * How to reuse a CHUNK slot
+ *
+ *     A freed slot can be reused by any value that needs the same slot
+ *     size. All CHUNK segments with that slot size share one list of GINFO
+ *     segments.
+ *
+ *     The slot size determines the array index called variation. For
+ *     example, 8 B slots use index 0, 16 B slots use index 1, and 16 KiB
+ *     slots use index 11. ja->header->garbages[variation] holds the first
+ *     GINFO segment ID for that slot size. For each GINFO segment, the JA
+ *     header stores the SEG_GINFO tag and the variation in its segment info.
+ *
+ *     Example: two CHUNK segments with 16 KiB slots
+ *
+ *       JA
+ *       |-- CHUNK segment #42: 256 slots of 16 KiB each
+ *       |-- CHUNK segment #57: 256 slots of 16 KiB each
+ *       |
+ *       `-- header->garbages[11] --> GINFO segment #80
+ *                                    (up to 524,286 entries)
+ *                                     // third slot in #42 is free
+ *                                     recs[0] = {seg: 42, pos: 32768}
+ *                                     // first slot in #57 is free
+ *                                     recs[1] = {seg: 57, pos:     0}
+ *                                     // end of the list
+ *                                     next = 0
+ *
+ *     Each entry in recs is an 8-byte ja_pos. Its seg field identifies
+ *     the CHUNK segment. Its pos field is the byte offset of the slot
+ *     from the start of that CHUNK segment.
+ *
+ *     A grn_ja_ginfo has a 16-byte header followed by the recs array.
+ *     This leaves room for 524,286 entries (JA_N_GARBAGES_IN_A_SEGMENT)
+ *     in one 4 MiB segment. The header has four fields:
+ *
+ *       head    Index in recs where we write the next entry.
+ *       tail    Index in recs where we read the next entry for reuse.
+ *       nrecs   Number of entries in use in this GINFO segment.
+ *       next    ID of the next GINFO segment for this slot size.
+ *               Zero means the end of the list.
+ *
+ *     Both head and tail go back to zero after the last entry in recs.
+ *
+ *     If the list has no room for another entry, freeing a CHUNK slot
+ *     requires a new GINFO segment. This also applies when the slot size
+ *     has no GINFO segment yet. If the JA has no free segment left, we
+ *     can't record the location of the freed slot for later reuse.
+ *
+ *   * How to free other values
+ *
+ *     HUGE        Return each segment used by the value to the JA.
+ *     SEQUENTIAL  Mark the value as deleted and reduce the number of
+ *                 bytes in use. If no values remain in the segment,
+ *                 return the whole segment to the JA.
+ *     TINY        The value is in the EINFO entry. There is no separate
+ *                 space to free.
+ *
+ *     None of these three cases needs a GINFO entry.
+ *
+ *   * How to update a value
+ *
+ *     * Replace
+ *
+ *       When we replace a scalar value, we first prepare the new value.
+ *       grn_ja_replace() updates the EINFO entry and then frees the old value.
+ *
+ *       If we can't record the location of the old CHUNK slot in GINFO, the
+ *       operation returns an error. By then, EINFO no longer points to the
+ *       old slot, so we can't read the old value through this record ID.
+ *       The slot remains unused because GINFO has no entry for it.
+ *
+ *     * Delete
+ *
+ *       When we delete a scalar value stored in a CHUNK slot, we first clear
+ *       the EINFO entry and then free the old slot. If we need a new GINFO
+ *       segment but can't allocate one, the delete operation returns an error.
+ *       The value can no longer be read, and the old slot can't be reused
+ *       because its location was never recorded in GINFO.
+ *
+ *     Both replacement and deletion therefore need room in GINFO to record
+ *     the location of the CHUNK slot being freed.
+ *
+ *     This problem only affects CHUNK slots, which use GINFO for reuse.
+ *     Freeing a HUGE, SEQUENTIAL, or TINY value needs no new segment
+ *     and no GINFO entry.
  */
 
 #define GRN_JA_W_CHUNK_THRESH_V1 7
