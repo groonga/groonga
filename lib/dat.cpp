@@ -111,7 +111,7 @@ namespace {
       return false;
     }
 
-    if (grn_unlink(path) == -1) {
+    if (grn_io_path_try_remove(ctx, path) != 0) {
       const char *system_message = grn_strerror(errno);
       GRN_LOG(ctx,
               GRN_LOG_WARNING,
