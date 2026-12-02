@@ -134,6 +134,37 @@ grn_rc
 grn_io_path_create(grn_ctx *ctx, const char *path, const char *tag);
 grn_rc
 grn_io_path_remove(grn_ctx *ctx, const char *path, const char *tag);
+
+/* A file that is mapped as a whole. This uses the same file
+ * operations as grn_io. So this works with all of them such as the
+ * mmap() emulation. grn_dat uses this for its trie files.
+ *
+ * This doesn't support the version 0 format on Windows
+ * (GRN_IO_VERSION=0). */
+typedef struct _grn_io_mapped_file grn_io_mapped_file;
+
+/* Creates a file that has the given size and maps the whole file. The
+ * content is zero cleared. If the file already exists, it's removed
+ * before it's created. If path is NULL or an empty string, this
+ * creates an anonymous mapping. */
+grn_io_mapped_file *
+grn_io_mapped_file_create(grn_ctx *ctx, const char *path, uint64_t size);
+/* Opens an existing file and maps the whole file. */
+grn_io_mapped_file *
+grn_io_mapped_file_open(grn_ctx *ctx, const char *path);
+/* Unmaps and closes the file. The address isn't available after
+ * this. */
+grn_rc
+grn_io_mapped_file_close(grn_ctx *ctx, grn_io_mapped_file *file);
+void *
+grn_io_mapped_file_get_address(grn_ctx *ctx, grn_io_mapped_file *file);
+uint64_t
+grn_io_mapped_file_get_size(grn_ctx *ctx, grn_io_mapped_file *file);
+/* Writes back changes to the storage. This does nothing for an
+ * anonymous mapping. */
+grn_rc
+grn_io_mapped_file_flush(grn_ctx *ctx, grn_io_mapped_file *file);
+
 GRN_API void *
 grn_io_header(grn_io *io);
 

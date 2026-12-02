@@ -1896,6 +1896,219 @@ grn_io_flush(grn_ctx *ctx, grn_io *io)
   return rc;
 }
 
+struct _grn_io_mapped_file {
+  fileinfo fi;
+  void *address;
+  uint64_t size;
+};
+
+static grn_io_mapped_file *
+grn_io_mapped_file_alloc(grn_ctx *ctx, const char *tag)
+{
+  grn_io_mapped_file *file = GRN_MALLOC(sizeof(grn_io_mapped_file));
+  if (!file) {
+    char errbuf[GRN_CTX_MSGSIZE];
+    grn_strcpy(errbuf, GRN_CTX_MSGSIZE, ctx->errbuf);
+    ERR(ctx->rc, "%s failed to allocate: %s", tag, errbuf);
+    return NULL;
+  }
+  grn_io_file_init(&(file->fi), 1);
+  file->address = NULL;
+  file->size = 0;
+  return file;
+}
+
+/* fi is NULL for an anonymous mapping. */
+static grn_rc
+grn_io_mapped_file_map(grn_ctx *ctx,
+                       grn_io_mapped_file *file,
+                       fileinfo *fi,
+                       uint64_t size,
+                       const char *tag)
+{
+  if (size > SIZE_MAX) {
+    ERR(GRN_INVALID_ARGUMENT,
+        "%s too large to map: <%s>: <%" GRN_FMT_INT64U ">",
+        tag,
+        fi ? fi->path : "(anonymous)",
+        size);
+    return ctx->rc;
+  }
+  file->address = GRN_IO_FILE_MAP(ctx, NULL, fi, 0, (size_t)size);
+  if (!file->address) {
+    char errbuf[GRN_CTX_MSGSIZE];
+    grn_strcpy(errbuf, GRN_CTX_MSGSIZE, ctx->errbuf);
+    ERR(ctx->rc == GRN_SUCCESS ? GRN_NO_MEMORY_AVAILABLE : ctx->rc,
+        "%s failed to map: <%s>: <%" GRN_FMT_INT64U ">: %s",
+        tag,
+        fi ? fi->path : "(anonymous)",
+        size,
+        errbuf);
+    return ctx->rc;
+  }
+  file->size = size;
+  return GRN_SUCCESS;
+}
+
+grn_io_mapped_file *
+grn_io_mapped_file_create(grn_ctx *ctx, const char *path, uint64_t size)
+{
+  const char *tag = "[io][mapped-file][create]";
+  if (size == 0) {
+    ERR(GRN_INVALID_ARGUMENT,
+        "%s size must not be zero: <%s>",
+        tag,
+        path ? path : "(anonymous)");
+    return NULL;
+  }
+
+  grn_io_mapped_file *file = grn_io_mapped_file_alloc(ctx, tag);
+  if (!file) {
+    return NULL;
+  }
+
+  grn_rc rc = GRN_SUCCESS;
+  fileinfo *fi = NULL;
+  if (path && path[0] != '\0') {
+    /* The content must be zero cleared. We don't truncate an existing
+     * file by O_TRUNC because the Windows implementation doesn't
+     * support O_CREAT | O_TRUNC. */
+    if (grn_io_path_exist(ctx, path)) {
+      rc = grn_io_path_remove(ctx, path, tag);
+      if (rc != GRN_SUCCESS) {
+        goto exit;
+      }
+    }
+    rc = grn_io_file_open(ctx, &(file->fi), path, O_RDWR | O_CREAT | O_EXCL);
+    if (rc != GRN_SUCCESS) {
+      char errbuf[GRN_CTX_MSGSIZE];
+      grn_strcpy(errbuf, GRN_CTX_MSGSIZE, ctx->errbuf);
+      ERR(rc, "%s failed to open: <%s>: %s", tag, path, errbuf);
+      goto exit;
+    }
+    fi = &(file->fi);
+  }
+
+  rc = grn_io_mapped_file_map(ctx, file, fi, size, tag);
+
+exit:
+  if (rc != GRN_SUCCESS) {
+    grn_io_mapped_file_close(ctx, file);
+    return NULL;
+  }
+  return file;
+}
+
+grn_io_mapped_file *
+grn_io_mapped_file_open(grn_ctx *ctx, const char *path)
+{
+  const char *tag = "[io][mapped-file][open]";
+  if (!path || path[0] == '\0') {
+    ERR(GRN_INVALID_ARGUMENT, "%s path is missing", tag);
+    return NULL;
+  }
+
+  grn_io_mapped_file *file = grn_io_mapped_file_alloc(ctx, tag);
+  if (!file) {
+    return NULL;
+  }
+
+  grn_rc rc = grn_io_file_open(ctx, &(file->fi), path, O_RDWR);
+  if (rc != GRN_SUCCESS) {
+    char errbuf[GRN_CTX_MSGSIZE];
+    grn_strcpy(errbuf, GRN_CTX_MSGSIZE, ctx->errbuf);
+    ERR(rc, "%s failed to open: <%s>: %s", tag, path, errbuf);
+    goto exit;
+  }
+
+  uint64_t size;
+  rc = grn_io_file_get_size(ctx, &(file->fi), &size);
+  if (rc != GRN_SUCCESS) {
+    char errbuf[GRN_CTX_MSGSIZE];
+    grn_strcpy(errbuf, GRN_CTX_MSGSIZE, ctx->errbuf);
+    ERR(rc, "%s failed to get size: <%s>: %s", tag, path, errbuf);
+    goto exit;
+  }
+  if (size == 0) {
+    rc = GRN_FILE_CORRUPT;
+    ERR(rc, "%s empty file: <%s>", tag, path);
+    goto exit;
+  }
+
+  rc = grn_io_mapped_file_map(ctx, file, &(file->fi), size, tag);
+
+exit:
+  if (rc != GRN_SUCCESS) {
+    grn_io_mapped_file_close(ctx, file);
+    return NULL;
+  }
+  return file;
+}
+
+grn_rc
+grn_io_mapped_file_close(grn_ctx *ctx, grn_io_mapped_file *file)
+{
+  if (!file) {
+    return GRN_SUCCESS;
+  }
+
+  grn_rc rc = GRN_SUCCESS;
+  fileinfo *fi = NULL;
+  if (grn_io_file_is_opened(&(file->fi))) {
+    fi = &(file->fi);
+  }
+  if (file->address) {
+    if (grn_io_file_unmap(ctx, NULL, fi, file->address, file->size) != 0) {
+      rc = ctx->rc;
+      /* We can't retry. */
+      grn_io_file_discard(ctx, file->address, file->size);
+    }
+  }
+  if (fi) {
+    if (grn_io_file_close(ctx, fi) != GRN_SUCCESS && rc == GRN_SUCCESS) {
+      rc = ctx->rc;
+    }
+  }
+  GRN_FREE(file);
+  return rc;
+}
+
+void *
+grn_io_mapped_file_get_address(grn_ctx *ctx, grn_io_mapped_file *file)
+{
+  return file->address;
+}
+
+uint64_t
+grn_io_mapped_file_get_size(grn_ctx *ctx, grn_io_mapped_file *file)
+{
+  return file->size;
+}
+
+grn_rc
+grn_io_mapped_file_flush(grn_ctx *ctx, grn_io_mapped_file *file)
+{
+  fileinfo *fi = &(file->fi);
+  if (!grn_io_file_is_opened(fi)) {
+    return GRN_SUCCESS;
+  }
+
+  /* This is the same as grn_io_flush(). See grn_io_flush() for
+   * details. */
+  const grn_io_file_operations *operations = grn_io_get_file_operations();
+  if (!operations->sync_file || operations->write_back_on_sync) {
+    if (grn_io_file_sync(ctx, fi, file->address, (size_t)(file->size)) != 0) {
+      return ctx->rc;
+    }
+  }
+  if (operations->sync_file) {
+    if (operations->sync_file(ctx, fi) != 0) {
+      return ctx->rc;
+    }
+  }
+  return GRN_SUCCESS;
+}
+
 bool
 grn_io_is_corrupt(grn_ctx *ctx, grn_io *io)
 {
