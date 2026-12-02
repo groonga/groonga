@@ -1988,25 +1988,30 @@ grn_io_file_map_windows_v1(grn_ctx *ctx,
   }
   /* CRITICAL_SECTION_ENTER(fi->cs); */
   /* try to create fmo */
-  /* TODO: Add support for 32bit over offset by using dwMaximumSizeHigh. */
+  uint64_t tail = (uint64_t)offset + (uint64_t)length;
   HANDLE fmo = CreateFileMapping(fi->fh,
                                  NULL,
                                  PAGE_READWRITE,
-                                 0,
-                                 (DWORD)(offset + length),
+                                 (DWORD)(tail >> 32),
+                                 (DWORD)(tail & 0xFFFFFFFF),
                                  NULL);
   if (!fmo) {
-    SERR("CreateFileMapping(%lu + %" GRN_FMT_SIZE ") failed "
+    SERR("CreateFileMapping(%" GRN_FMT_INT64D " + %" GRN_FMT_SIZE ") failed "
          "<%" GRN_FMT_SIZE ">",
-         (DWORD)offset,
+         offset,
          length,
          mmap_size);
     return NULL;
   }
-  res = MapViewOfFile(fmo, FILE_MAP_WRITE, 0, (DWORD)offset, (SIZE_T)length);
+  res = MapViewOfFile(fmo,
+                      FILE_MAP_WRITE,
+                      (DWORD)((uint64_t)offset >> 32),
+                      (DWORD)((uint64_t)offset & 0xFFFFFFFF),
+                      (SIZE_T)length);
   if (!res) {
-    SERR("MapViewOfFile(%lu,%" GRN_FMT_SIZE ") failed <%" GRN_FMT_SIZE ">",
-         (DWORD)offset,
+    SERR("MapViewOfFile(%" GRN_FMT_INT64D ",%" GRN_FMT_SIZE
+         ") failed <%" GRN_FMT_SIZE ">",
+         offset,
          length,
          mmap_size);
     CloseHandle(fmo);
