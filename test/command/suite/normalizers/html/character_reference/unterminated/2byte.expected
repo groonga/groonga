@@ -1,0 +1,2 @@
+normalize   'NormalizerHTML'   "a &é b"
+[[0,0.0,0.0],{"normalized":"a &é b","types":[],"checks":[]}]
