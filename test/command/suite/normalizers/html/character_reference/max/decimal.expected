@@ -1,4 +1,2 @@
-normalize   'NormalizerHTML'   "&#x10FFFF;"
-[[0,0.0,0.0],{"normalized":"􏿿","types":[],"checks":[]}]
 normalize   'NormalizerHTML'   "&#1114111;"
 [[0,0.0,0.0],{"normalized":"􏿿","types":[],"checks":[]}]

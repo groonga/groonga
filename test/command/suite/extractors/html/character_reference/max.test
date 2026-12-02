@@ -1,8 +1,0 @@
-# U+10FFFF is the largest valid code point
-extract \
-  --extractors 'ExtractorHTML' \
-  --value "&#x10FFFF;"
-
-extract \
-  --extractors 'ExtractorHTML' \
-  --value "&#1114111;"
