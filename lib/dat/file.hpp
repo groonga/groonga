@@ -33,7 +33,7 @@ class GRN_DAT_API File {
   ~File();
 
   // This function creates a file and maps the entire file to a certain range
-  // of the address space. Note that a file is truncated if exists.
+  // of the address space. Note that a file is removed if exists.
   void create(grn_ctx *ctx, const char *path, UInt64 size);
 
   // This function opens a file and maps the entire file to a certain range of
