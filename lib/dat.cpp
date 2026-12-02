@@ -18,8 +18,6 @@
 */
 
 #include "grn.h"
-#include <sys/types.h>
-#include <sys/stat.h>
 #include <algorithm>
 #include <cstring>
 #include <sstream>
@@ -107,9 +105,7 @@ namespace {
   bool
   grn_dat_remove_file(grn_ctx *ctx, const char *path)
   {
-    struct stat stat;
-
-    if (::stat(path, &stat) == -1) {
+    if (!grn_io_path_exist(ctx, path)) {
       return false;
     }
 
@@ -2001,9 +1997,10 @@ grn_dat_is_corrupt(grn_ctx *ctx, grn_dat *dat)
     grn_dat_generate_trie_path(grn_io_path(dat->io),
                                trie_path,
                                dat->header->file_id);
-    struct stat stat;
-    if (::stat(trie_path, &stat) != 0) {
-      SERR("[dat][corrupt] used path doesn't exist: <%s>", trie_path);
+    if (!grn_io_path_exist(ctx, trie_path)) {
+      ERR(GRN_NO_SUCH_FILE_OR_DIRECTORY,
+          "[dat][corrupt] used path doesn't exist: <%s>",
+          trie_path);
       return true;
     }
   }
@@ -2032,9 +2029,12 @@ grn_dat_get_disk_usage(grn_ctx *ctx, grn_dat *dat)
     grn_dat_generate_trie_path(grn_io_path(dat->io),
                                trie_path,
                                dat->header->file_id);
-    struct stat stat;
-    if (::stat(trie_path, &stat) == 0) {
-      usage += stat.st_size;
+    if (grn_io_path_exist(ctx, trie_path)) {
+      uint64_t size;
+      if (grn_io_path_get_size(ctx, trie_path, &size, "[dat][disk-usage]") ==
+          GRN_SUCCESS) {
+        usage += static_cast<size_t>(size);
+      }
     }
 
     return usage;
@@ -2063,8 +2063,7 @@ grn_dat_warm(grn_ctx *ctx, grn_dat *dat)
   for (uint32_t i = 1; i <= dat->header->file_id; ++i) {
     char trie_path[PATH_MAX];
     grn_dat_generate_trie_path(grn_io_path(dat->io), trie_path, i);
-    struct stat stat;
-    if (::stat(trie_path, &stat) != 0) {
+    if (!grn_io_path_exist(ctx, trie_path)) {
       continue;
     }
     if (!grn_io_warm_path(ctx, dat->io, trie_path)) {

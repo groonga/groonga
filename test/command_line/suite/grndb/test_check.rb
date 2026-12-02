@@ -383,7 +383,7 @@ load --table Users
                    "",
                    error_message,
                    expected_groonga_log("notice", <<-MESSAGES),
-|e| system call error: DETAIL: [dat][corrupt] used path doesn't exist: <#{removed_path}>
+|e| [dat][corrupt] used path doesn't exist: <#{removed_path}>
 |e| #{error_message.chomp}
                    MESSAGES
                  ],

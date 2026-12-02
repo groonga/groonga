@@ -232,7 +232,7 @@ grn_io_path_exist(grn_ctx *ctx, const char *path)
   return grn_io_get_file_operations()->path_exist(ctx, path);
 }
 
-static inline grn_rc
+grn_rc
 grn_io_path_get_size(grn_ctx *ctx,
                      const char *path,
                      uint64_t *size,
