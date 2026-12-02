@@ -46,6 +46,10 @@
 # endif  // GRN_DAT_API
 #endif
 
+// This is defined in groonga.h.
+struct _grn_ctx;
+typedef struct _grn_ctx grn_ctx;
+
 namespace grn {
 namespace dat {
 

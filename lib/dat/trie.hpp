@@ -35,23 +35,25 @@ class GRN_DAT_API Trie {
   Trie();
   ~Trie();
 
-  void create(const char *file_name = NULL,
-              UInt64 file_size = 0,
-              UInt32 max_num_keys = 0,
-              double num_nodes_per_key = 0.0,
-              double average_key_length = 0.0);
-
-  void create(const Trie &trie,
+  void create(grn_ctx *ctx,
               const char *file_name = NULL,
               UInt64 file_size = 0,
               UInt32 max_num_keys = 0,
               double num_nodes_per_key = 0.0,
               double average_key_length = 0.0);
 
-  void repair(const Trie &trie, const char *file_name = NULL);
+  void create(grn_ctx *ctx,
+              const Trie &trie,
+              const char *file_name = NULL,
+              UInt64 file_size = 0,
+              UInt32 max_num_keys = 0,
+              double num_nodes_per_key = 0.0,
+              double average_key_length = 0.0);
 
-  void open(const char *file_name);
-  void close();
+  void repair(grn_ctx *ctx, const Trie &trie, const char *file_name = NULL);
+
+  void open(grn_ctx *ctx, const char *file_name);
+  void close(grn_ctx *ctx);
 
   void swap(Trie *trie);
 
@@ -193,7 +195,7 @@ class GRN_DAT_API Trie {
     header_->set_status_flags(status_flags() & ~CHANGING_MASK);
   }
 
-  void flush();
+  void flush(grn_ctx *ctx);
 
  private:
   File file_;
@@ -203,18 +205,20 @@ class GRN_DAT_API Trie {
   Array<Entry> entries_;
   Array<UInt32> key_buf_;
 
-  void create_file(const char *file_name,
+  void create_file(grn_ctx *ctx,
+                   const char *file_name,
                    UInt64 file_size,
                    UInt32 max_num_keys,
                    double num_nodes_per_key,
                    double average_key_length);
-  void create_file(const char *file_name,
+  void create_file(grn_ctx *ctx,
+                   const char *file_name,
                    UInt64 file_size,
                    UInt32 max_num_keys,
                    UInt32 max_num_blocks,
                    UInt32 key_buf_size);
 
-  void open_file(const char *file_name);
+  void open_file(grn_ctx *ctx, const char *file_name);
 
   void map_address(void *address);
 

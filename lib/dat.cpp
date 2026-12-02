@@ -87,6 +87,16 @@ namespace {
     return name_size;
   }
 
+  void
+  grn_dat_trie_delete(grn_ctx *ctx, grn::dat::Trie *trie)
+  {
+    if (!trie) {
+      return;
+    }
+    trie->close(ctx);
+    delete trie;
+  }
+
   /*
     grn_dat_remove_file() removes a file specified by `path' and then returns
     true on success, false on failure. Note that grn_dat_remove_file() does not
@@ -181,8 +191,8 @@ namespace {
   grn_dat_fin(grn_ctx *ctx, grn_dat *dat)
   {
     CRITICAL_SECTION_FIN(dat->lock);
-    delete static_cast<grn::dat::Trie *>(dat->old_trie);
-    delete static_cast<grn::dat::Trie *>(dat->trie);
+    grn_dat_trie_delete(ctx, static_cast<grn::dat::Trie *>(dat->old_trie));
+    grn_dat_trie_delete(ctx, static_cast<grn::dat::Trie *>(dat->trie));
     dat->old_trie = NULL;
     dat->trie = NULL;
     if (dat->io) {
@@ -261,22 +271,22 @@ namespace {
 
     if (trie_path[0] == '\0') {
       try {
-        new_trie->create(trie_path);
+        new_trie->create(ctx, trie_path);
       } catch (const grn::dat::Exception &ex) {
         ERR(grn_dat_translate_error_code(ex.code()),
             "grn::dat::Trie::create failed: %s",
             ex.what());
-        delete new_trie;
+        grn_dat_trie_delete(ctx, new_trie);
         return false;
       }
     } else {
       try {
-        new_trie->open(trie_path);
+        new_trie->open(ctx, trie_path);
       } catch (const grn::dat::Exception &ex) {
         ERR(grn_dat_translate_error_code(ex.code()),
             "grn::dat::Trie::open failed: %s",
             ex.what());
-        delete new_trie;
+        grn_dat_trie_delete(ctx, new_trie);
         return false;
       }
     }
@@ -287,7 +297,7 @@ namespace {
 
     critical_section.leave();
 
-    delete old_trie;
+    grn_dat_trie_delete(ctx, old_trie);
     if (file_id >= 3) {
       grn_dat_generate_trie_path(grn_io_path(dat->io), trie_path, file_id - 2);
       grn_dat_remove_file(ctx, trie_path);
@@ -311,14 +321,14 @@ namespace {
 
     for (uint64_t file_size = trie->file_size() * 2;; file_size *= 2) {
       try {
-        new_trie->create(*trie, trie_path, file_size);
+        new_trie->create(ctx, *trie, trie_path, file_size);
       } catch (const grn::dat::SizeError &) {
         continue;
       } catch (const grn::dat::Exception &ex) {
         ERR(grn_dat_translate_error_code(ex.code()),
             "grn::dat::Trie::open failed: %s",
             ex.what());
-        delete new_trie;
+        grn_dat_trie_delete(ctx, new_trie);
         return false;
       }
       break;
@@ -330,7 +340,7 @@ namespace {
     dat->trie = new_trie;
     dat->header->file_id = dat->file_id = file_id + 1;
 
-    delete old_trie;
+    grn_dat_trie_delete(ctx, old_trie);
     if (file_id >= 2) {
       char trie_path[PATH_MAX];
       grn_dat_generate_trie_path(grn_io_path(dat->io), trie_path, file_id - 1);
@@ -355,12 +365,12 @@ namespace {
         return GRN_ID_NIL;
       }
       try {
-        new_trie->create(trie_path);
+        new_trie->create(ctx, trie_path);
       } catch (const grn::dat::Exception &ex) {
         ERR(grn_dat_translate_error_code(ex.code()),
             "grn::dat::Trie::create failed: %s",
             ex.what());
-        delete new_trie;
+        grn_dat_trie_delete(ctx, new_trie);
         return GRN_ID_NIL;
       }
       dat->trie = new_trie;
@@ -1731,21 +1741,23 @@ grn_dat_truncate(grn_ctx *ctx, grn_dat *dat)
   std::string path(grn_io_path(dat->io));
   char trie_path[PATH_MAX];
   grn_dat_generate_trie_path(path.c_str(), trie_path, dat->header->file_id + 1);
+  grn::dat::Trie new_trie;
   try {
-    grn::dat::Trie new_trie;
-    new_trie.create(trie_path);
+    new_trie.create(ctx, trie_path);
 #ifdef __wasi__
     // The mmap() emulation for WASI writes back the trie file in
     // ~Trie() but it can't report errors. So we flush explicitly here
     // to ensure that the new trie file is written before we switch to
     // it.
-    new_trie.flush();
+    new_trie.flush(ctx);
 #endif
   } catch (const grn::dat::Exception &ex) {
+    new_trie.close(ctx);
     const grn_rc error_code = grn_dat_translate_error_code(ex.code());
     ERR(error_code, "grn::dat::Trie::create failed: %s", ex.what());
     return error_code;
   }
+  new_trie.close(ctx);
   ++dat->header->file_id;
   if (!path.empty()) {
     grn_wal_remove(ctx, path.c_str(), "[dat]");
@@ -1854,18 +1866,20 @@ grn_dat_repair(grn_ctx *ctx, grn_dat *dat)
   grn_dat_generate_trie_path(grn_io_path(dat->io),
                              trie_path,
                              dat->header->file_id + 1);
+  grn::dat::Trie new_trie;
   try {
-    grn::dat::Trie new_trie;
-    new_trie.repair(*trie, trie_path);
+    new_trie.repair(ctx, *trie, trie_path);
 #ifdef __wasi__
     // See grn_dat_truncate() for details.
-    new_trie.flush();
+    new_trie.flush(ctx);
 #endif
   } catch (const grn::dat::Exception &ex) {
+    new_trie.close(ctx);
     const grn_rc error_code = grn_dat_translate_error_code(ex.code());
     ERR(error_code, "grn::dat::Trie::create failed: %s", ex.what());
     return error_code;
   }
+  new_trie.close(ctx);
   ++dat->header->file_id;
   if (!grn_dat_open_trie_if_needed(ctx, dat)) {
     return ctx->rc;
@@ -1888,7 +1902,7 @@ grn_dat_flush(grn_ctx *ctx, grn_dat *dat)
   if (dat->trie) {
     grn::dat::Trie *const trie = static_cast<grn::dat::Trie *>(dat->trie);
     try {
-      trie->flush();
+      trie->flush(ctx);
     } catch (const grn::dat::Exception &ex) {
       const grn_rc error_code = grn_dat_translate_error_code(ex.code());
       if (error_code == GRN_INPUT_OUTPUT_ERROR) {

@@ -47,6 +47,24 @@ class StatusFlagManager {
   StatusFlagManager &operator=(const StatusFlagManager &);
 };
 
+// Closes a trie on scope exit. This is for closing a temporary trie
+// with the given context on both success and failure.
+class TrieCloser {
+ public:
+  TrieCloser(grn_ctx *ctx, Trie *trie) : ctx_(ctx), trie_(trie) {}
+  ~TrieCloser() {
+    trie_->close(ctx_);
+  }
+
+ private:
+  grn_ctx *ctx_;
+  Trie *trie_;
+
+  // Disallows copy and assignment.
+  TrieCloser(const TrieCloser &);
+  TrieCloser &operator=(const TrieCloser &);
+};
+
 }  // namespace
 
 Trie::Trie()
@@ -59,7 +77,8 @@ Trie::Trie()
 
 Trie::~Trie() {}
 
-void Trie::create(const char *file_name,
+void Trie::create(grn_ctx *ctx,
+                  const char *file_name,
                   UInt64 file_size,
                   UInt32 max_num_keys,
                   double num_nodes_per_key,
@@ -93,12 +112,14 @@ void Trie::create(const char *file_name,
   }
 
   Trie new_trie;
-  new_trie.create_file(file_name, file_size, max_num_keys,
+  TrieCloser new_trie_closer(ctx, &new_trie);
+  new_trie.create_file(ctx, file_name, file_size, max_num_keys,
                        num_nodes_per_key, average_key_length);
   new_trie.swap(this);
 }
 
-void Trie::create(const Trie &trie,
+void Trie::create(grn_ctx *ctx,
+                  const Trie &trie,
                   const char *file_name,
                   UInt64 file_size,
                   UInt32 max_num_keys,
@@ -143,30 +164,35 @@ void Trie::create(const Trie &trie,
   }
 
   Trie new_trie;
-  new_trie.create_file(file_name, file_size, max_num_keys,
+  TrieCloser new_trie_closer(ctx, &new_trie);
+  new_trie.create_file(ctx, file_name, file_size, max_num_keys,
                        num_nodes_per_key, average_key_length);
   new_trie.build_from_trie(trie);
   new_trie.swap(this);
 }
 
-void Trie::repair(const Trie &trie, const char *file_name) {
+void Trie::repair(grn_ctx *ctx, const Trie &trie, const char *file_name) {
   Trie new_trie;
-  new_trie.create_file(file_name, trie.file_size(), trie.max_num_keys(),
+  TrieCloser new_trie_closer(ctx, &new_trie);
+  new_trie.create_file(ctx, file_name, trie.file_size(), trie.max_num_keys(),
                        trie.max_num_blocks(), trie.key_buf_size());
   new_trie.repair_trie(trie);
   new_trie.swap(this);
 }
 
-void Trie::open(const char *file_name) {
+void Trie::open(grn_ctx *ctx, const char *file_name) {
   GRN_DAT_THROW_IF(PARAM_ERROR, file_name == NULL);
 
   Trie new_trie;
-  new_trie.open_file(file_name);
+  TrieCloser new_trie_closer(ctx, &new_trie);
+  new_trie.open_file(ctx, file_name);
   new_trie.swap(this);
 }
 
-void Trie::close() {
-  Trie().swap(this);
+void Trie::close(grn_ctx *ctx) {
+  Trie trie;
+  trie.swap(this);
+  trie.file_.close(ctx);
 }
 
 void Trie::swap(Trie *trie) {
@@ -178,11 +204,12 @@ void Trie::swap(Trie *trie) {
   key_buf_.swap(&trie->key_buf_);
 }
 
-void Trie::flush() {
-  file_.flush();
+void Trie::flush(grn_ctx *ctx) {
+  file_.flush(ctx);
 }
 
-void Trie::create_file(const char *file_name,
+void Trie::create_file(grn_ctx *ctx,
+                       const char *file_name,
                        UInt64 file_size,
                        UInt32 max_num_keys,
                        double num_nodes_per_key,
@@ -243,11 +270,12 @@ void Trie::create_file(const char *file_name,
     key_buf_size = (UInt32)(avail / sizeof(UInt32));
   }
 
-  create_file(file_name, file_size, max_num_keys,
+  create_file(ctx, file_name, file_size, max_num_keys,
               max_num_blocks, key_buf_size);
 }
 
-void Trie::create_file(const char *file_name,
+void Trie::create_file(grn_ctx *ctx,
+                       const char *file_name,
                        UInt64 file_size,
                        UInt32 max_num_keys,
                        UInt32 max_num_blocks,
@@ -258,7 +286,7 @@ void Trie::create_file(const char *file_name,
       + (sizeof(Entry) * max_num_keys)
       + (sizeof(UInt32) * key_buf_size)));
 
-  file_.create(file_name, file_size);
+  file_.create(ctx, file_name, file_size);
 
   Header * const header = static_cast<Header *>(file_.ptr());
   *header = Header();
@@ -273,10 +301,10 @@ void Trie::create_file(const char *file_name,
   ith_node(INVALID_OFFSET).set_is_offset(true);
 }
 
-void Trie::open_file(const char *file_name) {
+void Trie::open_file(grn_ctx *ctx, const char *file_name) {
   GRN_DAT_THROW_IF(PARAM_ERROR, file_name == NULL);
 
-  file_.open(file_name);
+  file_.open(ctx, file_name);
   map_address(file_.ptr());
   GRN_DAT_THROW_IF(FORMAT_ERROR, file_size() != file_.size());
 }
