@@ -1952,6 +1952,120 @@ GRN_API grn_rc
 grn_obj_flush_recursive_dependent(grn_ctx *ctx, grn_obj *obj);
 GRN_API grn_rc
 grn_obj_flush_only_opened(grn_ctx *ctx, grn_obj *obj);
+
+/**
+ * \brief Objects to be flushed.
+ *
+ * \since 16.1.9
+ */
+typedef enum {
+  /**
+   * \brief Flush only the given object. This is the same as
+   *        \ref grn_obj_flush.
+   */
+  GRN_OBJ_FLUSH_TARGET_OBJECT,
+  /**
+   * \brief Flush the given object and its children. This is the same
+   *        as \ref grn_obj_flush_recursive.
+   */
+  GRN_OBJ_FLUSH_TARGET_RECURSIVE,
+  /**
+   * \brief Flush the given object and objects that depend on it. This
+   *        is the same as \ref grn_obj_flush_recursive_dependent.
+   */
+  GRN_OBJ_FLUSH_TARGET_RECURSIVE_DEPENDENT,
+  /**
+   * \brief Flush the given database and only opened objects in it. The
+   *        given object must be a database. This is the same as
+   *        \ref grn_obj_flush_only_opened.
+   */
+  GRN_OBJ_FLUSH_TARGET_OPENED,
+} grn_obj_flush_target;
+
+/**
+ * \brief Options for \ref grn_obj_flush_full.
+ *
+ * \since 16.1.9
+ */
+typedef struct grn_obj_flush_options grn_obj_flush_options;
+
+/**
+ * \brief Create a new options.
+ *
+ * \param ctx The context object.
+ *
+ * \return The newly created options on success, `NULL` on error.
+ *
+ *         See `ctx->rc` for error details.
+ *
+ * \since 16.1.9
+ */
+GRN_API grn_obj_flush_options *
+grn_obj_flush_options_open(grn_ctx *ctx);
+
+/**
+ * \brief Free the options.
+ *
+ * \param ctx The context object.
+ * \param options The options to be freed.
+ *
+ * \return \ref GRN_SUCCESS on success, the appropriate \ref grn_rc on
+ *         error.
+ *
+ * \since 16.1.9
+ */
+GRN_API grn_rc
+grn_obj_flush_options_close(grn_ctx *ctx, grn_obj_flush_options *options);
+
+/**
+ * \brief Get objects to be flushed.
+ *
+ * \param ctx The context object.
+ * \param options The target options.
+ *
+ * \return Objects to be flushed. If `options` is `NULL`,
+ *         \ref GRN_OBJ_FLUSH_TARGET_OBJECT is returned.
+ *
+ * \since 16.1.9
+ */
+GRN_API grn_obj_flush_target
+grn_obj_flush_options_get_target(grn_ctx *ctx, grn_obj_flush_options *options);
+
+/**
+ * \brief Set objects to be flushed.
+ *
+ * The default is \ref GRN_OBJ_FLUSH_TARGET_OBJECT.
+ *
+ * \param ctx The context object.
+ * \param options The target options. Must not be `NULL`.
+ * \param target Objects to be flushed.
+ *
+ * \return \ref GRN_SUCCESS on success, the appropriate \ref grn_rc on
+ *         error.
+ *
+ * \since 16.1.9
+ */
+GRN_API grn_rc
+grn_obj_flush_options_set_target(grn_ctx *ctx,
+                                 grn_obj_flush_options *options,
+                                 grn_obj_flush_target target);
+
+/**
+ * \brief Flush an object with options.
+ *
+ * \param ctx The context object.
+ * \param obj The object to be flushed.
+ * \param options The options. If this is `NULL`, this is the same as
+ *                \ref grn_obj_flush.
+ *
+ * \return \ref GRN_SUCCESS on success, the appropriate \ref grn_rc on
+ *         error.
+ *
+ * \since 16.1.9
+ */
+GRN_API grn_rc
+grn_obj_flush_full(grn_ctx *ctx, grn_obj *obj, grn_obj_flush_options *options);
+
 /**
  * \brief Defragment an object to reduce fragmentation in the database file.
  *

@@ -15060,6 +15060,83 @@ grn_obj_flush_only_opened(grn_ctx *ctx, grn_obj *obj)
   GRN_API_RETURN(rc);
 }
 
+struct grn_obj_flush_options {
+  grn_obj_flush_target target;
+};
+
+static const grn_obj_flush_target grn_obj_flush_target_default =
+  GRN_OBJ_FLUSH_TARGET_OBJECT;
+
+grn_obj_flush_options *
+grn_obj_flush_options_open(grn_ctx *ctx)
+{
+  GRN_API_ENTER;
+  grn_obj_flush_options *options = GRN_MALLOC(sizeof(grn_obj_flush_options));
+  if (!options) {
+    GRN_API_RETURN(NULL);
+  }
+  options->target = grn_obj_flush_target_default;
+  GRN_API_RETURN(options);
+}
+
+grn_rc
+grn_obj_flush_options_close(grn_ctx *ctx, grn_obj_flush_options *options)
+{
+  GRN_API_ENTER;
+  if (options) {
+    GRN_FREE(options);
+  }
+  GRN_API_RETURN(GRN_SUCCESS);
+}
+
+grn_obj_flush_target
+grn_obj_flush_options_get_target(grn_ctx *ctx, grn_obj_flush_options *options)
+{
+  if (options) {
+    return options->target;
+  } else {
+    return grn_obj_flush_target_default;
+  }
+}
+
+grn_rc
+grn_obj_flush_options_set_target(grn_ctx *ctx,
+                                 grn_obj_flush_options *options,
+                                 grn_obj_flush_target target)
+{
+  options->target = target;
+  return GRN_SUCCESS;
+}
+
+grn_rc
+grn_obj_flush_full(grn_ctx *ctx, grn_obj *obj, grn_obj_flush_options *options)
+{
+  GRN_API_ENTER;
+  grn_rc rc = GRN_SUCCESS;
+  grn_obj_flush_target target = grn_obj_flush_options_get_target(ctx, options);
+  switch (target) {
+  case GRN_OBJ_FLUSH_TARGET_OBJECT:
+    rc = grn_obj_flush(ctx, obj);
+    break;
+  case GRN_OBJ_FLUSH_TARGET_RECURSIVE:
+    rc = grn_obj_flush_recursive(ctx, obj);
+    break;
+  case GRN_OBJ_FLUSH_TARGET_RECURSIVE_DEPENDENT:
+    rc = grn_obj_flush_recursive_dependent(ctx, obj);
+    break;
+  case GRN_OBJ_FLUSH_TARGET_OPENED:
+    rc = grn_obj_flush_only_opened(ctx, obj);
+    break;
+  default:
+    ERR(GRN_INVALID_ARGUMENT,
+        "[obj][flush][full] unknown target: <%d>",
+        (int)target);
+    rc = ctx->rc;
+    break;
+  }
+  GRN_API_RETURN(rc);
+}
+
 grn_obj *
 grn_obj_db(grn_ctx *ctx, grn_obj *obj)
 {
