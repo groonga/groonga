@@ -9756,16 +9756,14 @@ grn_vector2updspecs(grn_ctx *ctx,
             if (posting) {
               GRN_RECORD_PUT(ctx, posting, tid);
             }
-            if (!grn_hash_add(ctx,
-                              h,
-                              &tid,
-                              sizeof(grn_id),
-                              (void **)&u,
-                              NULL)) {
+            grn_id u_id =
+              grn_hash_add(ctx, h, &tid, sizeof(grn_id), (void **)&u, NULL);
+            if (u_id == GRN_ID_NIL) {
               break;
             }
             if (!*u) {
               if (!(*u = grn_ii_updspec_open(ctx, rid, section))) {
+                grn_hash_delete_by_id(ctx, h, u_id, NULL);
                 GRN_DEFINE_NAME(ii);
                 MERR("[ii][update][spec] failed to create an update spec: "
                      "<%.*s>: "

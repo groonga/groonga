@@ -1,0 +1,13 @@
+#$GRN_FAIL_MALLOC_ENABLE=yes
+#$GRN_FAIL_MALLOC_FUNC=grn_ii_updspec_open
+#@add-ignore-log-pattern /\A\[alloc\]\[fail\]/
+table_create Memos TABLE_NO_KEY
+column_create Memos tags COLUMN_VECTOR ShortText
+
+table_create Terms TABLE_PAT_KEY ShortText
+column_create Terms memos_tags COLUMN_INDEX Memos tags
+
+load --table Memos
+[
+{"tags": ["Groonga"]}
+]
