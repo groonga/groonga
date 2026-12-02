@@ -594,7 +594,9 @@ option(GRN_WITH_UBSAN "Enable Undefined Behavior Sanitizer (UBSAN) checking"
        OFF)
 if(GRN_WITH_UBSAN)
   # `-fno-sanitize=alignment` is needed to suppress alignment-related
-  # sanitizer errors. Both Clang and GCC support it.
+  # sanitizer errors.
+  # Enabling UBSAN with GCC without this flag produces excessive
+  # misalignment errors.
   if(GRN_C_COMPILER_GNU_LIKE)
     set(GRN_UBSAN_FLAGS "-fsanitize=undefined -fno-sanitize=alignment,vptr")
     string(APPEND CMAKE_C_FLAGS " ${GRN_UBSAN_FLAGS}")
