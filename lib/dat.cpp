@@ -1032,16 +1032,8 @@ grn_rc
 grn_dat_close(grn_ctx *ctx, grn_dat *dat)
 {
   if (dat) {
-    bool need_flush = (dat->io->path[0] != '\0');
-    // The mmap() emulation for WASI writes back the trie file in
-    // ~Trie() but it can't report errors. So we always flush explicitly
-    // here to report errors on WASI.
-#ifndef __wasi__
-    if (need_flush && GRN_CTX_GET_WAL_ROLE(ctx) != GRN_WAL_ROLE_PRIMARY) {
-      need_flush = false;
-    }
-#endif
-    if (need_flush) {
+    if (dat->io->path[0] != '\0' &&
+        GRN_CTX_GET_WAL_ROLE(ctx) == GRN_WAL_ROLE_PRIMARY) {
       grn_obj_flush(ctx, reinterpret_cast<grn_obj *>(dat));
     }
     grn_dat_fin(ctx, dat);
@@ -1744,13 +1736,11 @@ grn_dat_truncate(grn_ctx *ctx, grn_dat *dat)
   grn::dat::Trie new_trie;
   try {
     new_trie.create(ctx, trie_path);
-#ifdef __wasi__
-    // The mmap() emulation for WASI writes back the trie file in
-    // ~Trie() but it can't report errors. So we flush explicitly here
-    // to ensure that the new trie file is written before we switch to
-    // it.
+    // The mmap() emulation writes back the trie file on close but
+    // grn::dat::Trie::close() doesn't throw an exception on error. So
+    // we flush explicitly here to ensure that the new trie file is
+    // written before we switch to it.
     new_trie.flush(ctx);
-#endif
   } catch (const grn::dat::Exception &ex) {
     new_trie.close(ctx);
     const grn_rc error_code = grn_dat_translate_error_code(ex.code());
@@ -1869,10 +1859,8 @@ grn_dat_repair(grn_ctx *ctx, grn_dat *dat)
   grn::dat::Trie new_trie;
   try {
     new_trie.repair(ctx, *trie, trie_path);
-#ifdef __wasi__
     // See grn_dat_truncate() for details.
     new_trie.flush(ctx);
-#endif
   } catch (const grn::dat::Exception &ex) {
     new_trie.close(ctx);
     const grn_rc error_code = grn_dat_translate_error_code(ex.code());
