@@ -1,0 +1,3 @@
+normalize \
+  'NormalizerHTML' \
+  "<p>1 < 2 and 3 > 2</p>"
