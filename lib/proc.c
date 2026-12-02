@@ -5205,17 +5205,24 @@ proc_io_flush(grn_ctx *ctx, int nargs, grn_obj **args, grn_user_data *user_data)
                                                    &(recursive.length));
   bool is_only_opened =
     grn_plugin_proc_get_var_bool(ctx, user_data, "only_opened", -1, false);
-  grn_rc rc = GRN_SUCCESS;
+  grn_obj_flush_target flush_target;
   if (is_only_opened) {
-    rc = grn_obj_flush_only_opened(ctx, target);
+    flush_target = GRN_OBJ_FLUSH_TARGET_OPENED;
+  } else if (GRN_RAW_STRING_EQUAL_CSTRING(recursive, "dependent")) {
+    flush_target = GRN_OBJ_FLUSH_TARGET_RECURSIVE_DEPENDENT;
+  } else if (GRN_RAW_STRING_EQUAL_CSTRING(recursive, "no")) {
+    flush_target = GRN_OBJ_FLUSH_TARGET_OBJECT;
   } else {
-    if (GRN_RAW_STRING_EQUAL_CSTRING(recursive, "dependent")) {
-      rc = grn_obj_flush_recursive_dependent(ctx, target);
-    } else if (GRN_RAW_STRING_EQUAL_CSTRING(recursive, "no")) {
-      rc = grn_obj_flush(ctx, target);
-    } else {
-      rc = grn_obj_flush_recursive(ctx, target);
-    }
+    flush_target = GRN_OBJ_FLUSH_TARGET_RECURSIVE;
+  }
+  grn_rc rc = GRN_SUCCESS;
+  grn_obj_flush_options *options = grn_obj_flush_options_open(ctx);
+  if (options) {
+    grn_obj_flush_options_set_target(ctx, options, flush_target);
+    rc = grn_obj_flush_full(ctx, target, options);
+    grn_obj_flush_options_close(ctx, options);
+  } else {
+    rc = ctx->rc;
   }
 
   if (target->header.type != GRN_DB) {
