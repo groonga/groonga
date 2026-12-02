@@ -29,7 +29,7 @@ File::~File() {
   delete impl_;
 }
 
-void File::create(const char *path, UInt64 size) {
+void File::create(grn_ctx *ctx, const char *path, UInt64 size) {
   File new_file;
   new_file.impl_ = new (std::nothrow) FileImpl;
   GRN_DAT_THROW_IF(MEMORY_ERROR, new_file.impl_ == NULL);
@@ -37,7 +37,7 @@ void File::create(const char *path, UInt64 size) {
   new_file.swap(this);
 }
 
-void File::open(const char *path) {
+void File::open(grn_ctx *ctx, const char *path) {
   File new_file;
   new_file.impl_ = new (std::nothrow) FileImpl;
   GRN_DAT_THROW_IF(MEMORY_ERROR, new_file.impl_ == NULL);
@@ -45,7 +45,7 @@ void File::open(const char *path) {
   new_file.swap(this);
 }
 
-void File::close() {
+void File::close(grn_ctx *ctx) {
   File().swap(this);
 }
 
@@ -63,7 +63,7 @@ void File::swap(File *rhs) {
   rhs->impl_ = temp;
 }
 
-void File::flush() {
+void File::flush(grn_ctx *ctx) {
   if (impl_) {
     impl_->flush();
   }

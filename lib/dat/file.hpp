@@ -34,19 +34,19 @@ class GRN_DAT_API File {
 
   // This function creates a file and maps the entire file to a certain range
   // of the address space. Note that a file is truncated if exists.
-  void create(const char *path, UInt64 size);
+  void create(grn_ctx *ctx, const char *path, UInt64 size);
 
   // This function opens a file and maps the entire file to a certain range of
   // the address space.
-  void open(const char *path);
-  void close();
+  void open(grn_ctx *ctx, const char *path);
+  void close(grn_ctx *ctx);
 
   void *ptr() const;
   UInt64 size() const;
 
   void swap(File *rhs);
 
-  void flush();
+  void flush(grn_ctx *ctx);
 
  private:
   FileImpl *impl_;
