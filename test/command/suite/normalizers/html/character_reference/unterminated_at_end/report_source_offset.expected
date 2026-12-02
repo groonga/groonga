@@ -1,7 +1,3 @@
-normalize   'NormalizerHTML'   "AT&T"
-[[0,0.0,0.0],{"normalized":"AT&T","types":[],"checks":[]}]
-normalize   'NormalizerHTML'   "Tom &"
-[[0,0.0,0.0],{"normalized":"Tom &","types":[],"checks":[]}]
 normalize   'NormalizerHTML("report_source_offset", true)'   "AT&T"
 [
   [
