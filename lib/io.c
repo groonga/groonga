@@ -3128,6 +3128,18 @@ grn_io_file_map_mmap(grn_ctx *ctx,
            mmap_size);
       return NULL;
     }
+#    ifdef MADV_NOHUGEPAGE
+    if (!fi) {
+      /* Anonymous mappings are used for temporary objects such as a
+       * result set. They are created and removed for each search.
+       * If transparent huge pages are enabled with "always", the
+       * first access to each 2MiB region in them zero-fills a huge
+       * page. It's too expensive for a small result set.
+       *
+       * This is just an advice. So we ignore an error. */
+      (void)madvise(res, length, MADV_NOHUGEPAGE);
+    }
+#    endif
     mmap_size += length;
     return res;
   }
