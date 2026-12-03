@@ -114,6 +114,7 @@ repos:
           ?lib/grn_generated_column\.h|
           ?lib/grn_geo\.h|
           ?lib/grn_hash\.h|
+          ?lib/grn_html\.h|
           ?lib/grn_ii\.h|
           ?lib/grn_index_column\.h|
           ?lib/grn_io\.h|
@@ -149,6 +150,7 @@ repos:
           ?lib/h3\.c|
           ?lib/hash\.c|
           ?lib/highlighter\.c|
+          ?lib/html\.c|
           ?lib/ii\.cpp|
           ?lib/io\.c|
           ?lib/index_column\.c|

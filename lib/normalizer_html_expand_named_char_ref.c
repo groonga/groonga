@@ -26,11 +26,11 @@
 
 /* Mapping table:
    https://html.spec.whatwg.org/multipage/named-characters.html#named-character-references */
-static bool
-html_expand_named_char_ref(grn_ctx *ctx,
-                           grn_obj *buffer,
-                           const char *name,
-                           size_t length)
+bool
+grn_html_expand_named_char_ref(grn_ctx *ctx,
+                               grn_obj *buffer,
+                               const char *name,
+                               size_t length)
 {
   switch (length) {
   case 2 :

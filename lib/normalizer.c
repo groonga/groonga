@@ -20,6 +20,7 @@
 
 #include <string.h>
 
+#include "grn_html.h"
 #include "grn_ii.h"
 #include "grn_normalizer.h"
 #include "grn_romaji.h"
@@ -6082,110 +6083,6 @@ html_options_open(grn_ctx *ctx,
   return options;
 }
 
-static bool
-html_expand_numeric_char_ref(grn_ctx *ctx, grn_obj *buffer, uint32_t code_point)
-{
-  /* Special code points.
-   * See also:
-   * https://html.spec.whatwg.org/multipage/parsing.html#numeric-character-reference-end-state
-   */
-  switch (code_point) {
-  case 0x80:
-    code_point = 0x20AC;
-    break;
-  case 0x82:
-    code_point = 0x201A;
-    break;
-  case 0x83:
-    code_point = 0x0192;
-    break;
-  case 0x84:
-    code_point = 0x201E;
-    break;
-  case 0x85:
-    code_point = 0x2026;
-    break;
-  case 0x86:
-    code_point = 0x2020;
-    break;
-  case 0x87:
-    code_point = 0x2021;
-    break;
-  case 0x88:
-    code_point = 0x02C6;
-    break;
-  case 0x89:
-    code_point = 0x2030;
-    break;
-  case 0x8A:
-    code_point = 0x0160;
-    break;
-  case 0x8B:
-    code_point = 0x2039;
-    break;
-  case 0x8C:
-    code_point = 0x0152;
-    break;
-  case 0x8E:
-    code_point = 0x017D;
-    break;
-  case 0x91:
-    code_point = 0x2018;
-    break;
-  case 0x92:
-    code_point = 0x2019;
-    break;
-  case 0x93:
-    code_point = 0x201C;
-    break;
-  case 0x94:
-    code_point = 0x201D;
-    break;
-  case 0x95:
-    code_point = 0x2022;
-    break;
-  case 0x96:
-    code_point = 0x2013;
-    break;
-  case 0x97:
-    code_point = 0x2014;
-    break;
-  case 0x98:
-    code_point = 0x02DC;
-    break;
-  case 0x99:
-    code_point = 0x2122;
-    break;
-  case 0x9A:
-    code_point = 0x0161;
-    break;
-  case 0x9B:
-    code_point = 0x203A;
-    break;
-  case 0x9C:
-    code_point = 0x0153;
-    break;
-  case 0x9E:
-    code_point = 0x017E;
-    break;
-  case 0x9F:
-    code_point = 0x0178;
-    break;
-  default:
-    break;
-  }
-  grn_text_code_point(ctx, buffer, code_point);
-  return true;
-}
-
-#include "normalizer_html_expand_named_char_ref.c"
-
-typedef enum {
-  HTML_STATE_TEXT,
-  HTML_STATE_IN_TAG,
-  HTML_STATE_IN_CHAR_REF,
-} html_state;
-
 static void
 html_normalize(grn_ctx *ctx, grn_string *string, html_options *options)
 {
@@ -6209,7 +6106,7 @@ html_normalize(grn_ctx *ctx, grn_string *string, html_options *options)
   const char *current = string->original;
   const char *end = current + string->original_length_in_bytes;
 
-  html_state state = HTML_STATE_TEXT;
+  grn_html_state state = GRN_HTML_STATE_TEXT;
   const char *start_tag = NULL;
   const char *start_char_ref = NULL;
 
@@ -6224,7 +6121,7 @@ html_normalize(grn_ctx *ctx, grn_string *string, html_options *options)
     if (char_length == 1) {
       bool processed = false;
       switch (state) {
-      case HTML_STATE_IN_TAG:
+      case GRN_HTML_STATE_IN_TAG:
         if (*current == '>') {
           substitutor_normalized(ctx,
                                  &data,
@@ -6232,12 +6129,12 @@ html_normalize(grn_ctx *ctx, grn_string *string, html_options *options)
                                  (size_t)(current - start_tag + 1),
                                  NULL,
                                  0);
-          state = HTML_STATE_TEXT;
+          state = GRN_HTML_STATE_TEXT;
           start_tag = NULL;
           processed = true;
         }
         break;
-      case HTML_STATE_IN_CHAR_REF:
+      case GRN_HTML_STATE_IN_CHAR_REF:
         if (*current == ';') {
           bool valid = false;
           size_t normalized_length_before = GRN_TEXT_LEN(normalized);
@@ -6261,13 +6158,13 @@ html_normalize(grn_ctx *ctx, grn_string *string, html_options *options)
               }
             }
             if (code_point >= 0) {
-              valid = html_expand_numeric_char_ref(ctx,
-                                                   normalized,
-                                                   (uint32_t)code_point);
+              valid = grn_html_expand_numeric_char_ref(ctx,
+                                                       normalized,
+                                                       (uint32_t)code_point);
             }
           } else {
             /* "&NAME;" */
-            valid = html_expand_named_char_ref(
+            valid = grn_html_expand_named_char_ref(
               ctx,
               normalized,
               start_char_ref + 1,
@@ -6287,7 +6184,7 @@ html_normalize(grn_ctx *ctx, grn_string *string, html_options *options)
             if (ctx->rc != GRN_SUCCESS) {
               goto exit;
             }
-            state = HTML_STATE_TEXT;
+            state = GRN_HTML_STATE_TEXT;
             start_char_ref = NULL;
             processed = true;
           }
@@ -6299,11 +6196,11 @@ html_normalize(grn_ctx *ctx, grn_string *string, html_options *options)
         }
       default:
         if (options->remove_tag && *current == '<') {
-          state = HTML_STATE_IN_TAG;
+          state = GRN_HTML_STATE_IN_TAG;
           start_tag = current;
           processed = true;
         } else if (options->expand_character_reference && *current == '&') {
-          state = HTML_STATE_IN_CHAR_REF;
+          state = GRN_HTML_STATE_IN_CHAR_REF;
           start_char_ref = current;
           processed = true;
         }
@@ -6315,9 +6212,9 @@ html_normalize(grn_ctx *ctx, grn_string *string, html_options *options)
     }
 
     switch (state) {
-    case HTML_STATE_IN_TAG:
+    case GRN_HTML_STATE_IN_TAG:
       break;
-    case HTML_STATE_IN_CHAR_REF:
+    case GRN_HTML_STATE_IN_CHAR_REF:
       {
         /* "&...(any multibyte character)...;" case: Write it as-is. */
         size_t normalized_length =
@@ -6329,7 +6226,7 @@ html_normalize(grn_ctx *ctx, grn_string *string, html_options *options)
                                normalized_length,
                                start_char_ref,
                                normalized_length);
-        state = HTML_STATE_TEXT;
+        state = GRN_HTML_STATE_TEXT;
         start_char_ref = NULL;
       }
       break;
@@ -6344,7 +6241,7 @@ html_normalize(grn_ctx *ctx, grn_string *string, html_options *options)
       break;
     }
   }
-  if (state == HTML_STATE_IN_TAG) {
+  if (state == GRN_HTML_STATE_IN_TAG) {
     substitutor_normalized(ctx,
                            &data,
                            start_tag,
