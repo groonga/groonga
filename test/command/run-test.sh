@@ -170,12 +170,20 @@ else
 fi
 
 have_targets="false"
+use_tmpfs="true"
 use_gdb="false"
 use_rr="false"
 use_valgrind="false"
 benchmark_mode="false"
 next_argument_is_long_option_value="false"
+grntest_arguments=()
 for argument in "$@"; do
+  # This is only for this script. We don't pass this to grntest.
+  if test "$argument" = "--no-tmpfs"; then
+    use_tmpfs="false"
+    continue
+  fi
+  grntest_arguments+=("$argument")
   case "$argument" in
     --*=*)
       ;;
@@ -223,7 +231,7 @@ fi
 if test "$CI" = "true"; then
   grntest_options+=("--reporter" "mark")
 fi
-grntest_options+=("$@")
+grntest_options+=("${grntest_arguments[@]}")
 if test "$have_targets" != "true"; then
   if test "$benchmark_mode" = "true"; then
     grntest_options+=("${SOURCE_DIR}/suite_benchmark")
@@ -232,13 +240,27 @@ if test "$have_targets" != "true"; then
   fi
 fi
 
-tmpfs_candidates=("/dev/shm" "/run/shm")
-for tmpfs in "${tmpfs_candidates[@]}"; do
-  if test -d $tmpfs -a -w $tmpfs; then
-    rm -rf "tmp"
-    ln -s $tmpfs "tmp"
+if test "$use_tmpfs" = "true"; then
+  tmpfs_candidates=("/dev/shm" "/run/shm")
+  for tmpfs in "${tmpfs_candidates[@]}"; do
+    if test -d $tmpfs -a -w $tmpfs; then
+      rm -rf "tmp"
+      ln -s $tmpfs "tmp"
+    fi
+  done
+else
+  # --no-tmpfs is useful for:
+  #
+  # * Running tests at the same time: They use the same tmp/grntest.N
+  #   in tmpfs.
+  # * GRN_IO_MMAP_EMULATION_ENABLE=yes: It may fill tmpfs because it
+  #   doesn't create sparse files.
+  #
+  # Remove the symbolic link to tmpfs created by a previous run.
+  if test -L "tmp"; then
+    rm -f "tmp"
   fi
-done
+fi
 
 export TZ=Asia/Tokyo
 
