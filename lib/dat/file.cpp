@@ -33,20 +33,26 @@ void File::create(grn_ctx *ctx, const char *path, UInt64 size) {
   File new_file;
   new_file.impl_ = new (std::nothrow) FileImpl;
   GRN_DAT_THROW_IF(MEMORY_ERROR, new_file.impl_ == NULL);
-  new_file.impl_->create(path, size);
+  new_file.impl_->create(ctx, path, size);
   new_file.swap(this);
+  new_file.close(ctx);
 }
 
 void File::open(grn_ctx *ctx, const char *path) {
   File new_file;
   new_file.impl_ = new (std::nothrow) FileImpl;
   GRN_DAT_THROW_IF(MEMORY_ERROR, new_file.impl_ == NULL);
-  new_file.impl_->open(path);
+  new_file.impl_->open(ctx, path);
   new_file.swap(this);
+  new_file.close(ctx);
 }
 
 void File::close(grn_ctx *ctx) {
-  File().swap(this);
+  if (impl_ != NULL) {
+    impl_->close(ctx);
+    delete impl_;
+    impl_ = NULL;
+  }
 }
 
 void *File::ptr() const {
@@ -65,7 +71,7 @@ void File::swap(File *rhs) {
 
 void File::flush(grn_ctx *ctx) {
   if (impl_) {
-    impl_->flush();
+    impl_->flush(ctx);
   }
 }
 

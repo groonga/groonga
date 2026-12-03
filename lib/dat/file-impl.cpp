@@ -19,440 +19,105 @@
 
 #include "file-impl.hpp"
 
-#ifdef __wasi__
-#  include "grn_mmap_emulation.h"
-#endif // __wasi__
-
-#include <sys/types.h>
-#include <sys/stat.h>
-
-#ifdef WIN32
-#  ifdef min
-#    undef min
-#  endif // min
-#  ifdef max
-#    undef max
-#  endif // max
-#else    // WIN32
-#  include <fcntl.h>
-#  ifndef __wasi__
-#    include <sys/mman.h>
-#  endif // __wasi__
-#  include <unistd.h>
-#endif // WIN32
-
-#include <algorithm>
-#include <limits>
-#include <new>
 #include <utility>
-
-/* Must be the same value as GRN_OPEN_CREATE_MODE */
-#ifdef WIN32
-#  define GRN_IO_FILE_CREATE_MODE (GENERIC_READ | GENERIC_WRITE)
-#else /* WIN32 */
-#  define GRN_IO_FILE_CREATE_MODE 0640
-#endif /* WIN32 */
 
 namespace grn::dat {
 
-#ifdef WIN32
+  namespace {
+    void
+    throw_error(grn_ctx *ctx)
+    {
+      if (ctx->rc == GRN_NO_MEMORY_AVAILABLE) {
+        GRN_DAT_THROW(MEMORY_ERROR, "grn_io_mapped_file failed");
+      } else {
+        GRN_DAT_THROW(IO_ERROR, "grn_io_mapped_file failed");
+      }
+    }
+  } // namespace
 
-  FileImpl::FileImpl()
-    : ptr_(NULL),
-      size_(0),
-      file_(INVALID_HANDLE_VALUE),
-      map_(INVALID_HANDLE_VALUE),
-      addr_(NULL)
-  {
-  }
+  FileImpl::FileImpl() : file_(nullptr), ptr_(nullptr), size_(0) {}
 
   FileImpl::~FileImpl()
   {
-    if (addr_ != NULL) {
-      ::UnmapViewOfFile(addr_);
-    }
-
-    if (map_ != INVALID_HANDLE_VALUE) {
-      ::CloseHandle(map_);
-    }
-
-    if (file_ != INVALID_HANDLE_VALUE) {
-      ::CloseHandle(file_);
-    }
-  }
-
-#elif defined(__wasi__) // WIN32
-
-  // The mmap() emulation in wasi-libc doesn't write back changes to the
-  // file. See lib/io.c for details. This is an emulation that reads the
-  // whole file content on open and writes back the buffer on flush and
-  // close.
-  //
-  // Limitation: The whole file is kept in memory. The POSIX version
-  // uses a sparse mapping that costs nothing until it's touched but
-  // this version needs the whole file size in memory. It matters on
-  // rebuild (grn_dat_rebuild_trie()): The current trie (S), the
-  // previous trie (S/2) and the new trie (2S) exist at the same
-  // time. So it needs about 3.5S memory. wasm32 has only 4GiB address
-  // space. So a trie file larger than about 1GiB can't be rebuilt.
-
-  FileImpl::FileImpl() : ptr_(nullptr), size_(0), fd_(-1), buffer_(), length_(0)
-  {
-  }
-
-  FileImpl::~FileImpl()
-  {
-    if (fd_ != -1) {
-      // We can't throw an exception here. So errors are ignored. Callers
-      // must call flush() explicitly to detect write errors.
-      write_back_();
-      ::close(fd_);
+    // The owner must close the file by close() with the grn_ctx that
+    // is used by the owner. This is just a fallback for a missing
+    // close() to avoid leaking the file. A missing close() is a bug.
+    if (file_) {
+      GRN_LOG(&grn_gctx,
+              GRN_LOG_ERROR,
+              "[dat][file] must be closed explicitly: <%p>:<%" GRN_FMT_INT64U
+              ">",
+              ptr_,
+              size_);
+      grn_io_mapped_file_close(&grn_gctx, file_);
     }
   }
-
-#else // WIN32
-
-  FileImpl::FileImpl()
-    : ptr_(NULL),
-      size_(0),
-      fd_(-1),
-      addr_(MAP_FAILED),
-      length_(0)
-  {
-  }
-
-  FileImpl::~FileImpl()
-  {
-    if (addr_ != MAP_FAILED) {
-      ::munmap(addr_, length_);
-    }
-
-    if (fd_ != -1) {
-      ::close(fd_);
-    }
-  }
-
-#endif // WIN32
 
   void
-  FileImpl::create(const char *path, UInt64 size)
+  FileImpl::create(grn_ctx *ctx, const char *path, UInt64 size)
   {
     GRN_DAT_THROW_IF(PARAM_ERROR, size == 0);
-    GRN_DAT_THROW_IF(
-      PARAM_ERROR,
-      size > static_cast<UInt64>(std::numeric_limits<::size_t>::max()));
 
-    FileImpl new_impl;
-    new_impl.create_(path, size);
-    new_impl.swap(this);
+    grn_io_mapped_file *file = grn_io_mapped_file_create(ctx, path, size);
+    if (!file) {
+      throw_error(ctx);
+    }
+    set_file(ctx, file);
   }
 
   void
-  FileImpl::open(const char *path)
+  FileImpl::open(grn_ctx *ctx, const char *path)
   {
-    GRN_DAT_THROW_IF(PARAM_ERROR, path == NULL);
+    GRN_DAT_THROW_IF(PARAM_ERROR, path == nullptr);
     GRN_DAT_THROW_IF(PARAM_ERROR, path[0] == '\0');
 
-    FileImpl new_impl;
-    new_impl.open_(path);
-    new_impl.swap(this);
+    grn_io_mapped_file *file = grn_io_mapped_file_open(ctx, path);
+    if (!file) {
+      throw_error(ctx);
+    }
+    set_file(ctx, file);
   }
 
   void
-  FileImpl::close()
+  FileImpl::close(grn_ctx *ctx)
   {
-    FileImpl new_impl;
-    new_impl.swap(this);
+    set_file(ctx, nullptr);
   }
-
-#ifdef WIN32
 
   void
   FileImpl::swap(FileImpl *rhs)
   {
-    std::swap(ptr_, rhs->ptr_);
-    std::swap(size_, rhs->size_);
     std::swap(file_, rhs->file_);
-    std::swap(map_, rhs->map_);
-    std::swap(addr_, rhs->addr_);
+    std::swap(ptr_, rhs->ptr_);
+    std::swap(size_, rhs->size_);
   }
 
   void
-  FileImpl::flush()
+  FileImpl::flush(grn_ctx *ctx)
   {
-    if (!addr_) {
+    if (!file_) {
       return;
     }
 
-    BOOL succeeded = ::FlushViewOfFile(addr_, static_cast<SIZE_T>(size_));
-    GRN_DAT_THROW_IF(IO_ERROR, !succeeded);
-
-    SYSTEMTIME system_time;
-    GetSystemTime(&system_time);
-    FILETIME file_time;
-    succeeded = SystemTimeToFileTime(&system_time, &file_time);
-    GRN_DAT_THROW_IF(IO_ERROR, !succeeded);
-
-    succeeded = SetFileTime(file_, NULL, NULL, &file_time);
-    GRN_DAT_THROW_IF(IO_ERROR, !succeeded);
+    if (grn_io_mapped_file_flush(ctx, file_) != GRN_SUCCESS) {
+      throw_error(ctx);
+    }
   }
 
   void
-  FileImpl::create_(const char *path, UInt64 size)
+  FileImpl::set_file(grn_ctx *ctx, grn_io_mapped_file *file)
   {
-    if ((path != NULL) && (path[0] != '\0')) {
-      file_ =
-        ::CreateFileA(path,
-                      GRN_IO_FILE_CREATE_MODE,
-                      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                      NULL,
-                      CREATE_ALWAYS,
-                      FILE_ATTRIBUTE_NORMAL,
-                      NULL);
-      GRN_DAT_THROW_IF(IO_ERROR, file_ == INVALID_HANDLE_VALUE);
-
-      const LONG size_low = static_cast<LONG>(size & 0xFFFFFFFFU);
-      LONG size_high = static_cast<LONG>(size >> 32);
-      const DWORD file_pos =
-        ::SetFilePointer(file_, size_low, &size_high, FILE_BEGIN);
-      GRN_DAT_THROW_IF(IO_ERROR,
-                       (file_pos == INVALID_SET_FILE_POINTER) &&
-                         (::GetLastError() != 0));
-      GRN_DAT_THROW_IF(IO_ERROR, ::SetEndOfFile(file_) == 0);
-
-      map_ = ::CreateFileMapping(file_, NULL, PAGE_READWRITE, 0, 0, NULL);
-      GRN_DAT_THROW_IF(IO_ERROR, map_ == INVALID_HANDLE_VALUE);
+    if (file_) {
+      grn_io_mapped_file_close(ctx, file_);
+    }
+    file_ = file;
+    if (file_) {
+      ptr_ = grn_io_mapped_file_get_address(ctx, file_);
+      size_ = grn_io_mapped_file_get_size(ctx, file_);
     } else {
-      const DWORD size_low = static_cast<DWORD>(size & 0xFFFFFFFFU);
-      const DWORD size_high = static_cast<DWORD>(size >> 32);
-
-      map_ = ::CreateFileMapping(file_,
-                                 NULL,
-                                 PAGE_READWRITE,
-                                 size_high,
-                                 size_low,
-                                 NULL);
-      GRN_DAT_THROW_IF(IO_ERROR, map_ == INVALID_HANDLE_VALUE);
+      ptr_ = nullptr;
+      size_ = 0;
     }
-
-    addr_ = ::MapViewOfFile(map_, FILE_MAP_WRITE, 0, 0, 0);
-    GRN_DAT_THROW_IF(IO_ERROR, addr_ == NULL);
-
-    ptr_ = addr_;
-    size_ = static_cast<::size_t>(size);
   }
-
-  void
-  FileImpl::open_(const char *path)
-  {
-#  ifdef _MSC_VER
-    struct __stat64 st;
-    GRN_DAT_THROW_IF(IO_ERROR, ::_stat64(path, &st) == -1);
-#  else  // _MSC_VER
-    struct _stat st;
-    GRN_DAT_THROW_IF(IO_ERROR, ::_stat(path, &st) == -1);
-#  endif // _MSC_VER
-    GRN_DAT_THROW_IF(IO_ERROR, st.st_size == 0);
-    GRN_DAT_THROW_IF(IO_ERROR,
-                     static_cast<UInt64>(st.st_size) >
-                       std::numeric_limits<::size_t>::max());
-
-    file_ =
-      ::CreateFileA(path,
-                    GRN_IO_FILE_CREATE_MODE,
-                    FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                    NULL,
-                    OPEN_EXISTING,
-                    FILE_ATTRIBUTE_NORMAL,
-                    NULL);
-    GRN_DAT_THROW_IF(IO_ERROR, file_ == NULL);
-
-    map_ = ::CreateFileMapping(file_, NULL, PAGE_READWRITE, 0, 0, NULL);
-    GRN_DAT_THROW_IF(IO_ERROR, map_ == NULL);
-
-    addr_ = ::MapViewOfFile(map_, FILE_MAP_WRITE, 0, 0, 0);
-    GRN_DAT_THROW_IF(IO_ERROR, addr_ == NULL);
-
-    ptr_ = addr_;
-    size_ = static_cast<::size_t>(st.st_size);
-  }
-
-#elif defined(__wasi__) // WIN32
-
-  void
-  FileImpl::swap(FileImpl *rhs)
-  {
-    std::swap(ptr_, rhs->ptr_);
-    std::swap(size_, rhs->size_);
-    std::swap(fd_, rhs->fd_);
-    std::swap(buffer_, rhs->buffer_);
-    std::swap(length_, rhs->length_);
-  }
-
-  void
-  FileImpl::flush()
-  {
-    GRN_DAT_THROW_IF(IO_ERROR, !write_back_());
-  }
-
-  // Writes the whole buffer back to the file. Returns false on error.
-  bool
-  FileImpl::write_back_()
-  {
-    if (!buffer_ || fd_ == -1) {
-      return true;
-    }
-
-    return grn_mmap_emulation_pwrite(fd_, buffer_.get(), length_, 0) == 0;
-  }
-
-  void
-  FileImpl::create_(const char *path, UInt64 size)
-  {
-    GRN_DAT_THROW_IF(
-      PARAM_ERROR,
-      size > static_cast<UInt64>(std::numeric_limits<::off_t>::max()));
-
-    if ((path != nullptr) && (path[0] != '\0')) {
-      fd_ = ::open(path, O_RDWR | O_CREAT | O_TRUNC, GRN_IO_FILE_CREATE_MODE);
-      GRN_DAT_THROW_IF(IO_ERROR, fd_ == -1);
-
-      const ::off_t file_size = static_cast<::off_t>(size);
-      GRN_DAT_THROW_IF(IO_ERROR, ::ftruncate(fd_, file_size) == -1);
-    }
-
-    length_ = static_cast<::size_t>(size);
-    // The file is just truncated. So the content is all zero. "()"
-    // zero-initializes the buffer.
-    buffer_.reset(new (std::nothrow) char[length_]());
-    GRN_DAT_THROW_IF(MEMORY_ERROR, !buffer_);
-
-    ptr_ = buffer_.get();
-    size_ = length_;
-  }
-
-  void
-  FileImpl::open_(const char *path)
-  {
-    struct stat st;
-    GRN_DAT_THROW_IF(IO_ERROR, ::stat(path, &st) == -1);
-    GRN_DAT_THROW_IF(IO_ERROR, (st.st_mode & S_IFMT) != S_IFREG);
-    GRN_DAT_THROW_IF(IO_ERROR, st.st_size == 0);
-    GRN_DAT_THROW_IF(IO_ERROR,
-                     static_cast<UInt64>(st.st_size) >
-                       std::numeric_limits<::size_t>::max());
-
-    fd_ = ::open(path, O_RDWR);
-    GRN_DAT_THROW_IF(IO_ERROR, fd_ == -1);
-
-    const std::size_t length = static_cast<std::size_t>(st.st_size);
-    // Don't assign buffer_ until the content is loaded. If we throw
-    // with buffer_ set, ~FileImpl() writes the unloaded buffer back to
-    // the file and destroys the existing content.
-    std::unique_ptr<char[]> buffer(new (std::nothrow) char[length]);
-    GRN_DAT_THROW_IF(MEMORY_ERROR, !buffer);
-    // The size is checked above. So EOF before length is an error.
-    const ::ssize_t result =
-      grn_mmap_emulation_pread(fd_, buffer.get(), length, 0);
-    GRN_DAT_THROW_IF(IO_ERROR, result != static_cast<::ssize_t>(length));
-
-    length_ = length;
-    buffer_ = std::move(buffer);
-    ptr_ = buffer_.get();
-    size_ = length_;
-  }
-
-#else // WIN32
-
-  void
-  FileImpl::swap(FileImpl *rhs)
-  {
-    std::swap(ptr_, rhs->ptr_);
-    std::swap(size_, rhs->size_);
-    std::swap(fd_, rhs->fd_);
-    std::swap(addr_, rhs->addr_);
-    std::swap(length_, rhs->length_);
-  }
-
-  void
-  FileImpl::flush()
-  {
-    if (!addr_) {
-      return;
-    }
-
-    int result = ::msync(addr_, length_, MS_SYNC);
-    GRN_DAT_THROW_IF(IO_ERROR, result != 0);
-  }
-
-  void
-  FileImpl::create_(const char *path, UInt64 size)
-  {
-    GRN_DAT_THROW_IF(
-      PARAM_ERROR,
-      size > static_cast<UInt64>(std::numeric_limits<::off_t>::max()));
-
-    if ((path != NULL) && (path[0] != '\0')) {
-      fd_ = ::open(path, O_RDWR | O_CREAT | O_TRUNC, GRN_IO_FILE_CREATE_MODE);
-      GRN_DAT_THROW_IF(IO_ERROR, fd_ == -1);
-
-      const ::off_t file_size = static_cast<::off_t>(size);
-      GRN_DAT_THROW_IF(IO_ERROR, ::ftruncate(fd_, file_size) == -1);
-    }
-
-    int flags;
-    if (fd_ == -1) {
-#  if defined(MAP_ANON) && !defined(MAP_ANONYMOUS)
-#    define MAP_ANONYMOUS MAP_ANON
-#  endif
-      flags = MAP_PRIVATE | MAP_ANONYMOUS;
-#  ifdef MAP_ALIGNED_SUPER
-      flags |= MAP_ALIGNED_SUPER;
-#  endif
-    } else {
-      flags = MAP_SHARED;
-    }
-
-    length_ = static_cast<::size_t>(size);
-#  ifdef USE_MAP_HUGETLB
-    addr_ = ::mmap(NULL,
-                   length_,
-                   PROT_READ | PROT_WRITE,
-                   flags | MAP_HUGETLB,
-                   fd_,
-                   0);
-#  endif // USE_MAP_HUGETLB
-    if (addr_ == MAP_FAILED) {
-      addr_ = ::mmap(NULL, length_, PROT_READ | PROT_WRITE, flags, fd_, 0);
-      GRN_DAT_THROW_IF(IO_ERROR, addr_ == MAP_FAILED);
-    }
-
-    ptr_ = addr_;
-    size_ = length_;
-  }
-
-  void
-  FileImpl::open_(const char *path)
-  {
-    struct stat st;
-    GRN_DAT_THROW_IF(IO_ERROR, ::stat(path, &st) == -1);
-    GRN_DAT_THROW_IF(IO_ERROR, (st.st_mode & S_IFMT) != S_IFREG);
-    GRN_DAT_THROW_IF(IO_ERROR, st.st_size == 0);
-    GRN_DAT_THROW_IF(IO_ERROR,
-                     static_cast<UInt64>(st.st_size) >
-                       std::numeric_limits<::size_t>::max());
-
-    fd_ = ::open(path, O_RDWR);
-    GRN_DAT_THROW_IF(IO_ERROR, fd_ == -1);
-
-    length_ = static_cast<std::size_t>(st.st_size);
-    addr_ = ::mmap(NULL, length_, PROT_READ | PROT_WRITE, MAP_SHARED, fd_, 0);
-    GRN_DAT_THROW_IF(IO_ERROR, addr_ == MAP_FAILED);
-
-    ptr_ = addr_;
-    size_ = length_;
-  }
-
-#endif // WIN32
 
 } // namespace grn::dat

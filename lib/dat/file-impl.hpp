@@ -19,13 +19,7 @@
 
 #pragma once
 
-#ifdef WIN32
-#  include <windows.h>
-#endif // WIN32
-
-#ifdef __wasi__
-#  include <memory>
-#endif // __wasi__
+#include "../grn_io.h"
 
 #include "dat.hpp"
 
@@ -37,11 +31,11 @@ namespace grn::dat {
     ~FileImpl();
 
     void
-    create(const char *path, UInt64 size);
+    create(grn_ctx *ctx, const char *path, UInt64 size);
     void
-    open(const char *path);
+    open(grn_ctx *ctx, const char *path);
     void
-    close();
+    close(grn_ctx *ctx);
 
     void *
     ptr() const
@@ -58,33 +52,15 @@ namespace grn::dat {
     swap(FileImpl *rhs);
 
     void
-    flush();
+    flush(grn_ctx *ctx);
 
   private:
+    grn_io_mapped_file *file_;
     void *ptr_;
     UInt64 size_;
 
-#ifdef WIN32
-    HANDLE file_;
-    HANDLE map_;
-    LPVOID addr_;
-#elif defined(__wasi__) // WIN32
-    int fd_;
-    std::unique_ptr<char[]> buffer_;
-    ::size_t length_;
-
-    bool
-    write_back_();
-#else                   // WIN32
-    int fd_;
-    void *addr_;
-    ::size_t length_;
-#endif                  // WIN32
-
     void
-    create_(const char *path, UInt64 size);
-    void
-    open_(const char *path);
+    set_file(grn_ctx *ctx, grn_io_mapped_file *file);
 
     // Disallows copy and assignment.
     FileImpl(const FileImpl &);

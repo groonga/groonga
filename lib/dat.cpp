@@ -1905,11 +1905,7 @@ grn_dat_flush(grn_ctx *ctx, grn_dat *dat)
       trie->flush(ctx);
     } catch (const grn::dat::Exception &ex) {
       const grn_rc error_code = grn_dat_translate_error_code(ex.code());
-      if (error_code == GRN_INPUT_OUTPUT_ERROR) {
-        SERR("grn::dat::Trie::flush failed: %s", ex.what());
-      } else {
-        ERR(error_code, "grn::dat::Trie::flush failed: %s", ex.what());
-      }
+      ERR(error_code, "grn::dat::Trie::flush failed: %s", ex.what());
       return error_code;
     }
   }
