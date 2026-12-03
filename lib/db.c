@@ -11901,7 +11901,12 @@ grn_obj_delete_by_id(grn_ctx *ctx, grn_obj *db, grn_id id, bool remove_p)
         vp->done = 0;
       }
       if (remove_p) {
-        rc = grn_ja_put(ctx, s->specs, id, NULL, 0, GRN_OBJ_SET, NULL);
+        /* A database without path doesn't have specs. */
+        if (s->specs) {
+          rc = grn_ja_put(ctx, s->specs, id, NULL, 0, GRN_OBJ_SET, NULL);
+        } else {
+          rc = GRN_SUCCESS;
+        }
         grn_rc delete_rc = GRN_SUCCESS;
         switch (s->keys->header.type) {
         case GRN_TABLE_PAT_KEY:
