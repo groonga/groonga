@@ -133,6 +133,11 @@ grn_io_path_exist(grn_ctx *ctx, const char *path);
 grn_rc
 grn_io_path_create(grn_ctx *ctx, const char *path, const char *tag);
 grn_rc
+grn_io_path_get_size(grn_ctx *ctx,
+                     const char *path,
+                     uint64_t *size,
+                     const char *tag);
+grn_rc
 grn_io_path_remove(grn_ctx *ctx, const char *path, const char *tag);
 int
 grn_io_path_try_remove(grn_ctx *ctx, const char *path);
