@@ -1387,6 +1387,17 @@ namespace grn {
              std::string(model_file_name);
     }
 
+    // Downloaded files are always in the local file system. They
+    // aren't created by grn_io. So we don't use grn_io_remove*() for
+    // them.
+    void
+    remove_local_file(const std::string &path)
+    {
+      if (grn_path_exist(path.data())) {
+        grn_unlink(path.data());
+      }
+    }
+
     bool
     ensure_manifest()
     {
@@ -1410,7 +1421,7 @@ namespace grn {
       auto tmp_manifest_path = manifest_path_ + ".tmp";
       grn_http_client_set_output_path(ctx_, client_, tmp_manifest_path.data());
       if (grn_http_client_download(ctx_, client_) != GRN_SUCCESS) {
-        grn_io_remove_if_exist(ctx_, tmp_manifest_path.data());
+        remove_local_file(tmp_manifest_path);
         return false;
       }
       if (rename(tmp_manifest_path.data(), manifest_path_.data()) != 0) {
@@ -1420,12 +1431,8 @@ namespace grn {
              url.data(),
              tmp_manifest_path.data(),
              manifest_path_.data());
-        if (grn_path_exist(tmp_manifest_path.data())) {
-          grn_unlink(tmp_manifest_path.data());
-        }
-        if (grn_path_exist(manifest_path_.data())) {
-          grn_unlink(manifest_path_.data());
-        }
+        remove_local_file(tmp_manifest_path);
+        remove_local_file(manifest_path_);
         return false;
       }
 
@@ -1459,7 +1466,7 @@ namespace grn {
       auto tmp_model_path = model_path_ + ".tmp";
       grn_http_client_set_output_path(ctx_, client_, tmp_model_path.data());
       if (grn_http_client_download(ctx_, client_) != GRN_SUCCESS) {
-        grn_io_remove_if_exist(ctx_, tmp_model_path.data());
+        remove_local_file(tmp_model_path);
         return false;
       }
       if (rename(tmp_model_path.data(), model_path_.data()) != 0) {
@@ -1469,8 +1476,8 @@ namespace grn {
              url.data(),
              tmp_model_path.data(),
              manifest_path_.data());
-        grn_io_remove_if_exist(ctx_, tmp_model_path.data());
-        grn_io_remove_if_exist(ctx_, model_path_.data());
+        remove_local_file(tmp_model_path);
+        remove_local_file(model_path_);
         return false;
       }
 
