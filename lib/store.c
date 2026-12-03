@@ -700,6 +700,17 @@ grn_ra_set_generator(grn_ctx *ctx, grn_ra *ra, grn_raw_string generator)
  *     * CHUNK: The segment that stores element values of CHUNK element.
  *       Each segment has fixed size chunks. The size is defined for each
  *       segment. SEG_CHUNK tag and chunk size are stored in metadata.
+ *       A ja file has ja->header->n_element_variations CHUNK variations
+ *       (14 for the current format, 5 for an old DB). Each CHUNK segment
+ *       belongs to exactly one variation. The variations are distinguished
+ *       by their slot sizes. For the current format, the slot sizes are 8B,
+ *       16B, 32B, 64B, 128B, 256B, 512B, 1KiB, 2KiB, 4KiB, 8KiB, 16KiB,
+ *       32KiB, and 64KiB. The slot sizes range from 8B to 64KiB because the
+ *       values stored in a CHUNK segment range from 8B to 64KiB. Values
+ *       outside this size range are stored in a different area, not in a
+ *       CHUNK segment. For example, if the size of a value to be stored is
+ *       10B, the variation with 16B slots is used. If the size is 133B, the
+ *       variation with 256B slots is used.
  *       See also: CHUNK element type.
  *     * EINFO: The segment that stores element metadata (element information,
  *       einfo). Each element metadata is fixed size data. Corresponding
@@ -865,6 +876,9 @@ grn_ja_init_from_env(void)
                GRN_ENV_BUFFER_SIZE);
     if (grn_ja_n_garbages_in_a_segment_env[0]) {
       grn_ja_n_garbages_in_a_segment = atoi(grn_ja_n_garbages_in_a_segment_env);
+    }
+    if (grn_ja_n_garbages_in_a_segment == 0) {
+      grn_ja_n_garbages_in_a_segment = JA_N_GARBAGES_IN_A_SEGMENT;
     }
     /* Just for test. */
     char grn_ja_n_data_segments_env[GRN_ENV_BUFFER_SIZE];
@@ -2571,15 +2585,131 @@ grn_ja_find_free_segment(grn_ja *ja)
 }
 
 /*
- * Temporarily disable this function to suppress the unused-function error.
- * This function will be used for column partitioning.
+ * A GINFO segment records freed (but not yet reused) slots in **CHUNK
+ * segments**. A GINFO segment is allocated from the same segment pool as
+ * CHUNK segments. Therefore, if we remove a value from a ja whose CHUNK
+ * segments are full, the remove fails because there is no free segment left
+ * to allocate a GINFO segment that records the freed slot.
+ *
+ * When we use multiple ja partitions, do not use CHUNK segments to the limit.
+ * The number of usable CHUNK segments is
+ * (the number of max segments - the number of maximum GINFO segments).
+ *
+ * This function calculates and returns the number of maximum GINFO segments.
+ *
+ * Note that this is a fixed worst-case reservation, not a dynamic one. The
+ * worst case costs only about 3.1% (2,062 out of 65,536 segments) of a
+ * partition. Reserving GINFO space dynamically (e.g. per new CHUNK segment,
+ * proportional to its slot size) can reduce that cost, but it makes the
+ * implementation more complex. There is no partitioning mechanism yet, so we
+ * start from this simple fixed reservation to build the foundation first.
  */
-// static inline bool
-// grn_ja_is_full(grn_ja *ja)
-// {
-//   uint32_t seg = grn_ja_find_free_segment(ja);
-//   return (seg == grn_ja_n_data_segments);
-// }
+static inline uint32_t
+grn_ja_max_n_ginfo_segments(grn_ja *ja)
+{
+  /*
+   * The maximum number of GINFO segments is estimated using the following
+   * formula:
+   *   "(GRN_ID_MAX / grn_ja_n_garbages_in_a_segment)
+   *     + the number of element variations".
+   *
+   * The reasons are as follows:
+   *
+   * The maximum number of items that can be registered in ginfo is
+   * GRN_ID_MAX. Freed slots of deleted records are bounded by the number of
+   * stored records (GRN_ID_MAX). Updated records can free more than one slot
+   * over time, but that excess stays near JA_N_GARBAGES_TH per variation
+   * because a new chunk allocation reuses a freed slot once the number of
+   * garbages exceeds the threshold. The tail segments counted below absorb
+   * that excess.
+   * The maximum number of ginfo that can be registered in a GINFO segment is
+   * grn_ja_n_garbages_in_a_segment.
+   *
+   * Each variation has its own chain of GINFO segments. A ginfo record of a
+   * freed slot is stored in the chain of the variation that the freed slot
+   * belongs to. See the "jagged arrays, ja" comment above about CHUNK
+   * variations and GINFO segments.
+   *
+   * The minimum number of GINFO segments is used when all ginfo entries
+   * belong to the same variation.
+   * In this case, the number of GINFO segments is
+   * "(GRN_ID_MAX / grn_ja_n_garbages_in_a_segment) + 1".
+   * The "+1" is needed to store the remaining entries because "GRN_ID_MAX" may
+   * not be evenly divisible by "grn_ja_n_garbages_in_a_segment".
+   *
+   * The maximum number of GINFO segments is reached when every variation has
+   * at least one freed-but-not-yet-reused record, because each such variation
+   * needs its own tail segment even if it holds only one record.
+   * One of those tail segments is the remainder segment already counted by
+   * "+1", so the worst-case estimate is the previous formula plus
+   * "(the number of variations - 1)".
+   * In summary, the worst-case value is
+   * "(GRN_ID_MAX / grn_ja_n_garbages_in_a_segment)"
+   * + ja->header->n_element_variations (the number of variations).
+   */
+  /* The upper bound of the number of ginfo records is the maximum number of
+   * records. */
+  uint32_t n_max_ginfo_records = GRN_ID_MAX;
+  return ((n_max_ginfo_records / grn_ja_n_garbages_in_a_segment) +
+          ja->header->n_element_variations);
+}
+
+static inline bool
+grn_ja_is_partitioning_available(grn_ja *ja)
+{
+  if (!(ja->header->flags & GRN_OBJ_COLUMN_LARGE)) {
+    return false;
+  }
+  if (ja->io->path[0] == '\0') {
+    return false;
+  }
+  return (ja->header->flags & GRN_OBJ_COLUMN_TYPE_MASK) ==
+         GRN_OBJ_COLUMN_SCALAR;
+}
+
+static inline bool
+grn_ja_is_full(grn_ja *ja)
+{
+  uint32_t n_reserved_segments = grn_ja_max_n_ginfo_segments(ja);
+  uint32_t n_free_segments = 0;
+  uint32_t seg;
+
+  /* "full" means the number of free segments no longer exceeds the number of
+   * segments reserved for GINFO. Stop counting once one more free segment
+   * than the reservation is found, because the ja is not full then.
+   *
+   * Cost: this scans up to grn_ja_n_data_segments (65,536) segment infos and
+   * is called for each set_value() on a large scalar column. The early exit
+   * above keeps the cost low unless the ja is nearly full. We don't cache the
+   * number of free segments in the header to keep the implementation simple
+   * while there is no partitioning mechanism. */
+  for (seg = 0; seg < grn_ja_n_data_segments; seg++) {
+    if (SEGMENT_INFO_AT(ja, seg) == 0) {
+      if (++n_free_segments > n_reserved_segments) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+/*
+ * Ensure that "ja" is ready to store new data, and return the ja to write.
+ * Returns "ja" itself unless a new partition becomes necessary.
+ * On failure, sets an error on ctx and returns NULL. (No failure occurs
+ * until partition creation is implemented.)
+ */
+grn_ja *
+grn_ja_ensure_partition(grn_ctx *ctx, grn_ja *ja)
+{
+  if (grn_ja_is_partitioning_available(ja)) {
+    if (grn_ja_is_full(ja)) {
+      /* TODO: Implement ensuring the partition map and creating a new
+       * partition. */
+    }
+  }
+  return ja;
+}
 
 static grn_rc
 grn_ja_free_huge(grn_ctx *ctx, grn_ja_wal_add_entry_data *wal_data)
