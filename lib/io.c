@@ -158,14 +158,19 @@ typedef struct {
    *   sync_file(). */
   bool write_back_on_sync;
   /* Operations for a path. They don't need an opened file. All of
-   * them except path_exist() report an error with the given tag by
-   * themselves on error. */
+   * them except path_exist() and path_try_remove() report an error
+   * with the given tag by themselves on error. */
   bool (*path_exist)(grn_ctx *ctx, const char *path);
   grn_rc (*path_get_size)(grn_ctx *ctx,
                           const char *path,
                           uint64_t *size,
                           const char *tag);
   grn_rc (*path_remove)(grn_ctx *ctx, const char *path, const char *tag);
+  /* This is the same as path_remove() but this doesn't report an
+   * error. This returns 0 on success. This returns -1 and sets errno
+   * on failure like unlink(). This is for callers that just want to
+   * log a failure. */
+  int (*path_try_remove)(grn_ctx *ctx, const char *path);
   grn_rc (*path_rename)(grn_ctx *ctx,
                         const char *old_path,
                         const char *new_path,
@@ -240,6 +245,12 @@ grn_rc
 grn_io_path_remove(grn_ctx *ctx, const char *path, const char *tag)
 {
   return grn_io_get_file_operations()->path_remove(ctx, path, tag);
+}
+
+int
+grn_io_path_try_remove(grn_ctx *ctx, const char *path)
+{
+  return grn_io_get_file_operations()->path_try_remove(ctx, path);
 }
 
 static inline grn_rc
@@ -3297,10 +3308,16 @@ grn_io_path_get_size_local(grn_ctx *ctx,
   return GRN_SUCCESS;
 }
 
+static int
+grn_io_path_try_remove_local(grn_ctx *ctx, const char *path)
+{
+  return grn_unlink(path);
+}
+
 static grn_rc
 grn_io_path_remove_local(grn_ctx *ctx, const char *path, const char *tag)
 {
-  if (grn_unlink(path) != 0) {
+  if (grn_io_path_try_remove_local(ctx, path) != 0) {
     ERRNO_ERR("%s failed to remove path: <%s>", tag, path);
     return ctx->rc;
   }
@@ -3342,6 +3359,7 @@ static const grn_io_file_operations grn_io_file_operations_windows = {
   .path_exist = grn_io_path_exist_local,
   .path_get_size = grn_io_path_get_size_local,
   .path_remove = grn_io_path_remove_local,
+  .path_try_remove = grn_io_path_try_remove_local,
   .path_rename = grn_io_path_rename_local,
 };
 #else /* WIN32 */
@@ -3374,6 +3392,7 @@ static const grn_io_file_operations grn_io_file_operations_emulation = {
   .path_exist = grn_io_path_exist_local,
   .path_get_size = grn_io_path_get_size_local,
   .path_remove = grn_io_path_remove_local,
+  .path_try_remove = grn_io_path_try_remove_local,
   .path_rename = grn_io_path_rename_local,
 };
 
@@ -3400,6 +3419,7 @@ static const grn_io_file_operations grn_io_file_operations_mmap = {
   .path_exist = grn_io_path_exist_local,
   .path_get_size = grn_io_path_get_size_local,
   .path_remove = grn_io_path_remove_local,
+  .path_try_remove = grn_io_path_try_remove_local,
   .path_rename = grn_io_path_rename_local,
 };
 #  endif /* !__wasi__ */

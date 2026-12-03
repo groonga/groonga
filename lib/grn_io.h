@@ -134,6 +134,8 @@ grn_rc
 grn_io_path_create(grn_ctx *ctx, const char *path, const char *tag);
 grn_rc
 grn_io_path_remove(grn_ctx *ctx, const char *path, const char *tag);
+int
+grn_io_path_try_remove(grn_ctx *ctx, const char *path);
 
 /* A file that is mapped as a whole. This uses the same file
  * operations as grn_io. So this works with all of them such as the
