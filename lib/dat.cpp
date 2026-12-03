@@ -20,6 +20,7 @@
 #include "grn.h"
 #include <sys/types.h>
 #include <sys/stat.h>
+#include <algorithm>
 #include <cstring>
 #include <sstream>
 #include <new>
@@ -38,6 +39,7 @@
 namespace {
 
   const uint32_t FILE_ID_LENGTH = 3;
+  const uint32_t MAX_N_TRIE_FILES = 1U << (4 * FILE_ID_LENGTH);
 
   class CriticalSection {
   public:
@@ -225,9 +227,7 @@ namespace {
     const size_t len = std::strlen(base_path);
     grn_memcpy(trie_path, base_path, len);
     trie_path[len] = '.';
-    grn_itoh(file_id % (1U << (4 * FILE_ID_LENGTH)),
-             trie_path + len + 1,
-             FILE_ID_LENGTH);
+    grn_itoh(file_id % MAX_N_TRIE_FILES, trie_path + len + 1, FILE_ID_LENGTH);
     trie_path[len + 1 + FILE_ID_LENGTH] = '\0';
   }
 
@@ -1066,17 +1066,22 @@ grn_dat_remove(grn_ctx *ctx, const char *path)
   grn_dat_close(ctx, dat);
 
   /*
-    grn_dat_remove() tries to remove (file_id + 1)th trie file because
-    grn::dat::Trie::create() might leave an incomplete file on failure.
+    We try to remove all trie files including the (file_id + 1)th trie
+    file because grn::dat::Trie::create() might leave an incomplete
+    file on failure. An old trie file may also be left when we failed
+    to remove it. For example, we can't remove a trie file on Windows
+    while another process opens it. So we try all trie files even when
+    some of them don't exist.
+
+    Trie file paths use `file_id % MAX_N_TRIE_FILES`. So we don't need
+    to try more than MAX_N_TRIE_FILES trie files.
    */
+  const uint32_t last_file_id = file_id + 1;
+  const uint32_t n_trie_files = std::min(last_file_id, MAX_N_TRIE_FILES);
   char trie_path[PATH_MAX];
-  grn_dat_generate_trie_path(path, trie_path, file_id + 1);
-  grn_dat_remove_file(ctx, trie_path);
-  for (uint32_t i = file_id; i > 0; --i) {
-    grn_dat_generate_trie_path(path, trie_path, i);
-    if (!grn_dat_remove_file(ctx, trie_path)) {
-      break;
-    }
+  for (uint32_t i = 0; i < n_trie_files; ++i) {
+    grn_dat_generate_trie_path(path, trie_path, last_file_id - i);
+    grn_dat_remove_file(ctx, trie_path);
   }
 
   /*
