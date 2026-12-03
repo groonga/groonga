@@ -1640,7 +1640,7 @@ grn_io_expire(grn_ctx *ctx, grn_io *io, uint32_t count_thresh, uint32_t limit)
         }
         {
           uint32_t segno;
-          for (segno = 0; segno < io->max_map_seg; segno++) {
+          for (segno = 0; segno <= io->max_map_seg; segno++) {
             grn_io_mapinfo *info = &(io->maps[segno]);
             if (info->map) {
               fileinfo *fi = grn_io_get_segment_file_info(io, segno);
@@ -1665,8 +1665,8 @@ grn_io_expire(grn_ctx *ctx, grn_io *io, uint32_t count_thresh, uint32_t limit)
     }
     break;
   case GRN_IO_EXPIRE_SEGMENT:
-    for (m = io->max_map_seg; n < limit && m; m--) {
-      if (!grn_io_seg_expire(ctx, io, m, 0)) {
+    for (m = io->max_map_seg + 1; n < limit && m > 0; m--) {
+      if (!grn_io_seg_expire(ctx, io, m - 1, 0)) {
         n++;
       }
     }
@@ -1674,7 +1674,7 @@ grn_io_expire(grn_ctx *ctx, grn_io *io, uint32_t count_thresh, uint32_t limit)
   case (GRN_IO_EXPIRE_GTICK | GRN_IO_EXPIRE_SEGMENT):
     {
       grn_io_mapinfo *info = io->maps;
-      for (m = io->max_map_seg; n < limit && m; info++, m--) {
+      for (m = io->max_map_seg + 1; n < limit && m > 0; info++, m--) {
         if (info->map && (grn_gtick - info->count) > count_thresh) {
           uint32_t nmaps, nref, *pnref = &info->nref;
           GRN_ATOMIC_ADD_EX(pnref, 1, nref);

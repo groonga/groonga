@@ -74,17 +74,18 @@ module CommandRunner
     end
   end
 
-  def run_command(*command_line, **options, &block)
+  def run_command(*command_line, env: {}, **options, &block)
     if block_given?
-      run_command_interactive(*command_line, **options, &block)
+      run_command_interactive(*command_line, env: env, **options, &block)
     else
-      run_command_sync(*command_line)
+      run_command_sync(*command_line, env: env)
     end
   end
 
   def groonga(*groonga_command_line,
               command_line: [],
               database: true,
+              env: {},
               &block)
     full_command_line = [
       groonga_path,
@@ -98,6 +99,7 @@ module CommandRunner
     end
     full_command_line.concat(groonga_command_line)
     run_command(*full_command_line,
+                env: env,
                 external_process_class: GroongaProcess,
                 &block)
   end
@@ -166,6 +168,7 @@ module CommandRunner
 
   private
   def run_command_interactive(*command_line,
+                              env: {},
                               external_process_class: ExternalProcess)
     IO.pipe do |input_read, input_write|
       IO.pipe do |output_read, output_write|
@@ -174,7 +177,7 @@ module CommandRunner
           :out => output_write,
           :err => @error_output_log_path.to_s,
         }
-        pid = spawn(*command_line, options)
+        pid = spawn(env, *command_line, options)
         input_read.close
         output_write.close
         external_process =
@@ -194,12 +197,12 @@ module CommandRunner
     end
   end
 
-  def run_command_sync(*command_line)
+  def run_command_sync(*command_line, env: {})
     options = {
       :out => @output_log_path.to_s,
       :err => @error_output_log_path.to_s,
     }
-    succeeded = system(*command_line, options)
+    succeeded = system(env, *command_line, options)
     output = read_log(@output_log_path)
     error_output = read_log(@error_output_log_path)
     unless succeeded
