@@ -745,6 +745,10 @@ grn_ja_init_from_env(void)
     if (grn_ja_n_garbages_in_a_segment_env[0]) {
       grn_ja_n_garbages_in_a_segment = atoi(grn_ja_n_garbages_in_a_segment_env);
     }
+    if (grn_ja_n_garbages_in_a_segment == 0 ||
+        grn_ja_n_garbages_in_a_segment > JA_N_GARBAGES_IN_A_SEGMENT) {
+      grn_ja_n_garbages_in_a_segment = JA_N_GARBAGES_IN_A_SEGMENT;
+    }
     /* Just for test. */
     char grn_ja_n_data_segments_env[GRN_ENV_BUFFER_SIZE];
     grn_getenv("GRN_JA_N_DATA_SEGMENTS",
