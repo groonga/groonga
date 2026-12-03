@@ -1471,11 +1471,11 @@ namespace grn {
       }
       if (rename(tmp_model_path.data(), model_path_.data()) != 0) {
         auto ctx = ctx_;
-        SERR("%s failed to rename downloaded manifest: <%s>: <%s> -> <%s>",
+        SERR("%s failed to rename downloaded model: <%s>: <%s> -> <%s>",
              TAG,
              url.data(),
              tmp_model_path.data(),
-             manifest_path_.data());
+             model_path_.data());
         remove_local_file(tmp_model_path);
         remove_local_file(model_path_);
         return false;
