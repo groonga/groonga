@@ -82,23 +82,22 @@ module CommandRunner
     end
   end
 
-  def groonga(*groonga_command_line, &block)
-    if groonga_command_line.last.is_a?(Hash)
-      options = groonga_command_line.pop
-    end
-    command_line = [
+  def groonga(*groonga_command_line,
+              command_line: [],
+              database: true,
+              &block)
+    full_command_line = [
       groonga_path,
       "--log-path", @log_path.to_s,
       "--query-log-path", @query_log_path.to_s,
     ]
-    if options
-      more_command_line = options[:command_line]
-      command_line.concat(more_command_line) if more_command_line
+    full_command_line.concat(command_line)
+    if database
+      full_command_line << "-n" unless @database_path.exist?
+      full_command_line << @database_path.to_s
     end
-    command_line << "-n" unless @database_path.exist?
-    command_line << @database_path.to_s
-    command_line.concat(groonga_command_line)
-    run_command(*command_line,
+    full_command_line.concat(groonga_command_line)
+    run_command(*full_command_line,
                 external_process_class: GroongaProcess,
                 &block)
   end
