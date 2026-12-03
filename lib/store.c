@@ -3469,7 +3469,7 @@ grn_ja_put_raw(grn_ctx *ctx,
                int flags,
                uint64_t *cas)
 {
-  int rc;
+  grn_rc rc;
   int64_t buf;
   grn_io_win iw;
   grn_ja_einfo einfo;
@@ -3545,7 +3545,10 @@ grn_ja_put_raw(grn_ctx *ctx,
         }
         grn_ja_unref(ctx, &jw);
       } else {
-        set_value(ctx, ja, id, value, value_len, &einfo);
+        rc = set_value(ctx, ja, id, value, value_len, &einfo);
+        if (rc != GRN_SUCCESS) {
+          return rc;
+        }
       }
     }
     break;
@@ -3603,7 +3606,10 @@ grn_ja_put_raw(grn_ctx *ctx,
         }
         grn_ja_unref(ctx, &jw);
       } else {
-        set_value(ctx, ja, id, value, value_len, &einfo);
+        rc = set_value(ctx, ja, id, value, value_len, &einfo);
+        if (rc != GRN_SUCCESS) {
+          return rc;
+        }
       }
     }
     break;
@@ -3642,7 +3648,10 @@ grn_ja_put_raw(grn_ctx *ctx,
     }
     /* fallthru */
   case GRN_OBJ_SET:
-    set_value(ctx, ja, id, value, value_len, &einfo);
+    rc = set_value(ctx, ja, id, value, value_len, &einfo);
+    if (rc != GRN_SUCCESS) {
+      return rc;
+    }
     break;
   default:
     ERR(GRN_INVALID_ARGUMENT, "grn_ja_put_raw called with illegal flags value");
