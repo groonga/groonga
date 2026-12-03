@@ -132,7 +132,7 @@ typedef struct {
   /* Discards the mapping without writing back. This is for the case
    * that unmap() failed and there is no chance to retry. This is
    * optional. */
-  void (*discard)(grn_ctx *ctx, void *start, size_t length);
+  void (*discard)(grn_ctx *ctx, fileinfo *fi, void *start, size_t length);
   int (*sync)(grn_ctx *ctx, fileinfo *fi, void *start, size_t length);
   /* Writes back all changes in the file to the storage. This is
    * optional.
@@ -303,11 +303,11 @@ grn_io_file_sync(grn_ctx *ctx, fileinfo *fi, void *start, size_t length)
 }
 
 static inline void
-grn_io_file_discard(grn_ctx *ctx, void *start, size_t length)
+grn_io_file_discard(grn_ctx *ctx, fileinfo *fi, void *start, size_t length)
 {
   const grn_io_file_operations *operations = grn_io_get_file_operations();
   if (operations->discard) {
-    operations->discard(ctx, start, length);
+    operations->discard(ctx, fi, start, length);
   }
 }
 
@@ -971,14 +971,14 @@ grn_io_close(grn_ctx *ctx, grn_io *io)
         /* if (atomic_read(mi->nref)) { return STILL_IN_USE ; } */
         fileinfo *fi = grn_io_get_segment_file_info(io, i);
         if (grn_io_file_unmap(ctx, io, fi, mi->map, segment_size) != 0) {
-          grn_io_file_discard(ctx, mi->map, segment_size);
+          grn_io_file_discard(ctx, fi, mi->map, segment_size);
         }
       }
     }
     GRN_FREE(io->maps);
   }
   if (grn_io_file_unmap(ctx, io, io->fis, io->header, io->base) != 0) {
-    grn_io_file_discard(ctx, io->header, io->base);
+    grn_io_file_discard(ctx, io->fis, io->header, io->base);
   }
   if (io->fis) {
     uint32_t i;
@@ -2075,7 +2075,7 @@ grn_io_mapped_file_close(grn_ctx *ctx, grn_io_mapped_file *file)
     if (grn_io_file_unmap(ctx, NULL, fi, file->address, file->size) != 0) {
       rc = ctx->rc;
       /* We can't retry. */
-      grn_io_file_discard(ctx, file->address, file->size);
+      grn_io_file_discard(ctx, fi, file->address, file->size);
     }
   }
   if (fi) {
@@ -2941,7 +2941,10 @@ grn_io_file_free_emulation(grn_ctx *ctx, void *start, size_t length)
 }
 
 static void
-grn_io_file_discard_emulation(grn_ctx *ctx, void *start, size_t length)
+grn_io_file_discard_emulation(grn_ctx *ctx,
+                              fileinfo *fi,
+                              void *start,
+                              size_t length)
 {
   grn_io_file_free_emulation(ctx, start, length);
 }
