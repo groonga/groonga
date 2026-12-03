@@ -397,6 +397,17 @@ grn_io_compute_nth_file_info(grn_io *io, uint32_t nth_segment)
   return resolved_nth_segment / n_segments_per_file;
 }
 
+/* Returns the file info that has the given segment. Returns NULL for
+ * a temporary grn_io because it doesn't have any file. */
+static inline fileinfo *
+grn_io_get_segment_file_info(grn_io *io, uint32_t segno)
+{
+  if (!io->fis) {
+    return NULL;
+  }
+  return &(io->fis[grn_io_compute_nth_file_info(io, segno)]);
+}
+
 static grn_io *
 grn_io_create_tmp(grn_ctx *ctx,
                   uint32_t header_size,
@@ -950,24 +961,15 @@ grn_io_close(grn_ctx *ctx, grn_io *io)
     uint32_t i;
     uint32_t max_segment;
     uint32_t segment_size;
-    uint32_t file_size;
-    uint32_t n_segments_per_file;
 
     max_segment = grn_io_max_segment(io);
     segment_size = io->header->segment_size;
-    file_size = grn_io_compute_file_size(io->header->version);
-    n_segments_per_file = file_size / segment_size;
     for (i = 0; i < max_segment; i++) {
       grn_io_mapinfo *mi;
       mi = &(io->maps[i]);
       if (mi->map) {
-        fileinfo *fi = NULL;
         /* if (atomic_read(mi->nref)) { return STILL_IN_USE ; } */
-        if (io->fis) {
-          uint32_t bseg = i + io->base_seg;
-          uint32_t fno = bseg / n_segments_per_file;
-          fi = &io->fis[fno];
-        }
+        fileinfo *fi = grn_io_get_segment_file_info(io, i);
         if (grn_io_file_unmap(ctx, io, fi, mi->map, segment_size) != 0) {
           grn_io_file_discard(ctx, mi->map, segment_size);
         }
@@ -1592,7 +1594,7 @@ grn_io_seg_expire(grn_ctx *ctx, grn_io *io, uint32_t segno, uint32_t nretry)
         }
       } else {
         uint32_t nmaps;
-        fileinfo *fi = &(io->fis[segno]);
+        fileinfo *fi = grn_io_get_segment_file_info(io, segno);
         if (grn_io_file_unmap(ctx,
                               io,
                               fi,
@@ -1637,11 +1639,11 @@ grn_io_expire(grn_ctx *ctx, grn_io *io, uint32_t count_thresh, uint32_t limit)
           }
         }
         {
-          uint32_t fno;
-          for (fno = 0; fno < io->max_map_seg; fno++) {
-            grn_io_mapinfo *info = &(io->maps[fno]);
+          uint32_t segno;
+          for (segno = 0; segno < io->max_map_seg; segno++) {
+            grn_io_mapinfo *info = &(io->maps[segno]);
             if (info->map) {
-              fileinfo *fi = &(io->fis[fno]);
+              fileinfo *fi = grn_io_get_segment_file_info(io, segno);
               if (grn_io_file_unmap(ctx,
                                     io,
                                     fi,
@@ -1679,9 +1681,10 @@ grn_io_expire(grn_ctx *ctx, grn_io *io, uint32_t count_thresh, uint32_t limit)
           if (!nref && info->map && (grn_gtick - info->count) > count_thresh) {
             /* If grn_io_file_unmap() fails, keep the mapping. It's written
              * back later. */
+            uint32_t segno = (uint32_t)(info - io->maps);
             if (grn_io_file_unmap(ctx,
                                   io,
-                                  NULL,
+                                  grn_io_get_segment_file_info(io, segno),
                                   info->map,
                                   io->header->segment_size) == 0) {
               GRN_ATOMIC_ADD_EX(&io->nmaps, -1, nmaps);
