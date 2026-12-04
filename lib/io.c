@@ -146,9 +146,9 @@ typedef struct {
    * to the file and this writes them to the storage. */
   int (*sync_file)(grn_ctx *ctx, fileinfo *fi);
   /* Writes back the lock in the header. This is needed when
-   * write_back_on_sync is true. Returns -1 with errno on error. This
-   * is optional. */
-  int (*sync_lock)(grn_ctx *ctx, grn_io *io);
+   * write_back_on_sync is true. Reports an error to ctx and returns
+   * it on error. This is optional. */
+  grn_rc (*sync_lock)(grn_ctx *ctx, grn_io *io);
   /* Whether changes in a mapping are kept in memory until sync() or
    * unmap() write them back to the file. If this is true:
    *
@@ -1781,9 +1781,9 @@ grn_io_lock(grn_ctx *ctx, grn_io *io, int timeout)
       continue;
     }
     const grn_io_file_operations *operations = grn_io_get_file_operations();
-    if (operations->sync_lock && operations->sync_lock(ctx, io) == -1) {
+    if (operations->sync_lock &&
+        operations->sync_lock(ctx, io) != GRN_SUCCESS) {
       GRN_ATOMIC_ADD_EX(io->lock, -1, lock);
-      ERRNO_ERR("[io][lock] failed to write lock marker: <%s>", io->path);
       return ctx->rc;
     }
     return GRN_SUCCESS;
@@ -1799,12 +1799,8 @@ grn_io_unlock(grn_ctx *ctx, grn_io *io)
     uint32_t lock;
     GRN_ATOMIC_ADD_EX(io->lock, -1, lock);
     const grn_io_file_operations *operations = grn_io_get_file_operations();
-    if (operations->sync_lock && operations->sync_lock(ctx, io) == -1) {
-      GRN_LOG(ctx,
-              GRN_LOG_ERROR,
-              "[io][unlock] failed to write lock marker: <%s>: %s",
-              io->path,
-              strerror(errno));
+    if (operations->sync_lock) {
+      operations->sync_lock(ctx, io);
     }
   }
 }
@@ -2915,22 +2911,25 @@ grn_io_file_write_back_emulation(grn_ctx *ctx, void *start, size_t length)
 /* The mmap() emulation keeps the header in memory until it's flushed
  * or unmapped. So the lock marker in the header doesn't reach the
  * file on crash and crash detection by grn_io_is_locked() doesn't
- * work. This writes only the lock marker to the file. Returns -1 with
- * errno on error. */
-static inline int
+ * work. This writes only the lock marker to the file. */
+static inline grn_rc
 grn_io_file_sync_lock_emulation(grn_ctx *ctx, grn_io *io)
 {
   grn_io_file_map_header_emulation *header =
     ((grn_io_file_map_header_emulation *)io->header) - 1;
   if (header->fd == -1) {
-    return 0;
+    return GRN_SUCCESS;
   }
   int64_t offset =
     header->offset + ((const char *)io->lock - (const char *)io->header);
-  return grn_mmap_emulation_pwrite(header->fd,
-                                   io->lock,
-                                   sizeof(*io->lock),
-                                   offset);
+  if (grn_mmap_emulation_pwrite(header->fd,
+                                io->lock,
+                                sizeof(*io->lock),
+                                offset) == -1) {
+    ERRNO_ERR("[io][sync-lock] failed to write lock marker: <%s>", io->path);
+    return ctx->rc;
+  }
+  return GRN_SUCCESS;
 }
 
 static inline void
