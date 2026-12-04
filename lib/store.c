@@ -2609,9 +2609,10 @@ grn_ja_n_reserved_ginfo_segments(const grn_ja *ja)
    * `(GRN_ID_MAX / grn_ja_n_garbages_in_a_segment) + 14`
    *
    * Note that GINFO segments do not store the values themselves. They only
-   * store information about the locations of reusable slots. Therefore, the
-   * size of the data stored in a GINFO segment is always 16B (`head`, `tail`,
-   * `nrecs`, and `next`), regardless of the CHUNK variation.
+   * store information about the locations of reusable slots. Therefore, a GINFO
+   * segment always starts with a single 16B header(head, tail, nrecs, and
+   * next), followed by 8B entries(seg and pos), regardless of the CHUNK
+   * variation.
    */
   return (GRN_ID_MAX / grn_ja_n_garbages_in_a_segment) +
          ja->header->n_element_variations;
@@ -2633,8 +2634,8 @@ grn_ja_ensure_einfo_segment(grn_ctx *ctx, grn_ja *ja, grn_id id)
    * Each entry in an EINFO segment has a fixed size of 8B, so one EINFO segment
    * can hold 524,288 entries (4MiB / 8B).
    *
-   * Therefore, the loop may run up to 65,536 times for every 524,288 column
-   * value insertions.
+   * Therefore, the loop may run up to 65,536 times for roughly once every
+   * 524,288 records insertions.
    *
    * This loop searches for a free segment. As the number of free segments
    * decreases, the loop is more likely to run more times. However, as explained
