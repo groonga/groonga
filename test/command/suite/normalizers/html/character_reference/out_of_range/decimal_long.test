@@ -1,0 +1,3 @@
+normalize \
+  'NormalizerHTML' \
+  "&#99999999999999999999;"

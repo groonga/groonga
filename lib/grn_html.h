@@ -31,6 +31,11 @@ typedef enum {
 } grn_html_state;
 
 bool
+grn_html_parse_numeric_char_ref(const char *start,
+                                const char *end,
+                                bool is_hex,
+                                uint32_t *code_point);
+bool
 grn_html_expand_numeric_char_ref(grn_ctx *ctx,
                                  grn_obj *buffer,
                                  uint32_t code_point);
