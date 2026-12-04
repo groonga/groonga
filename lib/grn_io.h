@@ -139,7 +139,7 @@ grn_io_path_get_size(grn_ctx *ctx,
                      const char *tag);
 grn_rc
 grn_io_path_remove(grn_ctx *ctx, const char *path, const char *tag);
-int
+grn_rc
 grn_io_path_try_remove(grn_ctx *ctx, const char *path);
 
 /* A file that is mapped as a whole. This uses the same file

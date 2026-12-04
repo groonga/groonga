@@ -109,12 +109,12 @@ namespace {
       return false;
     }
 
-    if (grn_io_path_try_remove(ctx, path) != 0) {
-      const char *system_message = grn_strerror(errno);
+    grn_rc rc = grn_io_path_try_remove(ctx, path);
+    if (rc != GRN_SUCCESS) {
       GRN_LOG(ctx,
               GRN_LOG_WARNING,
               "[dat][remove-file] failed to remove path: %s: <%s>",
-              system_message,
+              grn_rc_to_string(rc),
               path);
       return false;
     }
