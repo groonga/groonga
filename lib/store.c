@@ -2574,6 +2574,20 @@ grn_ja_find_free_segment(grn_ja *ja)
   return seg;
 }
 
+grn_rc
+grn_ja_ensure_einfo_segment(grn_ctx *ctx, grn_ja *ja, grn_id id)
+{
+  uint32_t lseg = id >> JA_W_EINFO_IN_A_SEGMENT;
+  if (ja->header->element_segs[lseg] != JA_ELEMENT_SEG_VOID) {
+    return GRN_SUCCESS;
+  }
+  /*
+   * TODO: Check for one free segment for EINFO. Keep any space reserved
+   * for GINFO available. If there is enough space, allocate the new EINFO
+   * segment here before releasing the JA lock.
+   */
+  return ctx->rc;
+}
 /*
  * Temporarily disable this function to suppress the unused-function error.
  * This function will be used for column partitioning.

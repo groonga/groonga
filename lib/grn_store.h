@@ -179,6 +179,8 @@ grn_ja_put(grn_ctx *ctx,
            uint32_t value_len,
            int flags,
            uint64_t *cas);
+grn_rc
+grn_ja_ensure_einfo_segment(grn_ctx *ctx, grn_ja *ja, grn_id id);
 grn_obj *
 grn_ja_cast_value(
   grn_ctx *ctx, grn_ja *ja, grn_obj *value, grn_obj *buffer, int set_flags);

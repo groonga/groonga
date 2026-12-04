@@ -7374,6 +7374,20 @@ grn_obj_set_value_column_var_size(
   grn_obj *casted_value = grn_ja_cast_value(ctx, ja, value, &buffer, flags);
   grn_rc rc = ctx->rc;
   if (casted_value) {
+    /*
+     * Check for EINFO space before the hooks update indexes. If the JA
+     * runs out of space for a new EINFO segment after the hooks run,
+     * a search may find the record by a value the column never stored.
+     *
+     * If this check finds no room for the new EINFO segment, return
+     * before running the hooks. This keeps the hooks from adding an
+     * index entry for a value the column cannot store.
+     */
+    rc = grn_ja_ensure_einfo_segment(ctx, ja, id);
+    if (rc != GRN_SUCCESS) {
+      GRN_OBJ_FIN(ctx, &buffer);
+      return rc;
+    }
     if (call_hook(ctx, column, id, casted_value, flags)) {
       switch (casted_value->header.type) {
       case GRN_VOID:
