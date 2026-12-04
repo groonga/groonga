@@ -2219,11 +2219,16 @@ grn_caster_cast_text_to_bulk_binary(grn_ctx *ctx, grn_caster *caster)
     return rc;
   }
   size_t written_size = 0;
-  base64_decode(GRN_TEXT_VALUE(caster->src),
-                GRN_TEXT_LEN(caster->src),
-                GRN_BULK_CURR(caster->dest),
-                &written_size,
-                0);
+  // Reject invalid input such as invalid characters, a length that isn't a
+  // multiple of 4 and data after padding like the Apache Arrow code path
+  // below does with Apache Arrow 25 or later.
+  if (!base64_decode(GRN_TEXT_VALUE(caster->src),
+                     GRN_TEXT_LEN(caster->src),
+                     GRN_BULK_CURR(caster->dest),
+                     &written_size,
+                     0)) {
+    return GRN_INVALID_ARGUMENT;
+  }
   GRN_BULK_INCR_LEN(caster->dest, written_size);
   return rc;
 #elif defined(GRN_WITH_APACHE_ARROW)

@@ -1,0 +1,23 @@
+table_create Data TABLE_NO_KEY
+[[0,0.0,0.0],true]
+column_create Data content COLUMN_SCALAR ShortBinary
+[[0,0.0,0.0],true]
+load --table Data
+[
+{"content": "not base64!!"}
+]
+[
+  [
+    [
+      -22,
+      0.0,
+      0.0
+    ],
+    "<Data.content>: failed to cast to <ShortBinary>: <\"not base64!!\">"
+  ],
+  1
+]
+#|e| <Data.content>: failed to cast to <ShortBinary>: <"not base64!!">
+#|e| [table][load][Data][content] failed to set column value: <Data.content>: failed to cast to <ShortBinary>: <"not base64!!">: id: <1>: value: <"not base64!!">
+select Data
+[[0,0.0,0.0],[[[1],[["_id","UInt32"],["content","ShortBinary"]],[1,""]]]]
