@@ -158,12 +158,12 @@ grn_error_set(grn_ctx *ctx,
 #define MERR(...)         ERRSET(ctx, GRN_ALERT, GRN_NO_MEMORY_AVAILABLE, __VA_ARGS__)
 #define ALERT(...)        ERRSET(ctx, GRN_ALERT, GRN_SUCCESS, __VA_ARGS__)
 
+#define USER_MESSAGE_SIZE 1024
+
 /* Returns grn_rc for errno_value. GRN_UNKNOWN_ERROR is returned for
  * an unknown errno_value. */
 GRN_API grn_rc
 grn_errno_to_rc(int errno_value);
-
-#define USER_MESSAGE_SIZE 1024
 
 #ifdef WIN32
 
