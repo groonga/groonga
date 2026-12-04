@@ -2574,6 +2574,49 @@ grn_ja_find_free_segment(grn_ja *ja)
   return seg;
 }
 
+static uint32_t
+grn_ja_n_reserved_ginfo_segments(const grn_ja *ja)
+{
+  /*
+   * The worst case for the number of GINFO segments is when the maximum number
+   * of records (`GRN_ID_MAX`) are all stored in CHUNKs, all of them are
+   * deleted, and none of their slots are reused.
+   *
+   * The basic formula for the worst-case estimate is:
+   *
+   * `GRN_ID_MAX / grn_ja_n_garbages_in_a_segment`
+   *
+   * - `GRN_ID_MAX`: The maximum number of records that can be registered.
+   * - `grn_ja_n_garbages_in_a_segment`: The number of entries that can be
+   * stored in one GINFO segment.
+   *
+   * However, there are 14 CHUNK variations based on the size of the values to
+   * be stored.
+   *
+   * Each CHUNK is used for only one variation. For example, 8B values and 16B
+   * values are stored in separate CHUNKs. They cannot be stored in the same
+   * CHUNK.
+   *
+   * GINFO segments are also allocated separately for each variation.
+   *
+   * For example, if there are two CHUNKs, one for 8B values and one for 16B
+   * values, two GINFO segments are needed: one for the 8B variation and one for
+   * the 16B variation.
+   *
+   * Therefore, taking the 14 CHUNK variations into account, the worst-case
+   * estimate for the number of GINFO segments is:
+   *
+   * `(GRN_ID_MAX / grn_ja_n_garbages_in_a_segment) + 14`
+   *
+   * Note that GINFO segments do not store the values themselves. They only
+   * store information about the locations of reusable slots. Therefore, the
+   * size of the data stored in a GINFO segment is always 16B (`head`, `tail`,
+   * `nrecs`, and `next`), regardless of the CHUNK variation.
+   */
+  return (GRN_ID_MAX / grn_ja_n_garbages_in_a_segment) +
+         ja->header->n_element_variations;
+}
+
 grn_rc
 grn_ja_ensure_einfo_segment(grn_ctx *ctx, grn_ja *ja, grn_id id)
 {
@@ -2581,11 +2624,43 @@ grn_ja_ensure_einfo_segment(grn_ctx *ctx, grn_ja *ja, grn_id id)
   if (ja->header->element_segs[lseg] != JA_ELEMENT_SEG_VOID) {
     return GRN_SUCCESS;
   }
+  uint32_t n_ginfo_reserved_segments = grn_ja_n_reserved_ginfo_segments(ja);
+  uint32_t n_free_segments = 0;
   /*
-   * TODO: Check for one free segment for EINFO. Keep any space reserved
-   * for GINFO available. If there is enough space, allocate the new EINFO
-   * segment here before releasing the JA lock.
+   * This loop may run up to 2,062 times. However, this loop runs only when a
+   * new EINFO segment is needed.
+   *
+   * Each entry in an EINFO segment has a fixed size of 8B, so one EINFO segment
+   * can hold 524,288 entries (4MiB / 8B).
+   *
+   * Therefore, the loop may run up to 2,062 times for every 524,288 column
+   * value insertions.
+   *
+   * Since this happens so rarely, I think the impact on performance is small
+   * enough to ignore.
    */
+  for (uint32_t seg = 0; seg < n_ginfo_reserved_segments; seg++) {
+    if (SEGMENT_INFO_AT(ja, seg) == 0) {
+      n_free_segments++;
+
+      if (n_free_segments > n_ginfo_reserved_segments) {
+        /*
+         * TODO: Allocate the new EINFO segment here before releasing the JA
+         * lock.
+         */
+        return GRN_SUCCESS;
+      }
+    }
+  }
+  grn_obj_set_error(ctx,
+                    (grn_obj *)ja,
+                    GRN_NOT_ENOUGH_SPACE,
+                    id,
+                    "[ja][einfo]",
+                    "no space for a new EINFO segment: "
+                    "free:%u required the number of segments:%u",
+                    n_free_segments,
+                    (n_ginfo_reserved_segments + 1));
   return ctx->rc;
 }
 /*
