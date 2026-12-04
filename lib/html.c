@@ -117,4 +117,21 @@ grn_html_expand_numeric_char_ref(grn_ctx *ctx,
   return true;
 }
 
+/* Returns whether "<" followed by `next` starts markup such as a start
+ * tag, an end tag or a comment. "<" starts markup only when it is followed
+ * by an ASCII letter, "/", "!" or "?". Otherwise, "<" is just text as in
+ * "1 < 2".
+ * See also:
+ * https://html.spec.whatwg.org/multipage/parsing.html#tag-open-state
+ */
+bool
+grn_html_is_tag_open(const char *next, const char *end)
+{
+  if (next >= end) {
+    return false;
+  }
+  return ('a' <= *next && *next <= 'z') || ('A' <= *next && *next <= 'Z') ||
+         *next == '/' || *next == '!' || *next == '?';
+}
+
 #include "normalizer_html_expand_named_char_ref.c"

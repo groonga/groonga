@@ -1,0 +1,3 @@
+extract \
+  --extractors 'ExtractorHTML' \
+  --value "a <= b, I <3 Groonga"

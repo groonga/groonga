@@ -1,0 +1,2 @@
+normalize   'NormalizerHTML'   "<p>1 < 2 and 3 > 2</p>"
+[[0,0.0,0.0],{"normalized":"1 < 2 and 3 > 2","types":[],"checks":[]}]

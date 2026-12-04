@@ -6195,7 +6195,8 @@ html_normalize(grn_ctx *ctx, grn_string *string, html_options *options)
           processed = true;
         }
       default:
-        if (options->remove_tag && *current == '<') {
+        if (options->remove_tag && *current == '<' &&
+            grn_html_is_tag_open(current + 1, end)) {
           state = GRN_HTML_STATE_IN_TAG;
           start_tag = current;
           processed = true;

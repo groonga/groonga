@@ -1,0 +1,3 @@
+extract \
+  --extractors 'ExtractorHTML' \
+  --value "<p>1 < 2 and 3 > 2</p>"
