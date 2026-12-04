@@ -6248,6 +6248,16 @@ html_normalize(grn_ctx *ctx, grn_string *string, html_options *options)
                            (size_t)(current - start_tag),
                            NULL,
                            0);
+  } else if (state == GRN_HTML_STATE_IN_CHAR_REF) {
+    /* "...&NAME" case: The input ends before ";". Write it as-is. */
+    size_t normalized_length = (size_t)(current - start_char_ref);
+    grn_bulk_write(ctx, normalized, start_char_ref, normalized_length);
+    substitutor_normalized(ctx,
+                           &data,
+                           start_char_ref,
+                           normalized_length,
+                           start_char_ref,
+                           normalized_length);
   }
 
   substitutor_finished(ctx, &data, string);
