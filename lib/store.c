@@ -2627,19 +2627,32 @@ grn_ja_ensure_einfo_segment(grn_ctx *ctx, grn_ja *ja, grn_id id)
   uint32_t n_ginfo_reserved_segments = grn_ja_n_reserved_ginfo_segments(ja);
   uint32_t n_free_segments = 0;
   /*
-   * This loop may run up to 2,062 times. However, this loop runs only when a
+   * This loop may run up to 65,536 times. However, this loop runs only when a
    * new EINFO segment is needed.
    *
    * Each entry in an EINFO segment has a fixed size of 8B, so one EINFO segment
    * can hold 524,288 entries (4MiB / 8B).
    *
-   * Therefore, the loop may run up to 2,062 times for every 524,288 column
+   * Therefore, the loop may run up to 65,536 times for every 524,288 column
    * value insertions.
    *
-   * Since this happens so rarely, I think the impact on performance is small
-   * enough to ignore.
+   * This loop searches for a free segment. As the number of free segments
+   * decreases, the loop is more likely to run more times. However, as explained
+   * above, this loop runs only in limited cases. So I think it will not cause a
+   * large drop in performance.
+   *
+   * I also considered keeping track of the number of free segments to check if
+   * a free segment is available in O(1) time. However, there is a risk of bugs
+   * if we forget to increase or decrease the count.
+   *
+   * Since the loop runs only in limited cases, I chose the simpler approach of
+   * searching for a free segment.
+   *
+   * If we see a large drop in performance in edge cases, we will consider
+   * keeping track of the number of free segments.
    */
-  for (uint32_t seg = 0; seg < n_ginfo_reserved_segments; seg++) {
+  uint32_t seg;
+  for (seg = 0; seg < grn_ja_n_data_segments; seg++) {
     if (SEGMENT_INFO_AT(ja, seg) == 0) {
       n_free_segments++;
 
