@@ -172,6 +172,16 @@ grn_io_mapped_file_get_size(grn_ctx *ctx, grn_io_mapped_file *file);
 grn_rc
 grn_io_mapped_file_flush(grn_ctx *ctx, grn_io_mapped_file *file);
 
+/* Whether io uses an IO backend not the local file system. */
+bool
+grn_io_is_backend_used(grn_io *io);
+/* Reports an error if a required callback isn't set. */
+grn_rc
+grn_io_backend_validate(grn_ctx *ctx, grn_io_backend *backend, const char *tag);
+/* Returns the IO backend for ctx. NULL means the local file system. */
+grn_io_backend *
+grn_ctx_resolve_io_backend(grn_ctx *ctx);
+
 GRN_API void *
 grn_io_header(grn_io *io);
 

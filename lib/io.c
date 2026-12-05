@@ -67,6 +67,11 @@
 
 typedef struct _grn_io_fileinfo {
   char *path;
+  /* The IO backend that opens this file. NULL means the local file
+   * system. */
+  grn_io_backend *backend;
+  /* The file opened by backend. */
+  void *backend_file;
 #ifdef WIN32
   HANDLE fh;
   /* The file mapping object for the version 0 format. */
@@ -194,21 +199,57 @@ typedef struct {
 static const grn_io_path_operations *
 grn_io_get_path_operations(void);
 
-/* Returns the file operations for the file. fi is NULL for an
- * anonymous mapping and for a temporary io. All files use the same
- * file operations for now. */
+/* The file operations for an IO backend. Its functions use
+ * fi->backend. */
+static const grn_io_file_operations grn_io_file_operations_backend;
+static bool
+grn_io_backend_write_back_on_sync(grn_io_backend *backend);
+static bool
+grn_io_backend_have_sync_file(grn_io_backend *backend);
+
+/* Returns the file operations for the file. A file opened by an IO
+ * backend uses the IO backend. Others use the local file operations.
+ * fi is NULL for an anonymous mapping and for a temporary io. */
 static inline const grn_io_file_operations *
 grn_io_file_get_operations(fileinfo *fi)
 {
-  return grn_io_get_file_operations();
+  if (fi && fi->backend) {
+    return &grn_io_file_operations_backend;
+  } else {
+    return grn_io_get_file_operations();
+  }
 }
 
-/* This doesn't use grn_io_file_get_operations() because fis aren't
+/* Returns the IO backend used by io. NULL means the local file
+ * system. All files of an io use the same IO backend. */
+static inline grn_io_backend *
+grn_io_get_backend(grn_io *io)
+{
+  if (!io || !io->fis) {
+    return NULL;
+  }
+  return io->fis[0].backend;
+}
+
+bool
+grn_io_is_backend_used(grn_io *io)
+{
+  return grn_io_get_backend(io) != NULL;
+}
+
+/* backend is the IO backend that opens the files. NULL means the
+ * local file system. All files of an io use the same IO backend.
+ *
+ * This doesn't use grn_io_file_get_operations() because fis aren't
  * initialized yet. */
 static inline void
-grn_io_file_init(fileinfo *fis, uint32_t n_fis)
+grn_io_file_init(fileinfo *fis, uint32_t n_fis, grn_io_backend *backend)
 {
   grn_io_get_file_operations()->init(fis, n_fis);
+  for (; n_fis--; fis++) {
+    fis->backend = backend;
+    fis->backend_file = NULL;
+  }
 }
 
 static inline grn_rc
@@ -289,7 +330,7 @@ grn_rc
 grn_io_path_create(grn_ctx *ctx, const char *path, const char *tag)
 {
   fileinfo fi;
-  grn_io_file_init(&fi, 1);
+  grn_io_file_init(&fi, 1, grn_ctx_resolve_io_backend(ctx));
   grn_rc rc = grn_io_file_open(ctx, &fi, path, O_RDWR | O_CREAT);
   if (rc != GRN_SUCCESS) {
     char errbuf[GRN_CTX_MSGSIZE];
@@ -335,13 +376,21 @@ grn_io_file_discard(grn_ctx *ctx, fileinfo *fi, void *start, size_t length)
 static inline bool
 grn_io_file_write_back_on_sync(fileinfo *fi)
 {
-  return grn_io_file_get_operations(fi)->write_back_on_sync;
+  if (fi && fi->backend) {
+    return grn_io_backend_write_back_on_sync(fi->backend);
+  } else {
+    return grn_io_file_get_operations(fi)->write_back_on_sync;
+  }
 }
 
 static inline bool
 grn_io_file_have_sync_file(fileinfo *fi)
 {
-  return grn_io_file_get_operations(fi)->sync_file != NULL;
+  if (fi && fi->backend) {
+    return grn_io_backend_have_sync_file(fi->backend);
+  } else {
+    return grn_io_file_get_operations(fi)->sync_file != NULL;
+  }
 }
 
 /* Returns -1 on error. */
@@ -585,13 +634,14 @@ grn_io_create(grn_ctx *ctx,
   if (path_length == 0 || (path_length > PATH_MAX - 4)) {
     return NULL;
   }
+  grn_io_backend *backend = grn_ctx_resolve_io_backend(ctx);
   b = grn_io_compute_base(header_size);
   bs = grn_io_compute_base_segment(b, segment_size);
   file_size = grn_io_compute_file_size(version);
   max_nfiles =
     grn_io_compute_max_n_files(segment_size, max_segment, bs, file_size);
   if ((fis = GRN_MALLOCN(fileinfo, max_nfiles))) {
-    grn_io_file_init(fis, max_nfiles);
+    grn_io_file_init(fis, max_nfiles, backend);
     if (!grn_io_file_open(ctx, fis, path, O_RDWR | O_CREAT | O_EXCL)) {
       header = (struct _grn_io_header *)GRN_IO_FILE_MAP(ctx, NULL, fis, 0, b);
       if (header) {
@@ -852,7 +902,7 @@ grn_io_detect_type(grn_ctx *ctx, const char *path)
     return 0;
   }
   fileinfo fi;
-  grn_io_file_init(&fi, 1);
+  grn_io_file_init(&fi, 1, grn_ctx_resolve_io_backend(ctx));
   grn_rc rc = grn_io_file_open(ctx, &fi, path, O_RDONLY);
   if (rc != GRN_SUCCESS) {
     ERR(rc, "%s failed to open path: <%s>", tag, path);
@@ -900,7 +950,8 @@ grn_io_open(grn_ctx *ctx, const char *path, grn_io_mode mode)
         path);
     return NULL;
   }
-  grn_io_file_init(&fi, 1);
+  grn_io_backend *backend = grn_ctx_resolve_io_backend(ctx);
+  grn_io_file_init(&fi, 1, backend);
   grn_rc rc = grn_io_file_open(ctx, &fi, path, O_RDWR);
   if (rc != GRN_SUCCESS) {
     ERR(rc, "[io][open] failed to open fileinfo: <%s>", path);
@@ -948,7 +999,7 @@ grn_io_open(grn_ctx *ctx, const char *path, grn_io_mode mode)
     return NULL;
   }
 
-  grn_io_file_init(fis, max_nfiles);
+  grn_io_file_init(fis, max_nfiles, backend);
   grn_memcpy(fis, &fi, sizeof(fileinfo));
   grn_io *io = GRN_CALLOC(sizeof(grn_io));
   if (!io) {
@@ -1964,7 +2015,7 @@ struct _grn_io_mapped_file {
 };
 
 static grn_io_mapped_file *
-grn_io_mapped_file_alloc(grn_ctx *ctx, const char *tag)
+grn_io_mapped_file_alloc(grn_ctx *ctx, const char *path, const char *tag)
 {
   grn_io_mapped_file *file = GRN_MALLOC(sizeof(grn_io_mapped_file));
   if (!file) {
@@ -1973,7 +2024,9 @@ grn_io_mapped_file_alloc(grn_ctx *ctx, const char *tag)
     ERR(ctx->rc, "%s failed to allocate: %s", tag, errbuf);
     return NULL;
   }
-  grn_io_file_init(&(file->fi), 1);
+  /* An anonymous mapping (path == NULL) uses the local file system. */
+  grn_io_backend *backend = path ? grn_ctx_resolve_io_backend(ctx) : NULL;
+  grn_io_file_init(&(file->fi), 1, backend);
   file->address = NULL;
   file->size = 0;
   return file;
@@ -2023,7 +2076,7 @@ grn_io_mapped_file_create(grn_ctx *ctx, const char *path, uint64_t size)
     return NULL;
   }
 
-  grn_io_mapped_file *file = grn_io_mapped_file_alloc(ctx, tag);
+  grn_io_mapped_file *file = grn_io_mapped_file_alloc(ctx, path, tag);
   if (!file) {
     return NULL;
   }
@@ -2069,7 +2122,7 @@ grn_io_mapped_file_open(grn_ctx *ctx, const char *path)
     return NULL;
   }
 
-  grn_io_mapped_file *file = grn_io_mapped_file_alloc(ctx, tag);
+  grn_io_mapped_file *file = grn_io_mapped_file_alloc(ctx, path, tag);
   if (!file) {
     return NULL;
   }
@@ -3502,8 +3555,297 @@ static const grn_io_file_operations grn_io_file_operations_mmap = {
 #  endif /* !__wasi__ */
 #endif   /* WIN32 */
 
-/* This is changed only in grn_init() by grn_io_init_from_env(). So
- * we don't need to care about thread safety. */
+struct _grn_io_backend {
+  void *user_data;
+  grn_io_backend_open_func open;
+  grn_io_backend_close_func close;
+  grn_io_backend_read_func read;
+  grn_io_backend_write_func write;
+  grn_io_backend_get_size_func get_size;
+  grn_io_backend_map_func map;
+  grn_io_backend_unmap_func unmap;
+  grn_io_backend_sync_func sync;
+  grn_io_backend_sync_file_func sync_file;
+  grn_io_backend_sync_lock_func sync_lock;
+  bool write_back_on_sync;
+};
+
+/* Reports an error if the callback didn't report it. */
+static grn_rc
+grn_io_backend_ensure_error(grn_ctx *ctx,
+                            grn_rc rc,
+                            const char *tag,
+                            const char *path)
+{
+  if (rc == GRN_SUCCESS) {
+    return rc;
+  }
+  if (ctx->rc == GRN_SUCCESS) {
+    ERR(rc, "%s failed: <%s>", tag, path ? path : "(unknown)");
+  }
+  return rc;
+}
+
+static bool
+grn_io_backend_write_back_on_sync(grn_io_backend *backend)
+{
+  return backend->write_back_on_sync;
+}
+
+static bool
+grn_io_backend_have_sync_file(grn_io_backend *backend)
+{
+  return backend->sync_file != NULL;
+}
+
+static grn_rc
+grn_io_file_open_backend(grn_ctx *ctx,
+                         fileinfo *fi,
+                         const char *path,
+                         int flags)
+{
+  grn_io_backend *backend = fi->backend;
+  grn_io_backend_open_flags backend_flags = 0;
+  if ((flags & (O_WRONLY | O_RDWR)) == 0) {
+    backend_flags |= GRN_IO_BACKEND_OPEN_FLAG_READ_ONLY;
+  }
+  if (flags & O_CREAT) {
+    backend_flags |= GRN_IO_BACKEND_OPEN_FLAG_CREATE;
+  }
+  if (flags & O_EXCL) {
+    backend_flags |= GRN_IO_BACKEND_OPEN_FLAG_EXCLUSIVE;
+  }
+  void *file = NULL;
+  grn_rc rc =
+    backend->open(ctx, path, backend_flags, &file, backend->user_data);
+  if (rc == GRN_SUCCESS && !file) {
+    ERR(GRN_UNKNOWN_ERROR,
+        "[io][backend][open] no file is returned: <%s>",
+        path);
+    return ctx->rc;
+  }
+  if (rc != GRN_SUCCESS) {
+    return grn_io_backend_ensure_error(ctx, rc, "[io][backend][open]", path);
+  }
+  fi->path = grn_strdup_raw(path);
+  fi->backend_file = file;
+  /* This is the same message as other file operations. */
+  GRN_LOG(ctx, GRN_LOG_DUMP, "[io][open] <%s>", path);
+  return GRN_SUCCESS;
+}
+
+static bool
+grn_io_file_is_opened_backend(fileinfo *fi)
+{
+  return fi->backend_file != NULL;
+}
+
+static grn_rc
+grn_io_file_close_backend(grn_ctx *ctx, fileinfo *fi)
+{
+  grn_rc rc = GRN_SUCCESS;
+  if (fi->backend_file) {
+    grn_io_backend *backend = fi->backend;
+    rc = backend->close(ctx, fi->backend_file, backend->user_data);
+    rc = grn_io_backend_ensure_error(ctx, rc, "[io][backend][close]", fi->path);
+    fi->backend_file = NULL;
+    if (fi->path) {
+      GRN_LOG(ctx, GRN_LOG_DUMP, "[io][close] <%s>", fi->path);
+    }
+  }
+  if (fi->path) {
+    free(fi->path);
+    fi->path = NULL;
+  }
+  return rc;
+}
+
+static grn_rc
+grn_io_file_read_backend(
+  grn_ctx *ctx, fileinfo *fi, void *buf, size_t count, off_t offset)
+{
+  grn_io_backend *backend = fi->backend;
+  grn_rc rc = backend->read(ctx,
+                            fi->backend_file,
+                            buf,
+                            count,
+                            (uint64_t)offset,
+                            backend->user_data);
+  return grn_io_backend_ensure_error(ctx, rc, "[io][backend][read]", fi->path);
+}
+
+static grn_rc
+grn_io_file_write_backend(
+  grn_ctx *ctx, fileinfo *fi, void *buf, size_t count, off_t offset)
+{
+  grn_io_backend *backend = fi->backend;
+  grn_rc rc = backend->write(ctx,
+                             fi->backend_file,
+                             buf,
+                             count,
+                             (uint64_t)offset,
+                             backend->user_data);
+  return grn_io_backend_ensure_error(ctx, rc, "[io][backend][write]", fi->path);
+}
+
+static grn_rc
+grn_io_file_get_size_backend(grn_ctx *ctx, fileinfo *fi, uint64_t *size)
+{
+  grn_io_backend *backend = fi->backend;
+  grn_rc rc =
+    backend->get_size(ctx, fi->backend_file, size, backend->user_data);
+  return grn_io_backend_ensure_error(ctx,
+                                     rc,
+                                     "[io][backend][get-size]",
+                                     fi->path);
+}
+
+static void *
+grn_io_file_map_backend(grn_ctx *ctx,
+                        grn_io *io,
+                        fileinfo *fi,
+                        int64_t offset,
+                        size_t length,
+                        const char *file,
+                        int line,
+                        const char *func)
+{
+  if (grn_fail_malloc_should_fail(length, file, line, func)) {
+    MERR("[alloc][fail][mmap] <%u>: <%" GRN_FMT_SIZE ">: <%s>: "
+         "<%" GRN_FMT_INT64D ":%" GRN_FMT_SIZE ">: "
+         "%s:%d: %s",
+         grn_alloc_count(),
+         mmap_size,
+         fi->path,
+         offset,
+         length,
+         file,
+         line,
+         func);
+    return NULL;
+  }
+  grn_io_backend *backend = fi->backend;
+  void *address = backend->map(ctx,
+                               fi->backend_file,
+                               (uint64_t)offset,
+                               length,
+                               backend->user_data);
+  if (!address) {
+    if (ctx->rc == GRN_SUCCESS) {
+      MERR("[io][backend][map] failed: <%s>: "
+           "<%" GRN_FMT_INT64D ":%" GRN_FMT_SIZE ">",
+           fi->path,
+           offset,
+           length);
+    }
+    return NULL;
+  }
+  mmap_size += length;
+  return address;
+}
+
+static int
+grn_io_file_unmap_backend(
+  grn_ctx *ctx, grn_io *io, fileinfo *fi, void *start, size_t length)
+{
+  grn_io_backend *backend = fi->backend;
+  if (backend->write_back_on_sync) {
+    grn_rc rc =
+      backend->sync(ctx, fi->backend_file, start, length, backend->user_data);
+    if (rc != GRN_SUCCESS) {
+      /* The caller keeps the mapping and retries later. */
+      grn_io_backend_ensure_error(ctx, rc, "[io][backend][unmap]", fi->path);
+      return -1;
+    }
+  }
+  backend->unmap(ctx, fi->backend_file, start, length, backend->user_data);
+  mmap_size -= length;
+  return 0;
+}
+
+static void
+grn_io_file_discard_backend(grn_ctx *ctx,
+                            fileinfo *fi,
+                            void *start,
+                            size_t length)
+{
+  grn_io_backend *backend = fi->backend;
+  backend->unmap(ctx, fi->backend_file, start, length, backend->user_data);
+  mmap_size -= length;
+}
+
+static int
+grn_io_file_sync_backend(grn_ctx *ctx, fileinfo *fi, void *start, size_t length)
+{
+  grn_io_backend *backend = fi->backend;
+  grn_rc rc =
+    backend->sync(ctx, fi->backend_file, start, length, backend->user_data);
+  if (rc != GRN_SUCCESS) {
+    grn_io_backend_ensure_error(ctx, rc, "[io][backend][sync]", fi->path);
+    return -1;
+  }
+  return 0;
+}
+
+static int
+grn_io_file_sync_file_backend(grn_ctx *ctx, fileinfo *fi)
+{
+  grn_io_backend *backend = fi->backend;
+  if (!backend->sync_file) {
+    return 0;
+  }
+  grn_rc rc = backend->sync_file(ctx, fi->backend_file, backend->user_data);
+  if (rc != GRN_SUCCESS) {
+    grn_io_backend_ensure_error(ctx, rc, "[io][backend][sync-file]", fi->path);
+    return -1;
+  }
+  return 0;
+}
+
+/* The header is mapped at the beginning of the first file. */
+static grn_rc
+grn_io_file_sync_lock_backend(grn_ctx *ctx, grn_io *io)
+{
+  fileinfo *fi = &(io->fis[0]);
+  grn_io_backend *backend = fi->backend;
+  uint64_t offset =
+    (uint64_t)((const char *)io->lock - (const char *)io->header);
+  grn_rc rc = backend->sync_lock(ctx,
+                                 fi->backend_file,
+                                 io->lock,
+                                 sizeof(*io->lock),
+                                 offset,
+                                 backend->user_data);
+  return grn_io_backend_ensure_error(ctx,
+                                     rc,
+                                     "[io][backend][sync-lock]",
+                                     fi->path);
+}
+
+/* This is used only for files opened by an IO backend. See
+ * grn_io_file_get_operations(). init isn't used because it's called
+ * before fi->backend is set. See grn_io_file_init(). */
+static const grn_io_file_operations grn_io_file_operations_backend = {
+  .init = NULL,
+  .open = grn_io_file_open_backend,
+  .is_opened = grn_io_file_is_opened_backend,
+  .close = grn_io_file_close_backend,
+  .read = grn_io_file_read_backend,
+  .write = grn_io_file_write_backend,
+  .get_size = grn_io_file_get_size_backend,
+  .map = grn_io_file_map_backend,
+  .unmap = grn_io_file_unmap_backend,
+  .discard = grn_io_file_discard_backend,
+  .sync = grn_io_file_sync_backend,
+  .sync_file = grn_io_file_sync_file_backend,
+  .sync_lock = grn_io_file_sync_lock_backend,
+  /* See grn_io_file_write_back_on_sync(). */
+  .write_back_on_sync = false,
+};
+
+/* The local file operations. This is changed only in grn_init() by
+ * grn_io_init_from_env(). So we don't need to care about thread
+ * safety. */
 static const grn_io_file_operations *grn_io_file_operations_current =
 #if defined(WIN32)
   &grn_io_file_operations_windows;
@@ -3529,6 +3871,106 @@ static const grn_io_file_operations *
 grn_io_get_file_operations(void)
 {
   return grn_io_file_operations_current;
+}
+
+grn_io_backend *
+grn_io_backend_open(grn_ctx *ctx, void *user_data)
+{
+  grn_io_backend *backend = GRN_CALLOC(sizeof(grn_io_backend));
+  if (!backend) {
+    char errbuf[GRN_CTX_MSGSIZE];
+    grn_strcpy(errbuf, GRN_CTX_MSGSIZE, ctx->errbuf);
+    ERR(ctx->rc, "[io][backend][open] failed to allocate: %s", errbuf);
+    return NULL;
+  }
+  backend->user_data = user_data;
+  return backend;
+}
+
+grn_rc
+grn_io_backend_close(grn_ctx *ctx, grn_io_backend *backend)
+{
+  if (!backend) {
+    return GRN_SUCCESS;
+  }
+  GRN_FREE(backend);
+  return GRN_SUCCESS;
+}
+
+#define GRN_IO_BACKEND_DEFINE_SETTER(name, type)                               \
+  grn_rc grn_io_backend_set_##name(grn_ctx *ctx,                               \
+                                   grn_io_backend *backend,                    \
+                                   type value)                                 \
+  {                                                                            \
+    if (!backend) {                                                            \
+      ERR(GRN_INVALID_ARGUMENT,                                                \
+          "[io][backend][set][" #name "] backend is NULL");                    \
+      return ctx->rc;                                                          \
+    }                                                                          \
+    backend->name = value;                                                     \
+    return GRN_SUCCESS;                                                        \
+  }
+
+#define GRN_IO_BACKEND_DEFINE_FUNC_SETTER(name)                                \
+  grn_rc grn_io_backend_set_##name##_func(grn_ctx *ctx,                        \
+                                          grn_io_backend *backend,             \
+                                          grn_io_backend_##name##_func func)   \
+  {                                                                            \
+    if (!backend) {                                                            \
+      ERR(GRN_INVALID_ARGUMENT,                                                \
+          "[io][backend][set][" #name "] backend is NULL");                    \
+      return ctx->rc;                                                          \
+    }                                                                          \
+    backend->name = func;                                                      \
+    return GRN_SUCCESS;                                                        \
+  }
+
+GRN_IO_BACKEND_DEFINE_FUNC_SETTER(open)
+GRN_IO_BACKEND_DEFINE_FUNC_SETTER(close)
+GRN_IO_BACKEND_DEFINE_FUNC_SETTER(read)
+GRN_IO_BACKEND_DEFINE_FUNC_SETTER(write)
+GRN_IO_BACKEND_DEFINE_FUNC_SETTER(get_size)
+GRN_IO_BACKEND_DEFINE_FUNC_SETTER(map)
+GRN_IO_BACKEND_DEFINE_FUNC_SETTER(unmap)
+GRN_IO_BACKEND_DEFINE_FUNC_SETTER(sync)
+GRN_IO_BACKEND_DEFINE_FUNC_SETTER(sync_file)
+GRN_IO_BACKEND_DEFINE_FUNC_SETTER(sync_lock)
+GRN_IO_BACKEND_DEFINE_SETTER(write_back_on_sync, bool)
+
+#undef GRN_IO_BACKEND_DEFINE_FUNC_SETTER
+#undef GRN_IO_BACKEND_DEFINE_SETTER
+
+grn_rc
+grn_io_backend_validate(grn_ctx *ctx, grn_io_backend *backend, const char *tag)
+{
+  if (!backend) {
+    ERR(GRN_INVALID_ARGUMENT, "%s IO backend is NULL", tag);
+    return ctx->rc;
+  }
+#define CHECK_REQUIRED(name)                                                   \
+  do {                                                                         \
+    if (!backend->name) {                                                      \
+      ERR(GRN_INVALID_ARGUMENT, "%s " #name " func is missing", tag);          \
+      return ctx->rc;                                                          \
+    }                                                                          \
+  } while (false)
+  CHECK_REQUIRED(open);
+  CHECK_REQUIRED(close);
+  CHECK_REQUIRED(read);
+  CHECK_REQUIRED(write);
+  CHECK_REQUIRED(get_size);
+  CHECK_REQUIRED(map);
+  CHECK_REQUIRED(unmap);
+  CHECK_REQUIRED(sync);
+  CHECK_REQUIRED(sync_lock);
+#undef CHECK_REQUIRED
+  return GRN_SUCCESS;
+}
+
+void *
+grn_io_backend_get_user_data(grn_ctx *ctx, grn_io_backend *backend)
+{
+  return backend->user_data;
 }
 
 bool

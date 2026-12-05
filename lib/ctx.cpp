@@ -30,6 +30,7 @@
 #include "grn_language_model.hpp"
 #include "grn_pat.h"
 #include "grn_index_column.h"
+#include "grn_io.h"
 #include "grn_proc.h"
 #include "grn_plugin.h"
 #include "grn_snip.h"
@@ -400,6 +401,7 @@ grn_ctx_impl_init(grn_ctx *ctx)
     goto exit;
   }
   ctx->impl->db = NULL;
+  ctx->impl->io_backend = NULL;
 
   if (!(ctx->impl->expr_vars =
           grn_hash_create(ctx, NULL, sizeof(grn_id), sizeof(grn_obj *), 0))) {
@@ -1485,6 +1487,33 @@ grn_ctx_set_wal_role(grn_ctx *ctx, grn_wal_role role)
   } else {
     return GRN_INVALID_ARGUMENT;
   }
+}
+
+grn_rc
+grn_ctx_set_io_backend(grn_ctx *ctx, grn_io_backend *backend)
+{
+  const char *tag = "[ctx][io-backend][set]";
+  if (!ctx->impl) {
+    ERR(GRN_INVALID_ARGUMENT, "%s context isn't initialized", tag);
+    return ctx->rc;
+  }
+  if (backend) {
+    grn_rc rc = grn_io_backend_validate(ctx, backend, tag);
+    if (rc != GRN_SUCCESS) {
+      return rc;
+    }
+  }
+  ctx->impl->io_backend = backend;
+  return GRN_SUCCESS;
+}
+
+grn_io_backend *
+grn_ctx_get_io_backend(grn_ctx *ctx)
+{
+  if (!ctx->impl) {
+    return NULL;
+  }
+  return ctx->impl->io_backend;
 }
 
 grn_rc

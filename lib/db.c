@@ -275,6 +275,15 @@ grn_db_config_remove(grn_ctx *ctx, const char *path)
   return grn_hash_remove(ctx, config_path);
 }
 
+grn_io_backend *
+grn_ctx_resolve_io_backend(grn_ctx *ctx)
+{
+  if (!ctx->impl) {
+    return NULL;
+  }
+  return ctx->impl->io_backend;
+}
+
 grn_obj *
 grn_db_create(grn_ctx *ctx, const char *path, grn_db_create_optarg *optarg)
 {
