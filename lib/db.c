@@ -281,7 +281,13 @@ grn_ctx_resolve_io_backend(grn_ctx *ctx)
   if (!ctx->impl) {
     return NULL;
   }
-  return ctx->impl->io_backend;
+  if (!ctx->impl->db) {
+    /* A database may be being created or opened. */
+    return ctx->impl->io_backend;
+  }
+  /* All files including files that don't belong to the database such
+   * as a persistent cache use the IO backend of the database. */
+  return ((grn_db *)(ctx->impl->db))->io_backend;
 }
 
 grn_obj *
@@ -290,6 +296,12 @@ grn_db_create(grn_ctx *ctx, const char *path, grn_db_create_optarg *optarg)
   grn_db *s = NULL;
 
   GRN_API_ENTER;
+
+  /* The database to be created/opened isn't the current database
+   * until it's created/opened. We don't use the current database
+   * because files of the database may use a different IO backend.
+   * The current database isn't restored on failure. */
+  ctx->impl->db = NULL;
 
   if (path && strlen(path) > PATH_MAX - 14) {
     ERR(GRN_INVALID_ARGUMENT, "too long path");
@@ -317,6 +329,7 @@ grn_db_create(grn_ctx *ctx, const char *path, grn_db_create_optarg *optarg)
   s->deferred_unrefs =
     grn_array_create(ctx, NULL, sizeof(grn_deferred_unref), GRN_TABLE_NO_KEY);
   s->is_deferred_unrefing = false;
+  s->io_backend = ctx->impl->io_backend;
 
   {
     bool use_default_db_key = true;
@@ -561,6 +574,12 @@ grn_db_open(grn_ctx *ctx, const char *path)
 
   GRN_API_ENTER;
 
+  /* The database to be created/opened isn't the current database
+   * until it's created/opened. We don't use the current database
+   * because files of the database may use a different IO backend.
+   * The current database isn't restored on failure. */
+  ctx->impl->db = NULL;
+
   if (!path) {
     ERR(GRN_INVALID_ARGUMENT, "[db][open] path is missing");
     goto exit;
@@ -592,6 +611,7 @@ grn_db_open(grn_ctx *ctx, const char *path)
   s->deferred_unrefs =
     grn_array_create(ctx, NULL, sizeof(grn_deferred_unref), GRN_TABLE_NO_KEY);
   s->is_deferred_unrefing = false;
+  s->io_backend = ctx->impl->io_backend;
 
   {
     uint32_t type = grn_io_detect_type(ctx, path);
@@ -10545,6 +10565,15 @@ grn_obj_remove_db(
 
   key_type = s->keys->header.type;
 
+  /* grn_obj_close() frees s. If ctx uses the database, ctx doesn't
+   * use any database after it. So we use the IO backend of the
+   * database as the IO backend of ctx while we remove files of the
+   * database. It may be different from the IO backend of ctx. If
+   * ctx uses another database, the IO backend of that database is
+   * used instead. It's not supported yet. */
+  grn_io_backend *io_backend = s->io_backend;
+  grn_io_backend *original_io_backend = ctx->impl->io_backend;
+
   rc = grn_obj_close(ctx, obj);
   if (rc != GRN_SUCCESS) {
     if (spath) {
@@ -10553,11 +10582,13 @@ grn_obj_remove_db(
     return rc;
   }
 
+  ctx->impl->io_backend = io_backend;
+
   if (spath) {
     rc = grn_ja_remove(ctx, spath);
     GRN_FREE(spath);
     if (rc != GRN_SUCCESS) {
-      return rc;
+      goto exit;
     }
   }
 
@@ -10582,6 +10613,8 @@ grn_obj_remove_db(
     }
   }
 
+exit:
+  ctx->impl->io_backend = original_io_backend;
   return rc;
 }
 
