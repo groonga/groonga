@@ -4,7 +4,7 @@ column_create Users name COLUMN_SCALAR ShortText
 [[0,0.0,0.0],true]
 lock_acquire
 [[0,0.0,0.0],true]
-lock_acquire Users
+lock_acquire --target_name Users
 [[0,0.0,0.0],true]
 io_flush Users --lock no
 [[0,0.0,0.0],true]
@@ -13,7 +13,7 @@ io_flush Users --lock no
 #:000000000000000 flush[Users]
 #:000000000000000 send(0)
 #<000000000000000 rc=0
-lock_release Users
+lock_release --target_name Users
 [[0,0.0,0.0],true]
 lock_release
 [[0,0.0,0.0],true]
