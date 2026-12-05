@@ -174,6 +174,9 @@ typedef struct {
                         const char *old_path,
                         const char *new_path,
                         const char *tag);
+  /* Loads the content of the file into memory such as the page
+   * cache. */
+  grn_rc (*path_warm)(grn_ctx *ctx, const char *path, const char *tag);
 } grn_io_file_operations;
 
 static const grn_io_file_operations *
@@ -3378,6 +3381,23 @@ grn_io_path_rename_local(grn_ctx *ctx,
   return GRN_SUCCESS;
 }
 
+static grn_rc
+grn_io_path_warm_local(grn_ctx *ctx, const char *path, const char *tag)
+{
+  FILE *input = grn_fopen(path, "rb");
+  if (!input) {
+    ERRNO_ERR("%s failed to open a file: <%s>", tag, path);
+    return ctx->rc;
+  }
+
+  char buffer[4096];
+  while (fread(buffer, 1, sizeof(buffer), input) != 0) {
+    /* Do nothing */
+  }
+  fclose(input);
+  return GRN_SUCCESS;
+}
+
 #ifdef WIN32
 static const grn_io_file_operations grn_io_file_operations_windows = {
   .init = grn_io_file_init_windows,
@@ -3399,6 +3419,7 @@ static const grn_io_file_operations grn_io_file_operations_windows = {
   .path_remove = grn_io_path_remove_local,
   .path_try_remove = grn_io_path_try_remove_local,
   .path_rename = grn_io_path_rename_local,
+  .path_warm = grn_io_path_warm_local,
 };
 #else /* WIN32 */
 static const grn_io_file_operations grn_io_file_operations_emulation = {
@@ -3432,6 +3453,7 @@ static const grn_io_file_operations grn_io_file_operations_emulation = {
   .path_remove = grn_io_path_remove_local,
   .path_try_remove = grn_io_path_try_remove_local,
   .path_rename = grn_io_path_rename_local,
+  .path_warm = grn_io_path_warm_local,
 };
 
 #  ifndef __wasi__
@@ -3459,6 +3481,7 @@ static const grn_io_file_operations grn_io_file_operations_mmap = {
   .path_remove = grn_io_path_remove_local,
   .path_try_remove = grn_io_path_try_remove_local,
   .path_rename = grn_io_path_rename_local,
+  .path_warm = grn_io_path_warm_local,
 };
 #  endif /* !__wasi__ */
 #endif   /* WIN32 */
@@ -3495,19 +3518,9 @@ grn_io_get_file_operations(void)
 bool
 grn_io_warm_path(grn_ctx *ctx, grn_io *io, const char *path)
 {
-  FILE *input = grn_fopen(path, "rb");
-  if (!input) {
-    ERRNO_ERR("[io][warm] failed to open a file: <%s>", path);
-    return false;
-  }
-
   GRN_LOG(ctx, GRN_LOG_DUMP, "[io][warm] <%s>", path);
-  char buffer[4096];
-  while (fread(buffer, 1, sizeof(buffer), input) != 0) {
-    /* Do nothing */
-  }
-  fclose(input);
-  return true;
+  grn_rc rc = grn_io_get_file_operations()->path_warm(ctx, path, "[io][warm]");
+  return rc == GRN_SUCCESS;
 }
 
 grn_rc
