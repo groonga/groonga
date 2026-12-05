@@ -167,10 +167,9 @@ typedef struct {
                           const char *tag);
   grn_rc (*path_remove)(grn_ctx *ctx, const char *path, const char *tag);
   /* This is the same as path_remove() but this doesn't report an
-   * error. This returns 0 on success. This returns -1 and sets errno
-   * on failure like unlink(). This is for callers that just want to
-   * log a failure. */
-  int (*path_try_remove)(grn_ctx *ctx, const char *path);
+   * error. This just returns grn_rc. This is for callers that just
+   * want to log a failure. */
+  grn_rc (*path_try_remove)(grn_ctx *ctx, const char *path);
   grn_rc (*path_rename)(grn_ctx *ctx,
                         const char *old_path,
                         const char *new_path,
@@ -247,7 +246,7 @@ grn_io_path_remove(grn_ctx *ctx, const char *path, const char *tag)
   return grn_io_get_file_operations()->path_remove(ctx, path, tag);
 }
 
-int
+grn_rc
 grn_io_path_try_remove(grn_ctx *ctx, const char *path)
 {
   return grn_io_get_file_operations()->path_try_remove(ctx, path);
@@ -3314,16 +3313,20 @@ grn_io_path_get_size_local(grn_ctx *ctx,
   return GRN_SUCCESS;
 }
 
-static int
+static grn_rc
 grn_io_path_try_remove_local(grn_ctx *ctx, const char *path)
 {
-  return grn_unlink(path);
+  if (grn_unlink(path) == 0) {
+    return GRN_SUCCESS;
+  } else {
+    return grn_errno_to_rc(errno);
+  }
 }
 
 static grn_rc
 grn_io_path_remove_local(grn_ctx *ctx, const char *path, const char *tag)
 {
-  if (grn_io_path_try_remove_local(ctx, path) != 0) {
+  if (grn_unlink(path) != 0) {
     ERRNO_ERR("%s failed to remove path: <%s>", tag, path);
     return ctx->rc;
   }
