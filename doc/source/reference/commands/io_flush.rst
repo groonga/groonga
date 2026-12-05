@@ -60,16 +60,21 @@ changes in memory, flushing them to disk is a heavy process.
      * :doc:`table_remove`
      * :doc:`table_rename`
 
+.. versionadded:: 16.1.9
+
+   You can disable the lock by :ref:`io-flush-lock`.
+
 Syntax
 ------
 
-This command takes three parameters.
+This command takes four parameters.
 
 All parameters are optional::
 
   io_flush [target_name=null]
            [recursive=yes]
            [only_opened=no]
+           [lock=yes]
 
 .. versionadded:: 7.0.4
 
@@ -465,6 +470,35 @@ and all columns:
 .. groonga-command
 .. include:: ../../example/reference/commands/io_flush/only_opened_yes.log
 .. io_flush --only_opened yes
+
+.. _io-flush-lock:
+
+``lock``
+""""""""
+
+.. versionadded:: 16.1.9
+
+Specifies whether target objects are locked while flushing.
+
+``lock`` value must be ``yes`` or ``no``. The default is ``yes``.
+
+``yes`` means that target objects are locked while flushing. Locked
+objects are flushed again after they're unlocked. So they're written
+twice.
+
+``no`` means that nothing is locked. Each target object is flushed
+only once. It's faster when you flush frequently.
+
+You can use ``no`` only when nobody else changes the target objects
+while flushing. For example, you can use it when only one process
+changes the database.
+
+The following ``io_flush`` flushes all changes in database, all tables
+and all columns without locking:
+
+.. groonga-command
+.. include:: ../../example/reference/commands/io_flush/lock_no.log
+.. io_flush --lock no
 
 Return value
 ------------

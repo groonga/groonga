@@ -78,11 +78,14 @@ msgstr "``io_flush`` は重い処理になる可能性があることに注意�
 msgid "``io_flush`` locks Groonga database while flushing. It means that you can't run the following commands while ``io_flush``:"
 msgstr "``io_flush`` はフラッシュ中はGroongaのデータベースをロックします。つまり、 ``io_flush`` 中は次のコマンドを実行できないということです。"
 
+msgid "You can disable the lock by :ref:`io-flush-lock`."
+msgstr ":ref:`io-flush-lock` でロックしないようにできます。"
+
 msgid "Syntax"
 msgstr "構文"
 
-msgid "This command takes three parameters."
-msgstr "このコマンドの引数は3つです。"
+msgid "This command takes four parameters."
+msgstr "このコマンドの引数は4つです。"
 
 msgid "All parameters are optional::"
 msgstr "すべての引数は省略可能です::"
@@ -335,6 +338,27 @@ msgstr "``only_opened`` に ``yes`` を指定した場合、 :ref:`io-flush-recu
 
 msgid "``only_opened`` value must be ``yes`` or ``no``. ``yes`` means that opened objects are only flushed. ``no`` means that all target objects are flushed even they aren't opened."
 msgstr "``only_opened`` の値は ``yes`` または ``no`` でなければいけません。 ``yes`` の場合はすでに開かれているオブジェクトだけフラッシュします。 ``no`` の場合は開いているかどうかに関わらず、対象のオブジェクトをフラッシュします。"
+
+msgid "``lock``"
+msgstr ""
+
+msgid "Specifies whether target objects are locked while flushing."
+msgstr "フラッシュ中に対象のオブジェクトをロックするかどうかを指定します。"
+
+msgid "``lock`` value must be ``yes`` or ``no``. The default is ``yes``."
+msgstr "``lock`` の値は ``yes`` または ``no`` でなければいけません。デフォルトは ``yes`` です。"
+
+msgid "``yes`` means that target objects are locked while flushing. Locked objects are flushed again after they're unlocked. So they're written twice."
+msgstr "``yes`` の場合はフラッシュ中に対象のオブジェクトをロックします。ロックしたオブジェクトはロックを解除した後にもう一度フラッシュします。そのため、2回書き込みます。"
+
+msgid "``no`` means that nothing is locked. Each target object is flushed only once. It's faster when you flush frequently."
+msgstr "``no`` の場合は何もロックしません。それぞれの対象のオブジェクトを1回だけフラッシュします。頻繁にフラッシュする場合は速くなります。"
+
+msgid "You can use ``no`` only when nobody else changes the target objects while flushing. For example, you can use it when only one process changes the database."
+msgstr "``no`` を使えるのは、フラッシュ中にほかに誰も対象のオブジェクトを変更しない場合だけです。たとえば、1つのプロセスだけがデータベースを変更する場合に使えます。"
+
+msgid "The following ``io_flush`` flushes all changes in database, all tables and all columns without locking:"
+msgstr "次の ``io_flush`` はロックせずにデータベースとすべてのテーブルとすべてのカラムのすべての変更を書き出します。"
 
 msgid "Return value"
 msgstr "戻り値"

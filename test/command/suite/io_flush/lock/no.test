@@ -1,0 +1,12 @@
+table_create Users TABLE_HASH_KEY ShortText
+column_create Users name COLUMN_SCALAR ShortText
+
+lock_acquire
+lock_acquire Users
+
+#@collect-query-log true
+io_flush Users --lock no
+#@collect-query-log false
+
+lock_release Users
+lock_release
