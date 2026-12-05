@@ -39,6 +39,8 @@ extern "C" {
  *
  * * Some files such as logs and plugins still use the local file
  *   system.
+ * * The temporary file for building an index offline is created in
+ *   the temporary directory of the local file system.
  */
 
 /**

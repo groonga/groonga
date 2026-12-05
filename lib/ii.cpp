@@ -17944,6 +17944,34 @@ namespace grn::ii {
       return GRN_SUCCESS;
     }
 
+    // Sets the base path of a temporary file in the temporary
+    // directory of the local file system.
+    void
+    set_temporary_base_path(char *temporary_base_path)
+    {
+      const char *names[] = {"TMPDIR", "TEMP", "TMP"};
+      char directory[GRN_ENV_BUFFER_SIZE];
+      directory[0] = '\0';
+      for (auto name : names) {
+        grn_getenv(name, directory, GRN_ENV_BUFFER_SIZE);
+        if (directory[0] != '\0') {
+          break;
+        }
+      }
+      if (directory[0] == '\0') {
+#ifdef WIN32
+        grn_strcpy(directory, GRN_ENV_BUFFER_SIZE, ".");
+#else
+        grn_strcpy(directory, GRN_ENV_BUFFER_SIZE, "/tmp");
+#endif
+      }
+      grn_snprintf(temporary_base_path,
+                   PATH_MAX,
+                   PATH_MAX,
+                   "%s/groonga-ii-builder-",
+                   directory);
+    }
+
     // Creates a temporary file and allocates memory for buffered
     // output.
     grn_rc
@@ -17951,6 +17979,14 @@ namespace grn::ii {
     {
       auto ctx = ctx_;
       const char *base_path = grn_io_path(ii_->seg);
+      char temporary_base_path[PATH_MAX];
+      if (grn_io_is_backend_used(ii_->seg)) {
+        // The path of an IO backend may not exist in the local file
+        // system. The temporary file is always in the local file
+        // system. So we use the temporary directory.
+        set_temporary_base_path(temporary_base_path);
+        base_path = temporary_base_path;
+      }
       // grn_mkstemp() requires that the template ends with "XXXXXX".
       // We must not truncate it.
       const char suffix[] = "XXXXXX";
