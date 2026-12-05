@@ -5215,10 +5215,12 @@ proc_io_flush(grn_ctx *ctx, int nargs, grn_obj **args, grn_user_data *user_data)
   } else {
     flush_target = GRN_OBJ_FLUSH_TARGET_RECURSIVE;
   }
+  bool lock = grn_plugin_proc_get_var_bool(ctx, user_data, "lock", -1, true);
   grn_rc rc = GRN_SUCCESS;
   grn_obj_flush_options *options = grn_obj_flush_options_open(ctx);
   if (options) {
     grn_obj_flush_options_set_target(ctx, options, flush_target);
+    grn_obj_flush_options_set_lock(ctx, options, lock);
     rc = grn_obj_flush_full(ctx, target, options);
     grn_obj_flush_options_close(ctx, options);
   } else {
@@ -5712,7 +5714,8 @@ grn_db_init_builtin_commands(grn_ctx *ctx)
   DEF_VAR(vars[0], "target_name");
   DEF_VAR(vars[1], "recursive");
   DEF_VAR(vars[2], "only_opened");
-  DEF_COMMAND("io_flush", proc_io_flush, 3, vars);
+  DEF_VAR(vars[3], "lock");
+  DEF_COMMAND("io_flush", proc_io_flush, 4, vars);
 
   grn_proc_init_object_exist(ctx);
 

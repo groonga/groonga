@@ -388,6 +388,9 @@ command_list
         },
         {
           "name": "only_opened"
+        },
+        {
+          "name": "lock"
         }
       ]
     },
