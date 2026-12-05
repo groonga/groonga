@@ -310,6 +310,40 @@ grn_io_file_discard(grn_ctx *ctx, fileinfo *fi, void *start, size_t length)
   }
 }
 
+/* See write_back_on_sync in grn_io_file_operations. */
+static inline bool
+grn_io_file_write_back_on_sync(fileinfo *fi)
+{
+  return grn_io_get_file_operations()->write_back_on_sync;
+}
+
+static inline bool
+grn_io_file_have_sync_file(fileinfo *fi)
+{
+  return grn_io_get_file_operations()->sync_file != NULL;
+}
+
+/* Returns -1 on error. */
+static inline int
+grn_io_file_sync_file(grn_ctx *ctx, fileinfo *fi)
+{
+  const grn_io_file_operations *operations = grn_io_get_file_operations();
+  if (!operations->sync_file) {
+    return 0;
+  }
+  return operations->sync_file(ctx, fi);
+}
+
+static inline grn_rc
+grn_io_file_sync_lock(grn_ctx *ctx, grn_io *io)
+{
+  const grn_io_file_operations *operations = grn_io_get_file_operations();
+  if (!operations->sync_lock) {
+    return GRN_SUCCESS;
+  }
+  return operations->sync_lock(ctx, io);
+}
+
 void
 grn_io_init_from_env(void)
 {
@@ -1779,9 +1813,7 @@ grn_io_lock(grn_ctx *ctx, grn_io *io, int timeout)
       grn_nanosleep(GRN_LOCK_WAIT_TIME_NANOSECOND);
       continue;
     }
-    const grn_io_file_operations *operations = grn_io_get_file_operations();
-    if (operations->sync_lock &&
-        operations->sync_lock(ctx, io) != GRN_SUCCESS) {
+    if (grn_io_file_sync_lock(ctx, io) != GRN_SUCCESS) {
       GRN_ATOMIC_ADD_EX(io->lock, -1, lock);
       return ctx->rc;
     }
@@ -1797,10 +1829,7 @@ grn_io_unlock(grn_ctx *ctx, grn_io *io)
   if (io) {
     uint32_t lock;
     GRN_ATOMIC_ADD_EX(io->lock, -1, lock);
-    const grn_io_file_operations *operations = grn_io_get_file_operations();
-    if (operations->sync_lock) {
-      operations->sync_lock(ctx, io);
-    }
+    grn_io_file_sync_lock(ctx, io);
   }
 }
 
@@ -1827,8 +1856,9 @@ grn_io_flush(grn_ctx *ctx, grn_io *io)
     return GRN_SUCCESS;
   }
 
-  const grn_io_file_operations *operations = grn_io_get_file_operations();
-  if (!operations->sync_file || operations->write_back_on_sync) {
+  bool write_back_on_sync = grn_io_file_write_back_on_sync(&(io->fis[0]));
+  bool have_sync_file = grn_io_file_have_sync_file(&(io->fis[0]));
+  if (!have_sync_file || write_back_on_sync) {
     struct _grn_io_header *header = io->header;
     uint32_t aligned_header_size = grn_io_compute_base(header->header_size);
 
@@ -1857,7 +1887,7 @@ grn_io_flush(grn_ctx *ctx, grn_io *io)
 
         pnref = &info->nref;
         GRN_ATOMIC_ADD_EX(pnref, 1, nref);
-        if (nref != 0 && !operations->write_back_on_sync) {
+        if (nref != 0 && !write_back_on_sync) {
           GRN_ATOMIC_ADD_EX(pnref, -1, nref);
           continue;
         }
@@ -1887,7 +1917,7 @@ grn_io_flush(grn_ctx *ctx, grn_io *io)
     }
   }
 
-  if (operations->sync_file) {
+  if (have_sync_file) {
     uint32_t n_files = grn_io_n_files(ctx, io);
     uint32_t i;
     for (i = 0; i < n_files; i++) {
@@ -1895,7 +1925,7 @@ grn_io_flush(grn_ctx *ctx, grn_io *io)
       if (!grn_io_file_is_opened(fi)) {
         continue;
       }
-      if (operations->sync_file(ctx, fi) != 0) {
+      if (grn_io_file_sync_file(ctx, fi) != 0) {
         rc = ctx->rc;
         break;
       }
@@ -2104,14 +2134,14 @@ grn_io_mapped_file_flush(grn_ctx *ctx, grn_io_mapped_file *file)
 
   /* This is the same as grn_io_flush(). See grn_io_flush() for
    * details. */
-  const grn_io_file_operations *operations = grn_io_get_file_operations();
-  if (!operations->sync_file || operations->write_back_on_sync) {
+  bool have_sync_file = grn_io_file_have_sync_file(fi);
+  if (!have_sync_file || grn_io_file_write_back_on_sync(fi)) {
     if (grn_io_file_sync(ctx, fi, file->address, (size_t)(file->size)) != 0) {
       return ctx->rc;
     }
   }
-  if (operations->sync_file) {
-    if (operations->sync_file(ctx, fi) != 0) {
+  if (have_sync_file) {
+    if (grn_io_file_sync_file(ctx, fi) != 0) {
       return ctx->rc;
     }
   }
