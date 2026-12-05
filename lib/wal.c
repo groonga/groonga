@@ -366,6 +366,16 @@ grn_wal_msgpack_write(void *data, const char *buf, msgpack_size_t len)
 }
 #endif
 
+/* WAL isn't used for an IO without path. */
+static inline bool
+grn_wal_is_available_io(grn_io *io)
+{
+  if (!io) {
+    return false;
+  }
+  return io->path[0] != '\0';
+}
+
 static void
 grn_wal_generate_path(grn_ctx *ctx,
                       const char *path,
@@ -390,7 +400,7 @@ grn_wal_add_entryv(grn_ctx *ctx,
 
 #ifdef GRN_WITH_MESSAGE_PACK
   grn_io *io = grn_obj_get_io(ctx, obj);
-  if (io->path[0] == '\0') {
+  if (!grn_wal_is_available_io(io)) {
     return GRN_SUCCESS;
   }
 
@@ -625,7 +635,7 @@ grn_wal_touch(grn_ctx *ctx,
 
 #ifdef GRN_WITH_MESSAGE_PACK
   grn_io *io = grn_obj_get_io(ctx, obj);
-  if (io->path[0] == '\0') {
+  if (!grn_wal_is_available_io(io)) {
     return GRN_SUCCESS;
   }
 
@@ -665,10 +675,7 @@ bool
 grn_wal_exist(grn_ctx *ctx, grn_obj *obj)
 {
   grn_io *io = grn_obj_get_io(ctx, obj);
-  if (!io) {
-    return false;
-  }
-  if (io->path[0] == '\0') {
+  if (!grn_wal_is_available_io(io)) {
     return false;
   }
 
@@ -750,7 +757,7 @@ grn_wal_clear(grn_ctx *ctx,
   }
 
   grn_io *io = grn_obj_get_io(ctx, obj);
-  if (io->path[0] == '\0') {
+  if (!grn_wal_is_available_io(io)) {
     return GRN_SUCCESS;
   }
 
@@ -791,10 +798,7 @@ grn_wal_reader_open_internal(grn_ctx *ctx,
                              const char *tag)
 {
   grn_io *io = grn_obj_get_io(ctx, obj);
-  if (!io) {
-    return NULL;
-  }
-  if (io->path[0] == '\0') {
+  if (!grn_wal_is_available_io(io)) {
     return NULL;
   }
 
