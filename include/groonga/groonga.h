@@ -2051,6 +2051,50 @@ grn_obj_flush_options_set_target(grn_ctx *ctx,
                                  grn_obj_flush_target target);
 
 /**
+ * \brief Get whether objects are locked while flushing.
+ *
+ * \param ctx The context object.
+ * \param options The target options.
+ *
+ * \return Whether objects are locked while flushing. If `options` is
+ *         `NULL`, `true` is returned.
+ *
+ * \since 16.1.9
+ */
+GRN_API bool
+grn_obj_flush_options_get_lock(grn_ctx *ctx, grn_obj_flush_options *options);
+
+/**
+ * \brief Set whether objects are locked while flushing.
+ *
+ * If this is `true`, objects are locked in the same way as the
+ * function for the target such as \ref grn_obj_flush_recursive.
+ * Locked objects are flushed again after they're unlocked. So
+ * they're written twice.
+ *
+ * If this is `false`, nothing is locked and each object is flushed
+ * only once. It's faster when you flush frequently. You can use
+ * `false` only when nobody else changes the target objects while
+ * flushing. For example, you can use it when only one process
+ * changes the database.
+ *
+ * The default is `true`.
+ *
+ * \param ctx The context object.
+ * \param options The target options. Must not be `NULL`.
+ * \param lock Whether objects are locked while flushing.
+ *
+ * \return \ref GRN_SUCCESS on success, the appropriate \ref grn_rc on
+ *         error.
+ *
+ * \since 16.1.9
+ */
+GRN_API grn_rc
+grn_obj_flush_options_set_lock(grn_ctx *ctx,
+                               grn_obj_flush_options *options,
+                               bool lock);
+
+/**
  * \brief Flush an object with options.
  *
  * \param ctx The context object.

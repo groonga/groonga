@@ -14943,42 +14943,48 @@ grn_obj_flush(grn_ctx *ctx, grn_obj *obj)
 typedef struct {
   const char *tag;
   grn_obj *top_obj;
+  bool lock;
 } grn_obj_flush_traverse_data;
 
 static void
 grn_obj_flush_traverse(grn_ctx *ctx, grn_obj *obj, void *user_data)
 {
   grn_obj_flush_traverse_data *data = user_data;
-  if (obj == data->top_obj) {
+  /* If lock is true, the caller has already locked top_obj. */
+  if (!data->lock || obj == data->top_obj) {
     grn_obj_flush_without_lock(ctx, obj, data->tag);
   } else {
     grn_obj_flush_internal(ctx, obj, data->tag);
   }
 }
 
-grn_rc
-grn_obj_flush_recursive(grn_ctx *ctx, grn_obj *obj)
+static grn_rc
+grn_obj_flush_recursive_internal(grn_ctx *ctx, grn_obj *obj, bool lock)
 {
-  GRN_API_ENTER;
-
   grn_obj_flush_traverse_data traverse_data;
   traverse_data.tag = "[obj][flush][recursive]";
   traverse_data.top_obj = obj;
+  traverse_data.lock = lock;
   grn_obj_traverse_recursive_data data;
   data.tag = "[obj][flush]";
   data.traverse = grn_obj_flush_traverse;
   data.user_data = &traverse_data;
 
+  if (!lock) {
+    grn_obj_traverse_recursive(ctx, &data, obj);
+    return ctx->rc;
+  }
+
   grn_obj *db = grn_ctx_db(ctx);
   grn_rc rc = grn_obj_flush_lock(ctx, db, traverse_data.tag);
   if (rc != GRN_SUCCESS) {
-    GRN_API_RETURN(rc);
+    return rc;
   }
   if (obj != db) {
     rc = grn_obj_flush_lock(ctx, obj, traverse_data.tag);
     if (rc != GRN_SUCCESS) {
       grn_obj_flush_unlock(ctx, db, traverse_data.tag);
-      GRN_API_RETURN(rc);
+      return rc;
     }
   }
   grn_obj_traverse_recursive(ctx, &data, obj);
@@ -14987,33 +14993,47 @@ grn_obj_flush_recursive(grn_ctx *ctx, grn_obj *obj)
   }
   grn_obj_flush_unlock(ctx, db, traverse_data.tag);
 
-  GRN_API_RETURN(ctx->rc);
+  return ctx->rc;
 }
 
 grn_rc
-grn_obj_flush_recursive_dependent(grn_ctx *ctx, grn_obj *obj)
+grn_obj_flush_recursive(grn_ctx *ctx, grn_obj *obj)
 {
   GRN_API_ENTER;
+  grn_obj_flush_recursive_internal(ctx, obj, true);
+  GRN_API_RETURN(ctx->rc);
+}
 
+static grn_rc
+grn_obj_flush_recursive_dependent_internal(grn_ctx *ctx,
+                                           grn_obj *obj,
+                                           bool lock)
+{
   grn_obj_flush_traverse_data traverse_data;
   traverse_data.tag = "[obj][flush][recursive][dependent]";
   traverse_data.top_obj = obj;
+  traverse_data.lock = lock;
   grn_obj_traverse_recursive_dependent_data data;
   data.tag = "[obj][flush]";
   data.traverse = grn_obj_flush_traverse;
   data.user_data = &traverse_data;
   data.for_reference = false;
 
+  if (!lock) {
+    grn_obj_traverse_recursive_dependent(ctx, &data, obj);
+    return ctx->rc;
+  }
+
   grn_obj *db = grn_ctx_db(ctx);
   grn_rc rc = grn_obj_flush_lock(ctx, db, traverse_data.tag);
   if (rc != GRN_SUCCESS) {
-    GRN_API_RETURN(rc);
+    return rc;
   }
   if (obj != db) {
     rc = grn_obj_flush_lock(ctx, obj, traverse_data.tag);
     if (rc != GRN_SUCCESS) {
       grn_obj_flush_unlock(ctx, db, traverse_data.tag);
-      GRN_API_RETURN(rc);
+      return rc;
     }
   }
   grn_obj_traverse_recursive_dependent(ctx, &data, obj);
@@ -15022,14 +15042,20 @@ grn_obj_flush_recursive_dependent(grn_ctx *ctx, grn_obj *obj)
   }
   grn_obj_flush_unlock(ctx, db, traverse_data.tag);
 
-  GRN_API_RETURN(ctx->rc);
+  return ctx->rc;
 }
 
 grn_rc
-grn_obj_flush_only_opened(grn_ctx *ctx, grn_obj *obj)
+grn_obj_flush_recursive_dependent(grn_ctx *ctx, grn_obj *obj)
 {
   GRN_API_ENTER;
+  grn_obj_flush_recursive_dependent_internal(ctx, obj, true);
+  GRN_API_RETURN(ctx->rc);
+}
 
+static grn_rc
+grn_obj_flush_only_opened_internal(grn_ctx *ctx, grn_obj *obj, bool lock)
+{
   const char *tag = "[obj][flush][only-opened]";
 
   if (!grn_obj_is_db(ctx, obj)) {
@@ -15042,12 +15068,15 @@ grn_obj_flush_only_opened(grn_ctx *ctx, grn_obj *obj)
         (int)GRN_TEXT_LEN(&inspected),
         GRN_TEXT_VALUE(&inspected));
     GRN_OBJ_FIN(ctx, &inspected);
-    GRN_API_RETURN(ctx->rc);
+    return ctx->rc;
   }
 
-  grn_rc rc = grn_obj_flush_lock(ctx, obj, tag);
-  if (rc != GRN_SUCCESS) {
-    GRN_API_RETURN(rc);
+  grn_rc rc = GRN_SUCCESS;
+  if (lock) {
+    rc = grn_obj_flush_lock(ctx, obj, tag);
+    if (rc != GRN_SUCCESS) {
+      return rc;
+    }
   }
 
   GRN_TABLE_EACH_BEGIN_FLAGS(ctx, obj, cursor, id, GRN_CURSOR_BY_ID)
@@ -15061,7 +15090,11 @@ grn_obj_flush_only_opened(grn_ctx *ctx, grn_obj *obj)
     }
 
     grn_obj *sub_obj = grn_ctx_at(ctx, id);
-    rc = grn_obj_flush_internal(ctx, sub_obj, tag);
+    if (lock) {
+      rc = grn_obj_flush_internal(ctx, sub_obj, tag);
+    } else {
+      rc = grn_obj_flush_without_lock(ctx, sub_obj, tag);
+    }
     grn_obj_unref(ctx, sub_obj);
     if (rc != GRN_SUCCESS) {
       break;
@@ -15072,20 +15105,32 @@ grn_obj_flush_only_opened(grn_ctx *ctx, grn_obj *obj)
     rc = grn_obj_flush_without_lock(ctx, obj, tag);
   }
 
-  grn_rc rc_unlock = grn_obj_flush_unlock(ctx, obj, tag);
-  if (rc == GRN_SUCCESS && rc_unlock != GRN_SUCCESS) {
-    rc = rc_unlock;
+  if (lock) {
+    grn_rc rc_unlock = grn_obj_flush_unlock(ctx, obj, tag);
+    if (rc == GRN_SUCCESS && rc_unlock != GRN_SUCCESS) {
+      rc = rc_unlock;
+    }
   }
 
+  return rc;
+}
+
+grn_rc
+grn_obj_flush_only_opened(grn_ctx *ctx, grn_obj *obj)
+{
+  GRN_API_ENTER;
+  grn_rc rc = grn_obj_flush_only_opened_internal(ctx, obj, true);
   GRN_API_RETURN(rc);
 }
 
 struct grn_obj_flush_options {
   grn_obj_flush_target target;
+  bool lock;
 };
 
 static const grn_obj_flush_target grn_obj_flush_target_default =
   GRN_OBJ_FLUSH_TARGET_OBJECT;
+static const bool grn_obj_flush_lock_default = true;
 
 grn_obj_flush_options *
 grn_obj_flush_options_open(grn_ctx *ctx)
@@ -15096,6 +15141,7 @@ grn_obj_flush_options_open(grn_ctx *ctx)
     GRN_API_RETURN(NULL);
   }
   options->target = grn_obj_flush_target_default;
+  options->lock = grn_obj_flush_lock_default;
   GRN_API_RETURN(options);
 }
 
@@ -15128,24 +15174,48 @@ grn_obj_flush_options_set_target(grn_ctx *ctx,
   return GRN_SUCCESS;
 }
 
+bool
+grn_obj_flush_options_get_lock(grn_ctx *ctx, grn_obj_flush_options *options)
+{
+  if (options) {
+    return options->lock;
+  } else {
+    return grn_obj_flush_lock_default;
+  }
+}
+
+grn_rc
+grn_obj_flush_options_set_lock(grn_ctx *ctx,
+                               grn_obj_flush_options *options,
+                               bool lock)
+{
+  options->lock = lock;
+  return GRN_SUCCESS;
+}
+
 grn_rc
 grn_obj_flush_full(grn_ctx *ctx, grn_obj *obj, grn_obj_flush_options *options)
 {
   GRN_API_ENTER;
   grn_rc rc = GRN_SUCCESS;
   grn_obj_flush_target target = grn_obj_flush_options_get_target(ctx, options);
+  bool lock = grn_obj_flush_options_get_lock(ctx, options);
   switch (target) {
   case GRN_OBJ_FLUSH_TARGET_OBJECT:
-    rc = grn_obj_flush(ctx, obj);
+    if (lock) {
+      rc = grn_obj_flush_internal(ctx, obj, "[obj][flush]");
+    } else {
+      rc = grn_obj_flush_without_lock(ctx, obj, "[obj][flush]");
+    }
     break;
   case GRN_OBJ_FLUSH_TARGET_RECURSIVE:
-    rc = grn_obj_flush_recursive(ctx, obj);
+    rc = grn_obj_flush_recursive_internal(ctx, obj, lock);
     break;
   case GRN_OBJ_FLUSH_TARGET_RECURSIVE_DEPENDENT:
-    rc = grn_obj_flush_recursive_dependent(ctx, obj);
+    rc = grn_obj_flush_recursive_dependent_internal(ctx, obj, lock);
     break;
   case GRN_OBJ_FLUSH_TARGET_OPENED:
-    rc = grn_obj_flush_only_opened(ctx, obj);
+    rc = grn_obj_flush_only_opened_internal(ctx, obj, lock);
     break;
   default:
     ERR(GRN_INVALID_ARGUMENT,
