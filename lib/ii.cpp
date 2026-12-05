@@ -16290,7 +16290,7 @@ grn_ii_builder_term_append(grn_ctx *ctx,
 
 typedef struct {
   uint64_t offset; /* File offset */
-  uint32_t rest;   /* Remaining size */
+  uint64_t rest;   /* Remaining size */
   uint8_t *buf;    /* Buffer (to be freed) */
   uint8_t *cur;    /* Current pointer */
   uint8_t *end;    /* End pointer */
@@ -18183,7 +18183,7 @@ namespace grn::ii {
         auto prev_block = &(blocks_[n_blocks_ - 1]);
         block->offset = prev_block->offset + prev_block->rest;
       }
-      block->rest = static_cast<uint32_t>(file_offset - block->offset);
+      block->rest = file_offset - block->offset;
       n_blocks_++;
       return GRN_SUCCESS;
     }
@@ -18749,7 +18749,7 @@ namespace grn::ii {
       }
       buf_rest = options_.block_buf_size - buf_rest;
       if (block->rest < buf_rest) {
-        buf_rest = block->rest;
+        buf_rest = static_cast<uint32_t>(block->rest);
       }
       ssize_t size = grn_read(fd_, block->end, buf_rest);
       if (size <= 0) {
