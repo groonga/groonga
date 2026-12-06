@@ -40,6 +40,8 @@ extern "C" {
  * * WAL isn't available for a database that uses an IO backend.
  * * Some files such as logs and plugins still use the local file
  *   system.
+ * * The temporary file for building an index offline is created in
+ *   the temporary directory of the local file system.
  */
 
 /**
