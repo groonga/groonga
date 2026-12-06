@@ -1,0 +1,20 @@
+normalize   'NormalizerHTML("report_source_offset", true)'   "AT&T"
+[
+  [
+    0,
+    0.0,
+    0.0
+  ],
+  {
+    "normalized": "AT&T",
+    "types": [],
+    "checks": [],
+    "offsets": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ]
+  }
+]
