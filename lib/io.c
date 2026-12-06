@@ -169,30 +169,25 @@ grn_io_file_operations_init_from_env(void);
 
 /* Operations for a path. They don't need an opened file. All of them
  * except exist() and try_remove() report an error with the given tag
- * by themselves on error.
- *
- * data is for the implementation. The local implementation doesn't
- * use it. So it's NULL for the local implementation. */
+ * by themselves on error. */
 typedef struct {
-  bool (*exist)(grn_ctx *ctx, void *data, const char *path);
+  bool (*exist)(grn_ctx *ctx, const char *path);
   grn_rc (*get_size)(grn_ctx *ctx,
-                     void *data,
                      const char *path,
                      uint64_t *size,
                      const char *tag);
-  grn_rc (*remove)(grn_ctx *ctx, void *data, const char *path, const char *tag);
+  grn_rc (*remove)(grn_ctx *ctx, const char *path, const char *tag);
   /* This is the same as remove() but this doesn't report an error.
    * This just returns grn_rc. This is for callers that just want to
    * log a failure. */
-  grn_rc (*try_remove)(grn_ctx *ctx, void *data, const char *path);
+  grn_rc (*try_remove)(grn_ctx *ctx, const char *path);
   grn_rc (*rename)(grn_ctx *ctx,
-                   void *data,
                    const char *old_path,
                    const char *new_path,
                    const char *tag);
   /* Loads the content of the file into memory such as the page
    * cache. */
-  grn_rc (*warm)(grn_ctx *ctx, void *data, const char *path, const char *tag);
+  grn_rc (*warm)(grn_ctx *ctx, const char *path, const char *tag);
 } grn_io_path_operations;
 
 static const grn_io_path_operations *
@@ -245,7 +240,7 @@ grn_io_file_get_size(grn_ctx *ctx, fileinfo *fi, uint64_t *size)
 bool
 grn_io_path_exist(grn_ctx *ctx, const char *path)
 {
-  return grn_io_get_path_operations()->exist(ctx, NULL, path);
+  return grn_io_get_path_operations()->exist(ctx, path);
 }
 
 grn_rc
@@ -254,19 +249,19 @@ grn_io_path_get_size(grn_ctx *ctx,
                      uint64_t *size,
                      const char *tag)
 {
-  return grn_io_get_path_operations()->get_size(ctx, NULL, path, size, tag);
+  return grn_io_get_path_operations()->get_size(ctx, path, size, tag);
 }
 
 grn_rc
 grn_io_path_remove(grn_ctx *ctx, const char *path, const char *tag)
 {
-  return grn_io_get_path_operations()->remove(ctx, NULL, path, tag);
+  return grn_io_get_path_operations()->remove(ctx, path, tag);
 }
 
 grn_rc
 grn_io_path_try_remove(grn_ctx *ctx, const char *path)
 {
-  return grn_io_get_path_operations()->try_remove(ctx, NULL, path);
+  return grn_io_get_path_operations()->try_remove(ctx, path);
 }
 
 static inline grn_rc
@@ -275,11 +270,7 @@ grn_io_path_rename(grn_ctx *ctx,
                    const char *new_path,
                    const char *tag)
 {
-  return grn_io_get_path_operations()->rename(ctx,
-                                              NULL,
-                                              old_path,
-                                              new_path,
-                                              tag);
+  return grn_io_get_path_operations()->rename(ctx, old_path, new_path, tag);
 }
 
 grn_rc
@@ -3339,15 +3330,17 @@ grn_io_file_get_size_posix(grn_ctx *ctx, fileinfo *fi, uint64_t *size)
 /* Path operations for the local file system. They are shared by all
  * platforms. */
 static bool
-grn_io_path_exist_local(grn_ctx *ctx, void *data, const char *path)
+grn_io_path_exist_local(grn_ctx *ctx, const char *path)
 {
   struct stat s;
   return stat(path, &s) == 0;
 }
 
 static grn_rc
-grn_io_path_get_size_local(
-  grn_ctx *ctx, void *data, const char *path, uint64_t *size, const char *tag)
+grn_io_path_get_size_local(grn_ctx *ctx,
+                           const char *path,
+                           uint64_t *size,
+                           const char *tag)
 {
   struct stat s;
   if (stat(path, &s) != 0) {
@@ -3359,7 +3352,7 @@ grn_io_path_get_size_local(
 }
 
 static grn_rc
-grn_io_path_try_remove_local(grn_ctx *ctx, void *data, const char *path)
+grn_io_path_try_remove_local(grn_ctx *ctx, const char *path)
 {
   if (grn_unlink(path) == 0) {
     return GRN_SUCCESS;
@@ -3369,10 +3362,7 @@ grn_io_path_try_remove_local(grn_ctx *ctx, void *data, const char *path)
 }
 
 static grn_rc
-grn_io_path_remove_local(grn_ctx *ctx,
-                         void *data,
-                         const char *path,
-                         const char *tag)
+grn_io_path_remove_local(grn_ctx *ctx, const char *path, const char *tag)
 {
   if (grn_unlink(path) != 0) {
     ERRNO_ERR("%s failed to remove path: <%s>", tag, path);
@@ -3383,7 +3373,6 @@ grn_io_path_remove_local(grn_ctx *ctx,
 
 static grn_rc
 grn_io_path_rename_local(grn_ctx *ctx,
-                         void *data,
                          const char *old_path,
                          const char *new_path,
                          const char *tag)
@@ -3399,10 +3388,7 @@ grn_io_path_rename_local(grn_ctx *ctx,
 }
 
 static grn_rc
-grn_io_path_warm_local(grn_ctx *ctx,
-                       void *data,
-                       const char *path,
-                       const char *tag)
+grn_io_path_warm_local(grn_ctx *ctx, const char *path, const char *tag)
 {
   FILE *input = grn_fopen(path, "rb");
   if (!input) {
@@ -3536,7 +3522,7 @@ bool
 grn_io_warm_path(grn_ctx *ctx, grn_io *io, const char *path)
 {
   GRN_LOG(ctx, GRN_LOG_DUMP, "[io][warm] <%s>", path);
-  grn_rc rc = grn_io_get_path_operations()->warm(ctx, NULL, path, "[io][warm]");
+  grn_rc rc = grn_io_get_path_operations()->warm(ctx, path, "[io][warm]");
   return rc == GRN_SUCCESS;
 }
 
