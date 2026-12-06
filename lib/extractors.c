@@ -182,28 +182,16 @@ html_extract_raw(grn_ctx *ctx,
         if (*current == ';') {
           bool valid = false;
           if (start_char_ref[1] == '#') {
-            long code_point = -1;
-            if (start_char_ref[2] == 'x' || start_char_ref[2] == 'X') {
-              /* "&#xH...;" */
-              const char *code_point_end = NULL;
-              code_point =
-                grn_htoui(start_char_ref + 3, current, &code_point_end);
-              if (code_point_end != current) {
-                code_point = -1;
-              }
-            } else {
-              /* "&#D...;" */
-              const char *code_point_end = NULL;
-              code_point =
-                grn_atoll(start_char_ref + 2, current, &code_point_end);
-              if (code_point_end != current) {
-                code_point = -1;
-              }
-            }
-            if (code_point >= 0) {
-              valid = grn_html_expand_numeric_char_ref(ctx,
-                                                       output,
-                                                       (uint32_t)code_point);
+            /* "&#D...;" or "&#xH...;" */
+            const bool is_hex =
+              (start_char_ref[2] == 'x' || start_char_ref[2] == 'X');
+            const char *digits = start_char_ref + (is_hex ? 3 : 2);
+            uint32_t code_point;
+            if (grn_html_parse_numeric_char_ref(digits,
+                                                current,
+                                                is_hex,
+                                                &code_point)) {
+              valid = grn_html_expand_numeric_char_ref(ctx, output, code_point);
             }
           } else {
             /* "&NAME;" */

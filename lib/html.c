@@ -19,6 +19,41 @@
 #include "grn_html.h"
 #include "grn_str.h"
 
+/* Parses the digits of a numeric character reference ("&#D...;" or
+ * "&#xH...;") in [start, end). A value larger than U+10FFFF saturates to
+ * 0x110000 instead of wrapping around, so grn_text_code_point() replaces it
+ * with U+FFFD. For example, "&#4294967361;" (0x100000041) must not become
+ * "A" (0x41).
+ * See also:
+ * https://html.spec.whatwg.org/multipage/parsing.html#numeric-character-reference-end-state
+ */
+bool
+grn_html_parse_numeric_char_ref(const char *start,
+                                const char *end,
+                                bool is_hex,
+                                uint32_t *code_point)
+{
+  uint32_t value = 0;
+  const char *current;
+  for (current = start; current < end; current++) {
+    uint32_t digit;
+    if ('0' <= *current && *current <= '9') {
+      digit = (uint32_t)(*current - '0');
+    } else if (is_hex && 'a' <= *current && *current <= 'f') {
+      digit = (uint32_t)(*current - 'a') + 10;
+    } else if (is_hex && 'A' <= *current && *current <= 'F') {
+      digit = (uint32_t)(*current - 'A') + 10;
+    } else {
+      return false;
+    }
+    if (value <= 0x10FFFF) {
+      value = value * (is_hex ? 16 : 10) + digit;
+    }
+  }
+  *code_point = (value > 0x10FFFF) ? 0x110000 : value;
+  return true;
+}
+
 bool
 grn_html_expand_numeric_char_ref(grn_ctx *ctx,
                                  grn_obj *buffer,
