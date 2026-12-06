@@ -173,6 +173,9 @@ struct _grn_ctx_impl {
   grn_proc_func *finalizer;
 
   grn_obj *db;
+  /* The IO backend for all files. NULL means the local file
+   * system. See grn_ctx_resolve_io_backend(). */
+  grn_io_backend *io_backend;
   grn_array *values; /* temporary objects */
   grn_pat *temporary_columns;
   grn_options *temporary_options;
