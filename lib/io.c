@@ -175,29 +175,37 @@ grn_io_file_operations_init_from_env(void);
 
 /* Operations for a path. They don't need an opened file. All of them
  * except exist() and try_remove() report an error with the given tag
- * by themselves on error. */
+ * by themselves on error.
+ *
+ * data is for the implementation. The local implementation doesn't
+ * use it. So it's NULL for the local implementation. The IO backend
+ * implementation uses grn_io_backend * as data. */
 typedef struct {
-  bool (*exist)(grn_ctx *ctx, const char *path);
+  bool (*exist)(grn_ctx *ctx, const char *path, void *data);
   grn_rc (*get_size)(grn_ctx *ctx,
                      const char *path,
                      uint64_t *size,
-                     const char *tag);
-  grn_rc (*remove)(grn_ctx *ctx, const char *path, const char *tag);
+                     const char *tag,
+                     void *data);
+  grn_rc (*remove)(grn_ctx *ctx, const char *path, const char *tag, void *data);
   /* This is the same as remove() but this doesn't report an error.
    * This just returns grn_rc. This is for callers that just want to
    * log a failure. */
-  grn_rc (*try_remove)(grn_ctx *ctx, const char *path);
+  grn_rc (*try_remove)(grn_ctx *ctx, const char *path, void *data);
   grn_rc (*rename)(grn_ctx *ctx,
                    const char *old_path,
                    const char *new_path,
-                   const char *tag);
+                   const char *tag,
+                   void *data);
   /* Loads the content of the file into memory such as the page
    * cache. */
-  grn_rc (*warm)(grn_ctx *ctx, const char *path, const char *tag);
+  grn_rc (*warm)(grn_ctx *ctx, const char *path, const char *tag, void *data);
 } grn_io_path_operations;
 
+/* Returns the path operations for backend. NULL backend means the
+ * local file system. */
 static const grn_io_path_operations *
-grn_io_get_path_operations(void);
+grn_io_get_path_operations(grn_io_backend *backend);
 
 /* The file operations for an IO backend. Its functions use
  * fi->backend. */
@@ -290,10 +298,15 @@ grn_io_file_get_size(grn_ctx *ctx, fileinfo *fi, uint64_t *size)
   return grn_io_file_get_operations(fi)->get_size(ctx, fi, size);
 }
 
+/* Public grn_io_path_*() functions resolve the IO backend by
+ * grn_ctx_resolve_io_backend(). Functions for files of an io use the
+ * IO backend of the io instead because files of an io must use the
+ * same IO backend even when the IO backend of ctx is changed later. */
 bool
 grn_io_path_exist(grn_ctx *ctx, const char *path)
 {
-  return grn_io_get_path_operations()->exist(ctx, path);
+  grn_io_backend *backend = grn_ctx_resolve_io_backend(ctx);
+  return grn_io_get_path_operations(backend)->exist(ctx, path, backend);
 }
 
 grn_rc
@@ -302,19 +315,26 @@ grn_io_path_get_size(grn_ctx *ctx,
                      uint64_t *size,
                      const char *tag)
 {
-  return grn_io_get_path_operations()->get_size(ctx, path, size, tag);
+  grn_io_backend *backend = grn_ctx_resolve_io_backend(ctx);
+  return grn_io_get_path_operations(backend)->get_size(ctx,
+                                                       path,
+                                                       size,
+                                                       tag,
+                                                       backend);
 }
 
 grn_rc
 grn_io_path_remove(grn_ctx *ctx, const char *path, const char *tag)
 {
-  return grn_io_get_path_operations()->remove(ctx, path, tag);
+  grn_io_backend *backend = grn_ctx_resolve_io_backend(ctx);
+  return grn_io_get_path_operations(backend)->remove(ctx, path, tag, backend);
 }
 
 grn_rc
 grn_io_path_try_remove(grn_ctx *ctx, const char *path)
 {
-  return grn_io_get_path_operations()->try_remove(ctx, path);
+  grn_io_backend *backend = grn_ctx_resolve_io_backend(ctx);
+  return grn_io_get_path_operations(backend)->try_remove(ctx, path, backend);
 }
 
 static inline grn_rc
@@ -323,7 +343,12 @@ grn_io_path_rename(grn_ctx *ctx,
                    const char *new_path,
                    const char *tag)
 {
-  return grn_io_get_path_operations()->rename(ctx, old_path, new_path, tag);
+  grn_io_backend *backend = grn_ctx_resolve_io_backend(ctx);
+  return grn_io_get_path_operations(backend)->rename(ctx,
+                                                     old_path,
+                                                     new_path,
+                                                     tag,
+                                                     backend);
 }
 
 grn_rc
@@ -1165,12 +1190,18 @@ grn_io_size(grn_ctx *ctx, grn_io *io, uint64_t *size)
   char buffer[PATH_MAX];
   uint32_t n_files;
 
+  grn_io_backend *backend = grn_io_get_backend(io);
+  const grn_io_path_operations *path_operations =
+    grn_io_get_path_operations(backend);
   n_files = grn_io_n_files(ctx, io);
   for (fno = 0; fno < n_files; fno++) {
     uint64_t file_size;
     gen_pathname(io->path, buffer, fno);
-    if (grn_io_path_get_size(ctx, buffer, &file_size, "[io][size]") ==
-        GRN_SUCCESS) {
+    if (path_operations->get_size(ctx,
+                                  buffer,
+                                  &file_size,
+                                  "[io][size]",
+                                  backend) == GRN_SUCCESS) {
       tsize += file_size;
     }
   }
@@ -1635,12 +1666,15 @@ grn_io_seg_map_(grn_ctx *ctx, grn_io *io, uint32_t segno, grn_io_mapinfo *info)
     if (!grn_io_file_is_opened(fi)) {
       char path[PATH_MAX];
       gen_pathname(io->path, path, fno);
-      bool path_exist = grn_io_path_exist(ctx, path);
+      grn_io_backend *backend = grn_io_get_backend(io);
+      const grn_io_path_operations *path_operations =
+        grn_io_get_path_operations(backend);
+      bool path_exist = path_operations->exist(ctx, path, backend);
       if (!grn_io_file_open(ctx, fi, path, O_RDWR | O_CREAT)) {
         DO_MAP(io, fi, pos, segment_size, segno, info->map);
         if (!info->map && !path_exist) {
           grn_io_file_close(ctx, fi);
-          if (grn_io_path_remove(ctx, path, "[io][map][error]") ==
+          if (path_operations->remove(ctx, path, "[io][map][error]", backend) ==
               GRN_SUCCESS) {
             GRN_LOG(ctx,
                     GRN_LOG_INFO,
@@ -2233,11 +2267,14 @@ grn_io_is_corrupt(grn_ctx *ctx, grn_io *io)
     return false;
   }
 
+  grn_io_backend *backend = grn_io_get_backend(io);
+  const grn_io_path_operations *path_operations =
+    grn_io_get_path_operations(backend);
   n_files = grn_io_n_files(ctx, io);
   for (i = 0; i < n_files; i++) {
     char path[PATH_MAX];
     gen_pathname(io->path, path, i);
-    if (!grn_io_path_exist(ctx, path)) {
+    if (!path_operations->exist(ctx, path, backend)) {
       ERR(GRN_NO_SUCH_FILE_OR_DIRECTORY,
           "[io][corrupt] used path doesn't exist: <%s>",
           path);
@@ -2259,16 +2296,22 @@ grn_io_get_disk_usage(grn_ctx *ctx, grn_io *io)
     return usage;
   }
 
+  grn_io_backend *backend = grn_io_get_backend(io);
+  const grn_io_path_operations *path_operations =
+    grn_io_get_path_operations(backend);
   n_files = grn_io_n_files(ctx, io);
   for (i = 0; i < n_files; i++) {
     char path[PATH_MAX];
     gen_pathname(io->path, path, i);
-    if (!grn_io_path_exist(ctx, path)) {
+    if (!path_operations->exist(ctx, path, backend)) {
       continue;
     }
     uint64_t size;
-    if (grn_io_path_get_size(ctx, path, &size, "[io][disk-usage]") !=
-        GRN_SUCCESS) {
+    if (path_operations->get_size(ctx,
+                                  path,
+                                  &size,
+                                  "[io][disk-usage]",
+                                  backend) != GRN_SUCCESS) {
       continue;
     }
     usage += (size_t)size;
@@ -3396,17 +3439,15 @@ grn_io_file_get_size_posix(grn_ctx *ctx, fileinfo *fi, uint64_t *size)
 /* Path operations for the local file system. They are shared by all
  * platforms. */
 static bool
-grn_io_path_exist_local(grn_ctx *ctx, const char *path)
+grn_io_path_exist_local(grn_ctx *ctx, const char *path, void *data)
 {
   struct stat s;
   return stat(path, &s) == 0;
 }
 
 static grn_rc
-grn_io_path_get_size_local(grn_ctx *ctx,
-                           const char *path,
-                           uint64_t *size,
-                           const char *tag)
+grn_io_path_get_size_local(
+  grn_ctx *ctx, const char *path, uint64_t *size, const char *tag, void *data)
 {
   struct stat s;
   if (stat(path, &s) != 0) {
@@ -3418,7 +3459,7 @@ grn_io_path_get_size_local(grn_ctx *ctx,
 }
 
 static grn_rc
-grn_io_path_try_remove_local(grn_ctx *ctx, const char *path)
+grn_io_path_try_remove_local(grn_ctx *ctx, const char *path, void *data)
 {
   if (grn_unlink(path) == 0) {
     return GRN_SUCCESS;
@@ -3428,7 +3469,10 @@ grn_io_path_try_remove_local(grn_ctx *ctx, const char *path)
 }
 
 static grn_rc
-grn_io_path_remove_local(grn_ctx *ctx, const char *path, const char *tag)
+grn_io_path_remove_local(grn_ctx *ctx,
+                         const char *path,
+                         const char *tag,
+                         void *data)
 {
   if (grn_unlink(path) != 0) {
     ERRNO_ERR("%s failed to remove path: <%s>", tag, path);
@@ -3441,7 +3485,8 @@ static grn_rc
 grn_io_path_rename_local(grn_ctx *ctx,
                          const char *old_path,
                          const char *new_path,
-                         const char *tag)
+                         const char *tag,
+                         void *data)
 {
   if (rename(old_path, new_path) != 0) {
     ERRNO_ERR("%s failed to rename path: <%s> -> <%s>",
@@ -3454,7 +3499,10 @@ grn_io_path_rename_local(grn_ctx *ctx,
 }
 
 static grn_rc
-grn_io_path_warm_local(grn_ctx *ctx, const char *path, const char *tag)
+grn_io_path_warm_local(grn_ctx *ctx,
+                       const char *path,
+                       const char *tag,
+                       void *data)
 {
   FILE *input = grn_fopen(path, "rb");
   if (!input) {
@@ -3478,12 +3526,6 @@ static const grn_io_path_operations grn_io_path_operations_local = {
   .rename = grn_io_path_rename_local,
   .warm = grn_io_path_warm_local,
 };
-
-static const grn_io_path_operations *
-grn_io_get_path_operations(void)
-{
-  return &grn_io_path_operations_local;
-}
 
 #ifdef WIN32
 static const grn_io_file_operations grn_io_file_operations_windows = {
@@ -3568,6 +3610,11 @@ struct _grn_io_backend {
   grn_io_backend_sync_file_func sync_file;
   grn_io_backend_sync_lock_func sync_lock;
   bool write_back_on_sync;
+  grn_io_backend_path_exist_func path_exist;
+  grn_io_backend_path_get_size_func path_get_size;
+  grn_io_backend_path_try_remove_func path_try_remove;
+  grn_io_backend_path_rename_func path_rename;
+  grn_io_backend_path_warm_func path_warm;
 };
 
 /* Reports an error if the callback didn't report it. */
@@ -3822,6 +3869,66 @@ grn_io_file_sync_lock_backend(grn_ctx *ctx, grn_io *io)
                                      fi->path);
 }
 
+static bool
+grn_io_path_exist_backend(grn_ctx *ctx, const char *path, void *data)
+{
+  grn_io_backend *backend = data;
+  return backend->path_exist(ctx, path, backend->user_data);
+}
+
+static grn_rc
+grn_io_path_get_size_backend(
+  grn_ctx *ctx, const char *path, uint64_t *size, const char *tag, void *data)
+{
+  grn_io_backend *backend = data;
+  grn_rc rc = backend->path_get_size(ctx, path, size, backend->user_data);
+  return grn_io_backend_ensure_error(ctx, rc, tag, path);
+}
+
+static grn_rc
+grn_io_path_try_remove_backend(grn_ctx *ctx, const char *path, void *data)
+{
+  grn_io_backend *backend = data;
+  return backend->path_try_remove(ctx, path, backend->user_data);
+}
+
+static grn_rc
+grn_io_path_remove_backend(grn_ctx *ctx,
+                           const char *path,
+                           const char *tag,
+                           void *data)
+{
+  grn_rc rc = grn_io_path_try_remove_backend(ctx, path, data);
+  if (rc != GRN_SUCCESS) {
+    ERR(rc, "%s failed to remove path: <%s>", tag, path);
+    return ctx->rc;
+  }
+  return GRN_SUCCESS;
+}
+
+static grn_rc
+grn_io_path_rename_backend(grn_ctx *ctx,
+                           const char *old_path,
+                           const char *new_path,
+                           const char *tag,
+                           void *data)
+{
+  grn_io_backend *backend = data;
+  grn_rc rc = backend->path_rename(ctx, old_path, new_path, backend->user_data);
+  return grn_io_backend_ensure_error(ctx, rc, tag, old_path);
+}
+
+static grn_rc
+grn_io_path_warm_backend(grn_ctx *ctx,
+                         const char *path,
+                         const char *tag,
+                         void *data)
+{
+  grn_io_backend *backend = data;
+  grn_rc rc = backend->path_warm(ctx, path, backend->user_data);
+  return grn_io_backend_ensure_error(ctx, rc, tag, path);
+}
+
 /* This is used only for files opened by an IO backend. See
  * grn_io_file_get_operations(). init isn't used because it's called
  * before fi->backend is set. See grn_io_file_init(). */
@@ -3842,6 +3949,25 @@ static const grn_io_file_operations grn_io_file_operations_backend = {
   /* See grn_io_file_write_back_on_sync(). */
   .write_back_on_sync = false,
 };
+
+static const grn_io_path_operations grn_io_path_operations_backend = {
+  .exist = grn_io_path_exist_backend,
+  .get_size = grn_io_path_get_size_backend,
+  .remove = grn_io_path_remove_backend,
+  .try_remove = grn_io_path_try_remove_backend,
+  .rename = grn_io_path_rename_backend,
+  .warm = grn_io_path_warm_backend,
+};
+
+static const grn_io_path_operations *
+grn_io_get_path_operations(grn_io_backend *backend)
+{
+  if (backend) {
+    return &grn_io_path_operations_backend;
+  } else {
+    return &grn_io_path_operations_local;
+  }
+}
 
 /* The local file operations. This is changed only in grn_init() by
  * grn_io_init_from_env(). So we don't need to care about thread
@@ -3935,6 +4061,11 @@ GRN_IO_BACKEND_DEFINE_FUNC_SETTER(unmap)
 GRN_IO_BACKEND_DEFINE_FUNC_SETTER(sync)
 GRN_IO_BACKEND_DEFINE_FUNC_SETTER(sync_file)
 GRN_IO_BACKEND_DEFINE_FUNC_SETTER(sync_lock)
+GRN_IO_BACKEND_DEFINE_FUNC_SETTER(path_exist)
+GRN_IO_BACKEND_DEFINE_FUNC_SETTER(path_get_size)
+GRN_IO_BACKEND_DEFINE_FUNC_SETTER(path_try_remove)
+GRN_IO_BACKEND_DEFINE_FUNC_SETTER(path_rename)
+GRN_IO_BACKEND_DEFINE_FUNC_SETTER(path_warm)
 GRN_IO_BACKEND_DEFINE_SETTER(write_back_on_sync, bool)
 
 #undef GRN_IO_BACKEND_DEFINE_FUNC_SETTER
@@ -3963,6 +4094,11 @@ grn_io_backend_validate(grn_ctx *ctx, grn_io_backend *backend, const char *tag)
   CHECK_REQUIRED(unmap);
   CHECK_REQUIRED(sync);
   CHECK_REQUIRED(sync_lock);
+  CHECK_REQUIRED(path_exist);
+  CHECK_REQUIRED(path_get_size);
+  CHECK_REQUIRED(path_try_remove);
+  CHECK_REQUIRED(path_rename);
+  CHECK_REQUIRED(path_warm);
 #undef CHECK_REQUIRED
   return GRN_SUCCESS;
 }
@@ -3977,7 +4113,9 @@ bool
 grn_io_warm_path(grn_ctx *ctx, grn_io *io, const char *path)
 {
   GRN_LOG(ctx, GRN_LOG_DUMP, "[io][warm] <%s>", path);
-  grn_rc rc = grn_io_get_path_operations()->warm(ctx, path, "[io][warm]");
+  grn_io_backend *backend = grn_io_get_backend(io);
+  grn_rc rc =
+    grn_io_get_path_operations(backend)->warm(ctx, path, "[io][warm]", backend);
   return rc == GRN_SUCCESS;
 }
 

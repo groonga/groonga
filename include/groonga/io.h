@@ -39,9 +39,6 @@ extern "C" {
  *
  * * Some files such as logs and plugins still use the local file
  *   system.
- * * Operations for a path still use the local file system. So a
- *   file created by an IO backend can't be opened again, removed nor
- *   renamed yet.
  */
 
 /**
@@ -96,6 +93,8 @@ typedef uint32_t grn_io_backend_open_flags;
  * * A callback that returns grn_rc must return GRN_SUCCESS on
  *   success. On failure, it should report the details to `ctx` by
  *   setting `ctx->rc` and `ctx->errbuf`, and returns the error code.
+ *   grn_io_backend_path_try_remove_func is an exception. It must not
+ *   report the details to `ctx`.
  * * Callbacks may be called from multiple threads at the same time.
  */
 
@@ -268,6 +267,81 @@ typedef grn_rc (*grn_io_backend_sync_lock_func)(grn_ctx *ctx,
                                                 size_t size,
                                                 uint64_t offset,
                                                 void *user_data);
+/**
+ * \brief Check whether a path exists. This must not report an error.
+ *
+ * \warning This is experimental.
+ *
+ * \since 16.1.9
+ */
+typedef bool (*grn_io_backend_path_exist_func)(grn_ctx *ctx,
+                                               const char *path,
+                                               void *user_data);
+/**
+ * \brief Get the size of a path.
+ *
+ * \warning This is experimental.
+ *
+ * \since 16.1.9
+ */
+typedef grn_rc (*grn_io_backend_path_get_size_func)(grn_ctx *ctx,
+                                                    const char *path,
+                                                    uint64_t *size,
+                                                    void *user_data);
+/**
+ * \brief Remove a path.
+ *
+ * An opened file may be removed. The opened file must be still
+ * available until it's closed like POSIX.
+ *
+ * This must not report an error to `ctx` because some callers just
+ * try to remove a path. This just returns \ref grn_rc. The caller
+ * reports an error if needed.
+ *
+ * \return \ref GRN_SUCCESS on success, the appropriate \ref grn_rc
+ *         on error. For example, \ref GRN_NO_SUCH_FILE_OR_DIRECTORY
+ *         is returned when `path` doesn't exist.
+ *
+ * \warning This is experimental.
+ *
+ * \since 16.1.9
+ */
+typedef grn_rc (*grn_io_backend_path_try_remove_func)(grn_ctx *ctx,
+                                                      const char *path,
+                                                      void *user_data);
+/**
+ * \brief Rename a path. If `new_path` exists, it's replaced.
+ *
+ * \warning This is experimental.
+ *
+ * \since 16.1.9
+ */
+typedef grn_rc (*grn_io_backend_path_rename_func)(grn_ctx *ctx,
+                                                  const char *old_path,
+                                                  const char *new_path,
+                                                  void *user_data);
+/**
+ * \brief Warm a path. Groonga calls this for each file of an object
+ *        by `object_warm`. For example, you can read the content of
+ *        the path to your cache.
+ *
+ * You can do nothing in this. For example, you can do nothing when
+ * all files are always in memory.
+ *
+ * \param ctx The context object.
+ * \param path The path to be warmed.
+ * \param user_data The user data.
+ *
+ * \return \ref GRN_SUCCESS on success, the appropriate \ref grn_rc
+ *         on error.
+ *
+ * \warning This is experimental.
+ *
+ * \since 16.1.9
+ */
+typedef grn_rc (*grn_io_backend_path_warm_func)(grn_ctx *ctx,
+                                                const char *path,
+                                                void *user_data);
 
 /**
  * \brief Create a new IO backend.
@@ -360,6 +434,32 @@ GRN_API grn_rc
 grn_io_backend_set_sync_lock_func(grn_ctx *ctx,
                                   grn_io_backend *backend,
                                   grn_io_backend_sync_lock_func func);
+/** \warning This is experimental. \since 16.1.9 */
+GRN_API grn_rc
+grn_io_backend_set_path_exist_func(grn_ctx *ctx,
+                                   grn_io_backend *backend,
+                                   grn_io_backend_path_exist_func func);
+/** \warning This is experimental. \since 16.1.9 */
+GRN_API grn_rc
+grn_io_backend_set_path_get_size_func(grn_ctx *ctx,
+                                      grn_io_backend *backend,
+                                      grn_io_backend_path_get_size_func func);
+/** \warning This is experimental. \since 16.1.9 */
+GRN_API grn_rc
+grn_io_backend_set_path_try_remove_func(
+  grn_ctx *ctx,
+  grn_io_backend *backend,
+  grn_io_backend_path_try_remove_func func);
+/** \warning This is experimental. \since 16.1.9 */
+GRN_API grn_rc
+grn_io_backend_set_path_rename_func(grn_ctx *ctx,
+                                    grn_io_backend *backend,
+                                    grn_io_backend_path_rename_func func);
+/** \warning This is experimental. \since 16.1.9 */
+GRN_API grn_rc
+grn_io_backend_set_path_warm_func(grn_ctx *ctx,
+                                  grn_io_backend *backend,
+                                  grn_io_backend_path_warm_func func);
 
 /**
  * \brief Set whether changes in a mapping are kept only in the
