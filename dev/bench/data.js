@@ -1,110 +1,8 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796541870121,
+  "lastUpdate": 1796560244784,
   "repoUrl": "https://github.com/groonga/groonga",
   "entries": {
     "Benchmark": [
-      {
-        "commit": {
-          "author": {
-            "email": "abe@clear-code.com",
-            "name": "Abe Tomoaki",
-            "username": "abetomo"
-          },
-          "committer": {
-            "email": "noreply@github.com",
-            "name": "GitHub",
-            "username": "web-flow"
-          },
-          "distinct": true,
-          "id": "04414e55a49f28f2fd494fc6cf9c6f01888c40da",
-          "message": "expr_executor: operation slash: Support negative values with uint32 (#2298)",
-          "timestamp": "2025-05-02T10:51:16+09:00",
-          "tree_id": "bbc6bee700b277ddcae14b77277a820002d305b3",
-          "url": "https://github.com/groonga/groonga/commit/04414e55a49f28f2fd494fc6cf9c6f01888c40da"
-        },
-        "date": 1746151159861,
-        "tool": "googlecpp",
-        "benches": [
-          {
-            "name": "stdio: json|json: load/data/multiple",
-            "value": 0.37833324099983656,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.01882500000000034 s\nthreads: undefined"
-          },
-          {
-            "name": "stdio: json|json: load/data/short_text",
-            "value": 0.28153029000009155,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.018690999999999625 s\nthreads: undefined"
-          },
-          {
-            "name": "stdio: json|json: select/olap/multiple",
-            "value": 0.015588489999970534,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.00043399999999993444 s\nthreads: undefined"
-          },
-          {
-            "name": "stdio: json|json: select/olap/n_workers/multiple",
-            "value": 0.015382497999951283,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.0003900000000001125 s\nthreads: undefined"
-          },
-          {
-            "name": "stdio: json|json: wal_recover/db/auto_recovery/column/index",
-            "value": 1.5344536380000022,
-            "unit": "s/iter",
-            "extra": "iterations: 1\ncpu: 0.0001640000000001085 s\nthreads: undefined"
-          },
-          {
-            "name": "http: json|json: load/data/multiple",
-            "value": 0.24375104999995756,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.0070610000000000395 s\nthreads: undefined"
-          },
-          {
-            "name": "http: json|json: load/data/short_text",
-            "value": 0.13265566299992315,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.0058379999999997045 s\nthreads: undefined"
-          },
-          {
-            "name": "http: json|json: select/olap/multiple",
-            "value": 0.016483434999997826,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.0016369999999999996 s\nthreads: undefined"
-          },
-          {
-            "name": "http: json|json: select/olap/n_workers/multiple",
-            "value": 0.016464539000082823,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.0015670000000000128 s\nthreads: undefined"
-          },
-          {
-            "name": "http: apache-arrow|apache-arrow: load/data/multiple",
-            "value": 0.06294538999998167,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.008623999999999937 s\nthreads: undefined"
-          },
-          {
-            "name": "http: apache-arrow|apache-arrow: load/data/short_text",
-            "value": 0.06268589700005123,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.007814000000000473 s\nthreads: undefined"
-          },
-          {
-            "name": "http: apache-arrow|apache-arrow: select/olap/multiple",
-            "value": 0.018438679999974283,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.0026989999999998404 s\nthreads: undefined"
-          },
-          {
-            "name": "http: apache-arrow|apache-arrow: select/olap/n_workers/multiple",
-            "value": 0.026327651000087826,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.0016620000000004964 s\nthreads: undefined"
-          }
-        ]
-      },
       {
         "commit": {
           "author": {
@@ -57372,6 +57270,144 @@ window.BENCHMARK_DATA = {
             "value": 0.4671391340000355,
             "unit": "s/iter",
             "extra": "iterations: 5\ncpu: 0.0026719999999939015 s\nthreads: undefined"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "kou@clear-code.com",
+            "name": "Sutou Kouhei",
+            "username": "kou"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "bea9edfad35b9c3cec6604a5aef7eb0c3e5b4ad8",
+          "message": "io: bind an IO backend to a database (#3145)\n\nAn IO backend was resolved from the context. But Mroonga uses multiple\ndatabases in the same process and a context may use a database opened\nwith another context. So a database should use the IO backend that is\nused when the database is created or opened.\n    \n* `grn_db_create()` and `grn_db_open()` record the IO backend of the\ncontext in the database. All files of the database use it until the\ndatabase is closed. Other contexts that use the database by\n`grn_ctx_use()` also use it.\n* `grn_ctx_resolve_io_backend()` resolves the IO backend:\n* If the context uses a database, the IO backend of the database is used\nfor all paths. Paths that don't belong to the database such as a path\nspecified by `table_create --path` also use it.\n* Otherwise, the IO backend of the context is used. It's used while a\ndatabase is created or opened. While a database is removed, the IO\nbackend of the database is used temporarily because it may be different\nfrom the IO backend of the context. It works only when the context uses\nthe database or doesn't use any database. Removing a database while the\ncontext uses another database isn't supported yet.\n* `grn_db_create()` and `grn_db_open()` make the context not use the\ncurrent database at first because the current database may use a\ndifferent IO backend. Mroonga creates/opens a database while the context\nuses another database. The current database isn't restored on failure.\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-06T21:16:15+09:00",
+          "tree_id": "e91657b50e0b821ad8d497a32752f975617501c0",
+          "url": "https://github.com/groonga/groonga/commit/bea9edfad35b9c3cec6604a5aef7eb0c3e5b4ad8"
+        },
+        "date": 1796560242960,
+        "tool": "googlecpp",
+        "benches": [
+          {
+            "name": "stdio: json|json: load/data/multiple",
+            "value": 0.3616602289999946,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.011353999999999864 s\nthreads: undefined"
+          },
+          {
+            "name": "stdio: json|json: load/data/short_text",
+            "value": 0.2661262550000174,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.009801000000000198 s\nthreads: undefined"
+          },
+          {
+            "name": "stdio: json|json: select/olap/multiple",
+            "value": 0.015611032000151681,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.0005259999999999709 s\nthreads: undefined"
+          },
+          {
+            "name": "stdio: json|json: select/olap/n_workers/multiple",
+            "value": 0.014340965000087635,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.0003340000000001675 s\nthreads: undefined"
+          },
+          {
+            "name": "stdio: json|json: sharding/logical_select/filter",
+            "value": 0.5281888019999315,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.0009630000000002137 s\nthreads: undefined"
+          },
+          {
+            "name": "stdio: json|json: sharding/logical_select/n_workers/filter",
+            "value": 0.5513971109999147,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.0010169999999836143 s\nthreads: undefined"
+          },
+          {
+            "name": "stdio: json|json: wal_recover/db/auto_recovery/column/index",
+            "value": 1.476782438999976,
+            "unit": "s/iter",
+            "extra": "iterations: 1\ncpu: 0.00020100000000217166 s\nthreads: undefined"
+          },
+          {
+            "name": "http: json|json: load/data/multiple",
+            "value": 0.222688150999943,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.007632000000000055 s\nthreads: undefined"
+          },
+          {
+            "name": "http: json|json: load/data/short_text",
+            "value": 0.12549136099994485,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.006757000000000055 s\nthreads: undefined"
+          },
+          {
+            "name": "http: json|json: select/olap/multiple",
+            "value": 0.018062474999737788,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.0017599999999999005 s\nthreads: undefined"
+          },
+          {
+            "name": "http: json|json: select/olap/n_workers/multiple",
+            "value": 0.017228244999955677,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.0019760000000002553 s\nthreads: undefined"
+          },
+          {
+            "name": "http: json|json: sharding/logical_select/filter",
+            "value": 0.5350177679999888,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.0025660000000007344 s\nthreads: undefined"
+          },
+          {
+            "name": "http: json|json: sharding/logical_select/n_workers/filter",
+            "value": 0.55517181599987,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.0028879999999984474 s\nthreads: undefined"
+          },
+          {
+            "name": "http: apache-arrow|apache-arrow: load/data/multiple",
+            "value": 0.060864281999784,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.007444000000000034 s\nthreads: undefined"
+          },
+          {
+            "name": "http: apache-arrow|apache-arrow: load/data/short_text",
+            "value": 0.05751071200006663,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.008027000000000603 s\nthreads: undefined"
+          },
+          {
+            "name": "http: apache-arrow|apache-arrow: select/olap/multiple",
+            "value": 0.027278158000058284,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.0021660000000000568 s\nthreads: undefined"
+          },
+          {
+            "name": "http: apache-arrow|apache-arrow: select/olap/n_workers/multiple",
+            "value": 0.02850057099976766,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.002294999999999714 s\nthreads: undefined"
+          },
+          {
+            "name": "http: apache-arrow|apache-arrow: sharding/logical_select/filter",
+            "value": 0.5324955569998338,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.0030040000000097766 s\nthreads: undefined"
+          },
+          {
+            "name": "http: apache-arrow|apache-arrow: sharding/logical_select/n_workers/filter",
+            "value": 0.5499651159998393,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.0025739999999971896 s\nthreads: undefined"
           }
         ]
       }
