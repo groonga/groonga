@@ -19056,6 +19056,13 @@ namespace grn::ii {
           uint32_t weight;
           rc = read_from_block(block_id, &value);
           if (rc != GRN_SUCCESS) {
+            if (rc == GRN_END_OF_DATA) {
+              auto ctx = ctx_;
+              ERR(GRN_FILE_CORRUPT,
+                  "[ii][builder][read-to-chunk] unexpected EOF while reading weight: block_id=%u",
+                  block_id);
+              return ctx->rc;
+            }
             return rc;
           }
           weight = static_cast<uint32_t>(value);
@@ -19070,6 +19077,13 @@ namespace grn::ii {
           for (;;) {
             rc = read_from_block(block_id, &value);
             if (rc != GRN_SUCCESS) {
+              if (rc == GRN_END_OF_DATA) {
+                auto ctx = ctx_;
+                ERR(GRN_FILE_CORRUPT,
+                    "[ii][builder][read-to-chunk] unexpected EOF while reading positions: block_id=%u",
+                    block_id);
+                return ctx->rc;
+              }
               return rc;
             }
             if (!value) {
@@ -19097,6 +19111,13 @@ namespace grn::ii {
         } else {
           rc = read_from_block(block_id, &value);
           if (rc != GRN_SUCCESS) {
+            if (rc == GRN_END_OF_DATA) {
+              auto ctx = ctx_;
+              ERR(GRN_FILE_CORRUPT,
+                  "[ii][builder][read-to-chunk] unexpected EOF while reading frequency: block_id=%u",
+                  block_id);
+              return ctx->rc;
+            }
             return rc;
           }
           freq = static_cast<uint32_t>(value);
