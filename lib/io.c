@@ -99,10 +99,11 @@ static uint32_t grn_io_version_default = GRN_IO_VERSION_DEFAULT;
  * "exist" field of the "local" implementation.
  *
  * A wrapper that calls a field of the current table is named as
- * grn_io_file_${FIELD} or grn_io_path_${FIELD}. GRN_IO_FILE_MAP() is
- * a macro because it passes the caller location. The sync_file and
- * sync_lock fields don't have a wrapper because callers need to check
- * whether they're available.
+ * grn_io_file_${FIELD} or grn_io_path_${FIELD}. A file operations
+ * wrapper gets the table by grn_io_file_get_operations() with the
+ * file. GRN_IO_FILE_MAP() is a macro because it passes the caller
+ * location. Wrappers for optional fields such as discard, sync_file
+ * and sync_lock check whether they're available.
  *
  * Implementations:
  *
@@ -193,6 +194,17 @@ typedef struct {
 static const grn_io_path_operations *
 grn_io_get_path_operations(void);
 
+/* Returns the file operations for the file. fi is NULL for an
+ * anonymous mapping and for a temporary io. All files use the same
+ * file operations for now. */
+static inline const grn_io_file_operations *
+grn_io_file_get_operations(fileinfo *fi)
+{
+  return grn_io_get_file_operations();
+}
+
+/* This doesn't use grn_io_file_get_operations() because fis aren't
+ * initialized yet. */
 static inline void
 grn_io_file_init(fileinfo *fis, uint32_t n_fis)
 {
@@ -202,39 +214,39 @@ grn_io_file_init(fileinfo *fis, uint32_t n_fis)
 static inline grn_rc
 grn_io_file_open(grn_ctx *ctx, fileinfo *fi, const char *path, int flags)
 {
-  return grn_io_get_file_operations()->open(ctx, fi, path, flags);
+  return grn_io_file_get_operations(fi)->open(ctx, fi, path, flags);
 }
 
 static inline bool
 grn_io_file_is_opened(fileinfo *fi)
 {
-  return grn_io_get_file_operations()->is_opened(fi);
+  return grn_io_file_get_operations(fi)->is_opened(fi);
 }
 
 static inline grn_rc
 grn_io_file_close(grn_ctx *ctx, fileinfo *fi)
 {
-  return grn_io_get_file_operations()->close(ctx, fi);
+  return grn_io_file_get_operations(fi)->close(ctx, fi);
 }
 
 static inline grn_rc
 grn_io_file_read(
   grn_ctx *ctx, fileinfo *fi, void *buf, size_t count, off_t offset)
 {
-  return grn_io_get_file_operations()->read(ctx, fi, buf, count, offset);
+  return grn_io_file_get_operations(fi)->read(ctx, fi, buf, count, offset);
 }
 
 static inline grn_rc
 grn_io_file_write(
   grn_ctx *ctx, fileinfo *fi, void *buf, size_t count, off_t offset)
 {
-  return grn_io_get_file_operations()->write(ctx, fi, buf, count, offset);
+  return grn_io_file_get_operations(fi)->write(ctx, fi, buf, count, offset);
 }
 
 static inline grn_rc
 grn_io_file_get_size(grn_ctx *ctx, fileinfo *fi, uint64_t *size)
 {
-  return grn_io_get_file_operations()->get_size(ctx, fi, size);
+  return grn_io_file_get_operations(fi)->get_size(ctx, fi, size);
 }
 
 bool
@@ -289,31 +301,31 @@ grn_io_path_create(grn_ctx *ctx, const char *path, const char *tag)
 }
 
 #define GRN_IO_FILE_MAP(ctx, io, fi, offset, length)                           \
-  (grn_io_get_file_operations()->map((ctx),                                    \
-                                     (io),                                     \
-                                     (fi),                                     \
-                                     (offset),                                 \
-                                     (length),                                 \
-                                     __FILE__,                                 \
-                                     __LINE__,                                 \
-                                     __FUNCTION__))
+  (grn_io_file_get_operations(fi)->map((ctx),                                  \
+                                       (io),                                   \
+                                       (fi),                                   \
+                                       (offset),                               \
+                                       (length),                               \
+                                       __FILE__,                               \
+                                       __LINE__,                               \
+                                       __FUNCTION__))
 static inline int
 grn_io_file_unmap(
   grn_ctx *ctx, grn_io *io, fileinfo *fi, void *start, size_t length)
 {
-  return grn_io_get_file_operations()->unmap(ctx, io, fi, start, length);
+  return grn_io_file_get_operations(fi)->unmap(ctx, io, fi, start, length);
 }
 
 static inline int
 grn_io_file_sync(grn_ctx *ctx, fileinfo *fi, void *start, size_t length)
 {
-  return grn_io_get_file_operations()->sync(ctx, fi, start, length);
+  return grn_io_file_get_operations(fi)->sync(ctx, fi, start, length);
 }
 
 static inline void
 grn_io_file_discard(grn_ctx *ctx, fileinfo *fi, void *start, size_t length)
 {
-  const grn_io_file_operations *operations = grn_io_get_file_operations();
+  const grn_io_file_operations *operations = grn_io_file_get_operations(fi);
   if (operations->discard) {
     operations->discard(ctx, fi, start, length);
   }
@@ -323,20 +335,20 @@ grn_io_file_discard(grn_ctx *ctx, fileinfo *fi, void *start, size_t length)
 static inline bool
 grn_io_file_write_back_on_sync(fileinfo *fi)
 {
-  return grn_io_get_file_operations()->write_back_on_sync;
+  return grn_io_file_get_operations(fi)->write_back_on_sync;
 }
 
 static inline bool
 grn_io_file_have_sync_file(fileinfo *fi)
 {
-  return grn_io_get_file_operations()->sync_file != NULL;
+  return grn_io_file_get_operations(fi)->sync_file != NULL;
 }
 
 /* Returns -1 on error. */
 static inline int
 grn_io_file_sync_file(grn_ctx *ctx, fileinfo *fi)
 {
-  const grn_io_file_operations *operations = grn_io_get_file_operations();
+  const grn_io_file_operations *operations = grn_io_file_get_operations(fi);
   if (!operations->sync_file) {
     return 0;
   }
@@ -346,7 +358,8 @@ grn_io_file_sync_file(grn_ctx *ctx, fileinfo *fi)
 static inline grn_rc
 grn_io_file_sync_lock(grn_ctx *ctx, grn_io *io)
 {
-  const grn_io_file_operations *operations = grn_io_get_file_operations();
+  const grn_io_file_operations *operations =
+    grn_io_file_get_operations(io->fis);
   if (!operations->sync_lock) {
     return GRN_SUCCESS;
   }
