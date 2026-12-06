@@ -366,14 +366,19 @@ grn_wal_msgpack_write(void *data, const char *buf, msgpack_size_t len)
 }
 #endif
 
-/* WAL isn't used for an IO without path. */
+/* WAL isn't used for an IO without path. WAL is stored in the local
+ * file system. So WAL isn't used for an IO that uses an IO backend
+ * too. */
 static inline bool
 grn_wal_is_available_io(grn_io *io)
 {
   if (!io) {
     return false;
   }
-  return io->path[0] != '\0';
+  if (io->path[0] == '\0') {
+    return false;
+  }
+  return !grn_io_is_backend_used(io);
 }
 
 static void
@@ -743,6 +748,10 @@ grn_wal_remove(grn_ctx *ctx,
                const char* path,
                const char *tag)
 {
+  /* There is no WAL when an IO backend is used. */
+  if (grn_ctx_resolve_io_backend(ctx)) {
+    return GRN_SUCCESS;
+  }
   return grn_wal_remove_raw(ctx, NULL, path, "[remove]", tag);
 }
 
