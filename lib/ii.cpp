@@ -18220,9 +18220,14 @@ namespace grn::ii {
       std::mutex mutex;
       std::condition_variable cv;
       std::map<int, std::unique_ptr<BlockBuilder>> processed_block_builders;
+      const size_t max_pending_blocks =
+        std::max<size_t>(static_cast<size_t>(executor->get_n_workers()) * 2, 2);
+      size_t in_flight_tasks = 0;
+      grn_rc first_error_rc = GRN_SUCCESS;
+      char first_errbuf[GRN_CTX_MSGSIZE] = "";
       auto limit = static_cast<int>(n_records_per_task);
-      for (int offset = 0; offset < static_cast<int>(n_records_);
-           offset += limit) {
+
+      auto submit_task = [&](int offset) -> bool {
         auto execute = [&, offset, limit]() {
           auto child_ctx = grn_ctx_pull_child(ctx_);
           auto block_builder =
@@ -18262,18 +18267,31 @@ namespace grn::ii {
           }
           {
             std::lock_guard<std::mutex> lock(mutex);
+            if (rc != GRN_SUCCESS && first_error_rc == GRN_SUCCESS) {
+              first_error_rc = rc;
+              grn_strcpy(first_errbuf, GRN_CTX_MSGSIZE, child_ctx->errbuf);
+            }
             processed_block_builders.insert(
               std::make_pair(offset, std::move(block_builder)));
           }
+          grn_ctx_release_child(ctx_, child_ctx);
           cv.notify_one();
           return rc == GRN_SUCCESS;
         };
-        if (!executor->execute(offset,
-                               execute,
-                               "[index][builder][append-src][parallel]")) {
+        return executor->execute(offset,
+                                 execute,
+                                 "[index][builder][append-src][parallel]");
+      };
+
+      int next_submit_offset = 0;
+      while (next_submit_offset < static_cast<int>(n_records_) &&
+             in_flight_tasks < max_pending_blocks) {
+        if (!submit_task(next_submit_offset)) {
           executor->wait_all();
           return ctx_->rc;
         }
+        next_submit_offset += limit;
+        in_flight_tasks++;
       }
 
       for (int offset = 0; offset < static_cast<int>(n_records_);
@@ -18283,17 +18301,26 @@ namespace grn::ii {
           std::unique_lock<std::mutex> lock(mutex);
           cv.wait(lock, [&] {
             return ctx_->rc != GRN_SUCCESS ||
+                   first_error_rc != GRN_SUCCESS ||
                    processed_block_builders.find(offset) !=
                      processed_block_builders.end();
           });
-          if (ctx_->rc == GRN_SUCCESS) {
+          if (ctx_->rc == GRN_SUCCESS && first_error_rc == GRN_SUCCESS) {
             auto iter = processed_block_builders.find(offset);
             block_builder = std::move(iter->second);
             processed_block_builders.erase(iter);
+            in_flight_tasks--;
           }
         }
-        if (ctx_->rc != GRN_SUCCESS) {
+        if (ctx_->rc != GRN_SUCCESS || first_error_rc != GRN_SUCCESS) {
           break;
+        }
+        if (next_submit_offset < static_cast<int>(n_records_)) {
+          if (!submit_task(next_submit_offset)) {
+            break;
+          }
+          next_submit_offset += limit;
+          in_flight_tasks++;
         }
         if (!block_builder) {
           break;
@@ -18311,6 +18338,10 @@ namespace grn::ii {
         }
       }
       executor->wait_all();
+      if (first_error_rc != GRN_SUCCESS && first_errbuf[0] != '\0') {
+        auto ctx = ctx_;
+        ERR(first_error_rc, "%s", first_errbuf);
+      }
       return ctx_->rc;
     }
 #endif
