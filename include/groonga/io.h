@@ -32,7 +32,7 @@ extern "C" {
  * local file system. For example, it's useful to embed Groonga
  * database files into another storage system.
  *
- * An IO backend is used per context. Set it by
+ * An IO backend is used per database. Set it by
  * grn_ctx_set_io_backend() before grn_db_create() or grn_db_open().
  *
  * Limitations:
@@ -492,7 +492,19 @@ grn_io_backend_set_write_back_on_sync(grn_ctx *ctx,
                                       bool write_back_on_sync);
 
 /**
- * \brief Use the IO backend for all files with this context.
+ * \brief Use the IO backend for databases created or opened by
+ *        \ref grn_db_create or \ref grn_db_open with this context.
+ *
+ * A database remembers the IO backend when it's created or opened.
+ * All files of the database use the IO backend until the database is
+ * closed. Other contexts that use the database by \ref grn_ctx_use
+ * also use the IO backend. So you can use databases that use
+ * different IO backends in the same process.
+ *
+ * While the context uses a database, all files use the IO backend
+ * of the database. Files that don't belong to the database such as
+ * a persistent cache also use it. While the context doesn't use any
+ * database, all files use `backend`.
  *
  * You must keep `backend` until all databases that use it are
  * closed.

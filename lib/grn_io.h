@@ -178,7 +178,9 @@ grn_io_is_backend_used(grn_io *io);
 /* Reports an error if a required callback isn't set. */
 grn_rc
 grn_io_backend_validate(grn_ctx *ctx, grn_io_backend *backend, const char *tag);
-/* Returns the IO backend for ctx. NULL means the local file system. */
+/* Returns the IO backend for ctx. NULL means the local file system.
+ * It's implemented in db.c because it depends on the current
+ * database of ctx. */
 grn_io_backend *
 grn_ctx_resolve_io_backend(grn_ctx *ctx);
 

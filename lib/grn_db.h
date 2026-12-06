@@ -109,6 +109,9 @@ struct _grn_db {
   bool is_closing;
   grn_array *deferred_unrefs;
   bool is_deferred_unrefing;
+  /* The IO backend for all files while this database is used. NULL
+   * means the local file system. See grn_ctx_resolve_io_backend(). */
+  grn_io_backend *io_backend;
 };
 
 #define GRN_SERIALIZED_SPEC_INDEX_SPEC          0
