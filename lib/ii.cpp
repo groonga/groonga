@@ -18257,8 +18257,7 @@ namespace grn::ii {
       std::condition_variable cv;
       std::map<int, std::unique_ptr<BlockBuilder>> processed_block_builders;
       auto limit = static_cast<int>(n_records_per_task);
-      for (int offset = 0; offset < static_cast<int>(n_records_);
-           offset += limit) {
+      auto submit = [&](int offset) {
         auto execute = [&, offset, limit]() {
           auto child_ctx = grn_ctx_pull_child(ctx_);
           auto block_builder =
@@ -18304,16 +18303,30 @@ namespace grn::ii {
           cv.notify_one();
           return rc == GRN_SUCCESS;
         };
-        if (!executor->execute(offset,
-                               execute,
-                               "[index][builder][append-src][parallel]")) {
-          executor->wait_all();
-          return ctx_->rc;
-        }
-      }
+        return executor->execute(offset,
+                                 execute,
+                                 "[index][builder][append-src][parallel]");
+      };
 
-      for (int offset = 0; offset < static_cast<int>(n_records_);
-           offset += limit) {
+      // If we submit all tasks at once, memory usage is large when there are
+      // many tasks. We limit the number of tasks to n_workers * 2 so that
+      // memory usage doesn't grow beyond a certain level.
+      const size_t max_n_tasks = executor->get_n_workers() * 2;
+      size_t n_tasks = 0;
+      int next_offset = 0;
+      auto n_records = static_cast<int>(n_records_);
+      for (int offset = 0; offset < n_records; offset += limit) {
+        bool submitted = true;
+        for (; n_tasks < max_n_tasks && next_offset < n_records;
+             n_tasks++, next_offset += limit) {
+          submitted = submit(next_offset);
+          if (!submitted) {
+            break;
+          }
+        }
+        if (!submitted) {
+          break;
+        }
         std::unique_ptr<BlockBuilder> block_builder;
         {
           std::unique_lock<std::mutex> lock(mutex);
@@ -18326,6 +18339,7 @@ namespace grn::ii {
             auto iter = processed_block_builders.find(offset);
             block_builder = std::move(iter->second);
             processed_block_builders.erase(iter);
+            n_tasks--;
           }
         }
         if (ctx_->rc != GRN_SUCCESS) {
