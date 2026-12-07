@@ -183,6 +183,13 @@ grn_io_backend_validate(grn_ctx *ctx, grn_io_backend *backend, const char *tag);
  * database of ctx. */
 grn_io_backend *
 grn_ctx_resolve_io_backend(grn_ctx *ctx);
+/* The in-memory IO backend. It's implemented in io_memory_backend.c.
+ * Each in-memory IO backend has its own files. They're freed by
+ * grn_io_memory_backend_close(). */
+GRN_API grn_io_backend *
+grn_io_memory_backend_open(grn_ctx *ctx);
+GRN_API grn_rc
+grn_io_memory_backend_close(grn_ctx *ctx, grn_io_backend *backend);
 
 GRN_API void *
 grn_io_header(grn_io *io);

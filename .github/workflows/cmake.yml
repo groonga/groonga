@@ -281,6 +281,16 @@ jobs:
             --read-timeout=30 \
             --reporter=mark \
             test/command/suite
+      - name: "Test: stdio: in-memory database"
+        if: env.GRN_TEST_RUN_ALL == 'yes'
+        run: |
+          grntest \
+            --base-dir test/command \
+            --database=:memory: \
+            --n-retries=2 \
+            --read-timeout=30 \
+            --reporter=mark \
+            test/command/suite
       - name: "Test: stdio: NFKC121"
         if: env.GRN_TEST_RUN_ALL == 'yes'
         env:
