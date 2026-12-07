@@ -23,10 +23,7 @@
 extern "C" {
 #endif
 
-/* buffered index builder */
-
 typedef struct _grn_ii grn_ii;
-typedef struct _grn_ii_buffer grn_ii_buffer;
 
 GRN_API grn_column_flags
 grn_ii_get_flags(grn_ctx *ctx, grn_ii *ii);
@@ -52,21 +49,6 @@ GRN_API uint32_t
 grn_ii_estimate_size_for_lexicon_cursor(grn_ctx *ctx,
                                         grn_ii *ii,
                                         grn_table_cursor *lexicon_cursor);
-
-GRN_API grn_ii_buffer *
-grn_ii_buffer_open(grn_ctx *ctx,
-                   grn_ii *ii,
-                   long long unsigned int update_buffer_size);
-GRN_API grn_rc
-grn_ii_buffer_append(grn_ctx *ctx,
-                     grn_ii_buffer *ii_buffer,
-                     grn_id rid,
-                     unsigned int section,
-                     grn_obj *value);
-GRN_API grn_rc
-grn_ii_buffer_commit(grn_ctx *ctx, grn_ii_buffer *ii_buffer);
-GRN_API grn_rc
-grn_ii_buffer_close(grn_ctx *ctx, grn_ii_buffer *ii_buffer);
 
 GRN_API grn_rc
 grn_ii_posting_add(grn_ctx *ctx,
