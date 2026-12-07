@@ -58,7 +58,7 @@ RUN \
 RUN \
   gem install \
     bundler \
-    "grntest:>=1.8.8" \
+    "grntest:>=1.8.9" \
     groonga-client \
     pkg-config \
     rake
