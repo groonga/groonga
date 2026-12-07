@@ -12,6 +12,7 @@ on:
       - 'cmake/**'
       - 'compose.yaml'
       - 'dockerfiles/*'
+      - 'glib/**'
       - 'include/**/*.h'
       - 'include/**/*.h.in'
       - 'include/**/*.hpp'
@@ -43,6 +44,7 @@ on:
       - 'cmake/**'
       - 'compose.yaml'
       - 'dockerfiles/*'
+      - 'glib/**'
       - 'include/**/*.h'
       - 'include/**/*.h.in'
       - 'include/**/*.hpp'
@@ -187,10 +189,13 @@ jobs:
           sudo apt install -y -V -o="APT::Acquire::Retries=3" \
             gdb \
             gettext \
+            gobject-introspection \
             libblosc2-dev \
             libedit-dev \
             libevent-dev \
             libfaiss-dev \
+            libgirepository1.0-dev \
+            libglib2.0-dev \
             libjsoncons-dev \
             libluajit-5.1-dev \
             liblz4-dev \
@@ -217,6 +222,7 @@ jobs:
             -DGRN_ALLOW_WARNING=OFF \
             -DGRN_WITH_APACHE_ARROW=ON \
             -DGRN_WITH_BLOSC=auto \
+            -DGRN_WITH_GLIB=ON \
             -DGRN_WITH_LTO=${GRN_WITH_LTO:-OFF} \
             -DGRN_WITH_MRUBY=${GRN_WITH_MRUBY:-ON} \
             -DGRN_WITH_UBSAN=${GRN_WITH_UBSAN:-OFF}
@@ -244,6 +250,7 @@ jobs:
         run: |
           sudo gem install rubygems-requirements-system
           sudo --preserve-env env MAKEFLAGS=-j$(nproc) gem install \
+            gobject-introspection \
             grntest \
             pkg-config \
             red-arrow \
@@ -258,6 +265,9 @@ jobs:
         continue-on-error: ${{ matrix.ubsan == 'ON' }}
         run: |
           test/command_line/run-test.rb --groonga-install-prefix=$PWD/install
+      - name: "Test: GLib"
+        run: |
+          BUILD_DIR=../groonga.build glib/test/run.rb
       - name: "Test: mruby"
         if: env.GRN_TEST_RUN_ALL == 'yes'
         run: |
