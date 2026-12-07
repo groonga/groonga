@@ -30,6 +30,7 @@
 #endif /* _WIN32 */
 
 #include "grn_ctx.hpp"
+#include "grn_index_column.h"
 #include "grn_ii.h"
 #include "grn_ii_select_cursor.h"
 #include "grn_ctx_impl.h"
@@ -19329,6 +19330,379 @@ grn_ii_build(grn_ctx *ctx, grn_ii *ii, const grn_ii_builder_options *options)
     grn_obj_flush(ctx, reinterpret_cast<grn_obj *>(ii));
   }
   return rc;
+}
+
+namespace grn::ii {
+  // Builds an index from values given by the caller instead of
+  // source columns.
+  class ExternalValueBuilder {
+  public:
+    ExternalValueBuilder(grn_ctx *ctx, grn_obj *index_column)
+      : ctx_(ctx),
+        index_column_(index_column),
+        ii_(reinterpret_cast<grn_ii *>(index_column)),
+        builder_(ctx, ii_, nullptr),
+        block_builder_(),
+        max_section_id_(0),
+        last_rid_(GRN_ID_NIL),
+        last_sid_(0),
+        use_element_sections_(false),
+        last_value_uses_element_sections_(false),
+        failed_(false),
+        committed_(false)
+    {
+      // See also BlockBuilder::append_obj().
+      use_element_sections_ =
+        (ii_->header.common->flags & GRN_OBJ_WITH_SECTION) &&
+        grn_table_have_tokenizer(ctx_, ii_->lexicon);
+    }
+
+    grn_obj *
+    index_column()
+    {
+      return index_column_;
+    }
+
+    grn_rc
+    set_max_section_id(uint32_t max_section_id)
+    {
+      auto ctx = ctx_;
+      if (block_builder_) {
+        ERR(GRN_INVALID_ARGUMENT,
+            "%s max section ID must be set before the first append",
+            TAG_SET_MAX_SECTION_ID);
+        return ctx->rc;
+      }
+      if (max_section_id == 0) {
+        ERR(GRN_INVALID_ARGUMENT,
+            "%s max section ID must be 1 or larger",
+            TAG_SET_MAX_SECTION_ID);
+        return ctx->rc;
+      }
+      // An index column without WITH_SECTION doesn't store section
+      // IDs. So values in different sections of the same record are
+      // stored as different postings of the same record.
+      if (max_section_id > 1 &&
+          !(ii_->header.common->flags & GRN_OBJ_WITH_SECTION)) {
+        ERR(GRN_INVALID_ARGUMENT,
+            "%s max section ID must be 1 for an index column "
+            "without WITH_SECTION: <%u>",
+            TAG_SET_MAX_SECTION_ID,
+            max_section_id);
+        return ctx->rc;
+      }
+      max_section_id_ = max_section_id;
+      return GRN_SUCCESS;
+    }
+
+    grn_rc
+    append(grn_id rid, uint32_t sid, grn_obj *value)
+    {
+      auto ctx = ctx_;
+      if (committed_) {
+        ERR(GRN_INVALID_ARGUMENT, "%s already committed", TAG_APPEND);
+        return ctx->rc;
+      }
+      if (failed_) {
+        ERR(GRN_INVALID_ARGUMENT,
+            "%s can't append after a failed append",
+            TAG_APPEND);
+        return ctx->rc;
+      }
+      if (max_section_id_ == 0) {
+        auto n_sources = ii_->obj.source_size / sizeof(grn_id);
+        max_section_id_ = n_sources > 0 ? static_cast<uint32_t>(n_sources) : 1;
+      }
+      if (rid == GRN_ID_NIL) {
+        ERR(GRN_INVALID_ARGUMENT, "%s record ID must not be 0", TAG_APPEND);
+        return ctx->rc;
+      }
+      // Check this here. BlockBuilder::append_obj() also checks this
+      // but the builder can't be used after it fails.
+      switch (value->header.type) {
+      case GRN_BULK:
+      case GRN_UVECTOR:
+      case GRN_VECTOR:
+        break;
+      default:
+        ERR(GRN_INVALID_ARGUMENT,
+            "%s value must be a bulk, a uniform vector or a vector: <%s>",
+            TAG_APPEND,
+            grn_obj_type_to_string(value->header.type));
+        return ctx->rc;
+      }
+      if (sid == 0 || sid > max_section_id_) {
+        ERR(GRN_INVALID_ARGUMENT,
+            "%s section ID must be between 1 and %u: <%u>",
+            TAG_APPEND,
+            max_section_id_,
+            sid);
+        return ctx->rc;
+      }
+      // Each element of a vector value may use its own section: 1, 2,
+      // 3, ... So the vector value must be the only value of the
+      // record with section ID 1.
+      const bool uses_element_sections =
+        use_element_sections_ && value->header.type == GRN_VECTOR;
+      if ((rid == last_rid_ &&
+           (last_value_uses_element_sections_ || uses_element_sections)) ||
+          (uses_element_sections && sid != 1)) {
+        ERR(GRN_INVALID_ARGUMENT,
+            "%s vector with element sections must be "
+            "the only value in section 1: <%u>:<%u>",
+            TAG_APPEND,
+            rid,
+            sid);
+        return ctx->rc;
+      }
+      if (rid < last_rid_ || (rid == last_rid_ && sid < last_sid_)) {
+        ERR(GRN_INVALID_ARGUMENT,
+            "%s IDs must be ascending: <%u>:<%u> after <%u>:<%u>",
+            TAG_APPEND,
+            rid,
+            sid,
+            last_rid_,
+            last_sid_);
+        return ctx->rc;
+      }
+      if (uses_element_sections) {
+        auto n_elements = grn_vector_size(ctx_, value);
+        if (n_elements > max_section_id_) {
+          ERR(GRN_INVALID_ARGUMENT,
+              "%s too many elements: <%u>: max section ID: <%u>",
+              TAG_APPEND,
+              n_elements,
+              max_section_id_);
+          return ctx->rc;
+        }
+      }
+      // The builder can't be used after this fails because the
+      // current block may have a part of the value.
+      auto rc = append_value(rid, sid, value);
+      if (rc != GRN_SUCCESS) {
+        failed_ = true;
+        return rc;
+      }
+      last_rid_ = rid;
+      last_sid_ = sid;
+      last_value_uses_element_sections_ = uses_element_sections;
+      return GRN_SUCCESS;
+    }
+
+    grn_rc
+    commit()
+    {
+      auto ctx = ctx_;
+      if (committed_) {
+        ERR(GRN_INVALID_ARGUMENT, "%s already committed", TAG_COMMIT);
+        return ctx->rc;
+      }
+      if (failed_) {
+        ERR(GRN_INVALID_ARGUMENT,
+            "%s can't commit after a failed append",
+            TAG_COMMIT);
+        return ctx->rc;
+      }
+      committed_ = true;
+      if (!block_builder_) {
+        // There are no values. The index column is built as an empty
+        // index column.
+        grn_obj_touch(ctx_, index_column_, nullptr);
+        return GRN_SUCCESS;
+      }
+      auto rc = builder_.finish_block_record(block_builder_.get());
+      if (rc == GRN_SUCCESS) {
+        rc = builder_.flush_block_builder(block_builder_.get());
+      }
+      block_builder_.reset();
+      if (rc == GRN_SUCCESS) {
+        rc = builder_.commit();
+      }
+      if (rc == GRN_SUCCESS) {
+        grn_obj_touch(ctx_, index_column_, nullptr);
+      } else {
+        grn_obj_flush(ctx_, index_column_);
+      }
+      return rc;
+    }
+
+  private:
+    static constexpr const char *TAG_SET_MAX_SECTION_ID =
+      "[index-column][builder][set-max-section-id]";
+    static constexpr const char *TAG_APPEND = "[index-column][builder][append]";
+    static constexpr const char *TAG_COMMIT = "[index-column][builder][commit]";
+
+    grn_ctx *ctx_;
+    grn_obj *index_column_;
+    grn_ii *ii_;
+    Builder builder_;
+    // This refers builder_. So this must be destroyed before
+    // builder_.
+    std::unique_ptr<BlockBuilder> block_builder_;
+    uint32_t max_section_id_;
+    grn_id last_rid_;
+    uint32_t last_sid_;
+    // Whether a vector value uses a section per element. See also
+    // BlockBuilder::append_obj().
+    bool use_element_sections_;
+    bool last_value_uses_element_sections_;
+    // Whether an append failed after it changed the current block.
+    bool failed_;
+    bool committed_;
+
+    grn_rc
+    prepare()
+    {
+      builder_.set_max_section_id(max_section_id_);
+      auto rc = builder_.set_src_table();
+      if (rc != GRN_SUCCESS) {
+        return rc;
+      }
+      block_builder_ = builder_.create_block_builder(nullptr, ctx_);
+      return block_builder_->prepare();
+    }
+
+    grn_rc
+    append_value(grn_id rid, uint32_t sid, grn_obj *value)
+    {
+      if (!block_builder_) {
+        auto rc = prepare();
+        if (rc != GRN_SUCCESS) {
+          return rc;
+        }
+      }
+      if (rid != last_rid_ && last_rid_ != GRN_ID_NIL) {
+        auto rc = builder_.finish_block_record(block_builder_.get());
+        if (rc != GRN_SUCCESS) {
+          return rc;
+        }
+      }
+      return block_builder_->append_value_obj(index_column_, rid, sid, value);
+    }
+  };
+} // namespace grn::ii
+
+// Whether no segment is assigned. If any value was added, a buffer
+// segment or an array segment is assigned.
+static bool
+grn_ii_is_empty(grn_ii *ii)
+{
+  const uint32_t n_logical_segments = grn_ii_n_logical_segments_inline(ii);
+  for (uint32_t i = 0; i < n_logical_segments; i++) {
+    if (grn_ii_get_array_pseg_inline(ii, i) != GRN_II_PSEG_NOT_ASSIGNED) {
+      return false;
+    }
+    if (grn_ii_get_buffer_pseg_inline(ii, i) != GRN_II_PSEG_NOT_ASSIGNED) {
+      return false;
+    }
+  }
+  return true;
+}
+
+struct grn_index_column_builder {
+  grn_index_column_builder(grn_ctx *ctx, grn_obj *index_column)
+    : impl(ctx, index_column)
+  {
+  }
+
+  grn::ii::ExternalValueBuilder impl;
+};
+
+extern "C" grn_index_column_builder *
+grn_index_column_builder_open(grn_ctx *ctx, grn_obj *index_column)
+{
+  GRN_API_ENTER;
+  const char *tag = "[index-column][builder][open]";
+  if (!grn_obj_is_index_column(ctx, index_column)) {
+    grn_obj inspected;
+    GRN_TEXT_INIT(&inspected, 0);
+    grn_inspect(ctx, &inspected, index_column);
+    ERR(GRN_INVALID_ARGUMENT,
+        "%s must be an index column: %.*s",
+        tag,
+        static_cast<int>(GRN_TEXT_LEN(&inspected)),
+        GRN_TEXT_VALUE(&inspected));
+    GRN_OBJ_FIN(ctx, &inspected);
+    GRN_API_RETURN(nullptr);
+  }
+  if (!grn_index_column_is_offline_buildable(ctx, index_column)) {
+    GRN_DEFINE_NAME(index_column);
+    ERR(GRN_OPERATION_NOT_SUPPORTED,
+        "%s<%.*s> offline index construction isn't supported: "
+        "the lexicon must be a hash table, a patricia trie or a double "
+        "array trie, and an index column with position must have a "
+        "tokenizer or a lexicon whose key is a text type",
+        tag,
+        name_size,
+        name);
+    GRN_API_RETURN(nullptr);
+  }
+  if (!grn_ii_is_empty(reinterpret_cast<grn_ii *>(index_column))) {
+    GRN_DEFINE_NAME(index_column);
+    ERR(GRN_INVALID_ARGUMENT,
+        "%s<%.*s> index column must be empty",
+        tag,
+        name_size,
+        name);
+    GRN_API_RETURN(nullptr);
+  }
+  auto builder = new (std::nothrow) grn_index_column_builder(ctx, index_column);
+  if (!builder) {
+    GRN_DEFINE_NAME(index_column);
+    ERR(GRN_NO_MEMORY_AVAILABLE,
+        "%s<%.*s> failed to allocate a builder",
+        tag,
+        name_size,
+        name);
+    GRN_API_RETURN(nullptr);
+  }
+  grn_obj_set_visibility(ctx, index_column, false);
+  GRN_API_RETURN(builder);
+}
+
+extern "C" grn_rc
+grn_index_column_builder_close(grn_ctx *ctx, grn_index_column_builder *builder)
+{
+  GRN_API_ENTER;
+  if (!builder) {
+    ERR(GRN_INVALID_ARGUMENT,
+        "[index-column][builder][close] builder must not be NULL");
+    GRN_API_RETURN(ctx->rc);
+  }
+  auto index_column = builder->impl.index_column();
+  delete builder;
+  grn_obj_set_visibility(ctx, index_column, true);
+  GRN_API_RETURN(ctx->rc);
+}
+
+extern "C" grn_rc
+grn_index_column_builder_set_max_section_id(grn_ctx *ctx,
+                                            grn_index_column_builder *builder,
+                                            uint32_t max_section_id)
+{
+  GRN_API_ENTER;
+  auto rc = builder->impl.set_max_section_id(max_section_id);
+  GRN_API_RETURN(rc);
+}
+
+extern "C" grn_rc
+grn_index_column_builder_append(grn_ctx *ctx,
+                                grn_index_column_builder *builder,
+                                grn_id record_id,
+                                uint32_t section_id,
+                                grn_obj *value)
+{
+  GRN_API_ENTER;
+  auto rc = builder->impl.append(record_id, section_id, value);
+  GRN_API_RETURN(rc);
+}
+
+extern "C" grn_rc
+grn_index_column_builder_commit(grn_ctx *ctx, grn_index_column_builder *builder)
+{
+  GRN_API_ENTER;
+  auto rc = builder->impl.commit();
+  GRN_API_RETURN(rc);
 }
 
 extern "C" grn_rc
