@@ -101,6 +101,8 @@ grn_ctx *
 grn_ctx_pull_child(grn_ctx *ctx);
 grn_rc
 grn_ctx_release_child(grn_ctx *ctx, grn_ctx *child_ctx);
+void
+grn_ctx_copy_child_error(grn_ctx *ctx, grn_ctx *child_ctx);
 
 void *
 grn_ctx_expr_parser_pull(grn_ctx *ctx);

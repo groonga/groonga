@@ -577,14 +577,9 @@ grn_ctx_pull_child(grn_ctx *ctx)
   return child_ctx;
 }
 
-grn_rc
-grn_ctx_release_child(grn_ctx *ctx, grn_ctx *child_ctx)
+static void
+grn_ctx_copy_child_error_without_lock(grn_ctx *ctx, grn_ctx *child_ctx)
 {
-  if (child_ctx->impl->parent != ctx) {
-    return GRN_INVALID_ARGUMENT;
-  }
-
-  CRITICAL_SECTION_ENTER(ctx->impl->children.lock);
   if (ctx->rc == GRN_SUCCESS && child_ctx->rc != GRN_SUCCESS) {
     ctx->rc = child_ctx->rc;
     ctx->errlvl = child_ctx->errlvl;
@@ -593,6 +588,29 @@ grn_ctx_release_child(grn_ctx *ctx, grn_ctx *child_ctx)
     ctx->errfunc = child_ctx->errfunc;
     grn_strcpy(ctx->errbuf, GRN_CTX_MSGSIZE, child_ctx->errbuf);
   }
+}
+
+// Copies the error in child_ctx to ctx if ctx doesn't have any error.
+// grn_ctx_release_child() also does it. Use this when ctx needs the error
+// before grn_ctx_release_child(). Note that most APIs clear the error in
+// child_ctx.
+void
+grn_ctx_copy_child_error(grn_ctx *ctx, grn_ctx *child_ctx)
+{
+  CRITICAL_SECTION_ENTER(ctx->impl->children.lock);
+  grn_ctx_copy_child_error_without_lock(ctx, child_ctx);
+  CRITICAL_SECTION_LEAVE(ctx->impl->children.lock);
+}
+
+grn_rc
+grn_ctx_release_child(grn_ctx *ctx, grn_ctx *child_ctx)
+{
+  if (child_ctx->impl->parent != ctx) {
+    return GRN_INVALID_ARGUMENT;
+  }
+
+  CRITICAL_SECTION_ENTER(ctx->impl->children.lock);
+  grn_ctx_copy_child_error_without_lock(ctx, child_ctx);
   ERRCLR(child_ctx);
   child_ctx->impl->parent = NULL;
   grn_ctx_use(child_ctx, NULL);
