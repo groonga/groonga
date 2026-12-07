@@ -16978,22 +16978,39 @@ namespace grn::ii {
             }
           }
           auto sid = static_cast<uint32_t>(i + 1);
-          auto extracted_value = grn_table_extract(ctx_, lexicon_, value);
-          if (ctx_->rc != GRN_SUCCESS) {
-            return ctx_->rc;
-          }
-          if (extracted_value == value) {
-            rc = append_obj(src, rid, sid, value);
-          } else {
-            rc = append_obj(src, rid, sid, extracted_value);
-            grn_obj_close(ctx_, extracted_value);
-          }
+          rc = append_value_obj(src, rid, sid, value);
           if (rc != GRN_SUCCESS) {
             return rc;
           }
         }
       }
       return finish_record();
+    }
+
+    // Appends a value of a record.
+    //
+    // `src` is used only for logging.
+    //
+    // `rid` must be ordered by ascending like append_record(). `sid`
+    // must be ordered by ascending in the same `rid`.
+    //
+    // You must call finish_record() after you append all values of
+    // a record.
+    grn_rc
+    append_value_obj(grn_obj *src, grn_id rid, uint32_t sid, grn_obj *value)
+    {
+      auto extracted_value = grn_table_extract(ctx_, lexicon_, value);
+      if (ctx_->rc != GRN_SUCCESS) {
+        return ctx_->rc;
+      }
+      grn_rc rc;
+      if (extracted_value == value) {
+        rc = append_obj(src, rid, sid, value);
+      } else {
+        rc = append_obj(src, rid, sid, extracted_value);
+        grn_obj_close(ctx_, extracted_value);
+      }
+      return rc;
     }
 
     // Whether we need to flush this block.
@@ -18123,10 +18140,30 @@ namespace grn::ii {
       return GRN_SUCCESS;
     }
 
-    // Flushes a block to a temporary file.
+    // Creates a block builder for this builder.
+    //
+    // `parent_ctx` must be `nullptr` if `ctx` isn't a child context.
+    std::unique_ptr<BlockBuilder>
+    create_block_builder(grn_ctx *parent_ctx, grn_ctx *ctx)
+    {
+      return std::make_unique<BlockBuilder>(parent_ctx,
+                                            ctx,
+                                            ii_,
+                                            &options_,
+                                            src_table_,
+                                            &srcs_,
+                                            src_token_columns_,
+                                            sid_bits_);
+    }
+
+    // Flushes a block to a temporary file. This does nothing if the
+    // block is empty.
     grn_rc
     flush_block_builder(BlockBuilder *block_builder)
     {
+      if (!block_builder->have_data()) {
+        return GRN_SUCCESS;
+      }
       auto rc = block_builder->flush(
         [&](grn_ii_builder_term *term, grn_obj *lexicon, grn_id tid) {
           if (fd_ == -1) {
@@ -18147,6 +18184,29 @@ namespace grn::ii {
       return rc;
     }
 
+    // Flushes a block to a temporary file if the block is large
+    // enough.
+    grn_rc
+    flush_block_builder_if_needed(BlockBuilder *block_builder)
+    {
+      if (!block_builder->need_flush()) {
+        return GRN_SUCCESS;
+      }
+      return flush_block_builder(block_builder);
+    }
+
+    // Finishes the current record in a block. This flushes the block
+    // if the block is large enough.
+    grn_rc
+    finish_block_record(BlockBuilder *block_builder)
+    {
+      auto rc = block_builder->finish_record();
+      if (rc != GRN_SUCCESS) {
+        return rc;
+      }
+      return flush_block_builder_if_needed(block_builder);
+    }
+
 #ifdef GRN_WITH_APACHE_ARROW
     // Reads values from source columns and appends the values in parallel.
     grn_rc
@@ -18159,15 +18219,7 @@ namespace grn::ii {
       auto submit = [&](int offset) {
         auto execute = [&, offset, limit]() {
           auto child_ctx = grn_ctx_pull_child(ctx_);
-          auto block_builder =
-            std::make_unique<BlockBuilder>(ctx_,
-                                           child_ctx,
-                                           ii_,
-                                           &options_,
-                                           src_table_,
-                                           &srcs_,
-                                           src_token_columns_,
-                                           sid_bits_);
+          auto block_builder = create_block_builder(ctx_, child_ctx);
           auto rc = block_builder->prepare();
           // We need to copy an error in child_ctx to ctx_ as soon as
           // possible. Most APIs such as grn_table_cursor_close() and
@@ -18253,11 +18305,9 @@ namespace grn::ii {
           break;
         }
         auto n_processed_records = block_builder->n_processed_records();
-        if (block_builder->have_data()) {
-          auto rc = flush_block_builder(block_builder.get());
-          if (rc != GRN_SUCCESS) {
-            break;
-          }
+        auto rc = flush_block_builder(block_builder.get());
+        if (rc != GRN_SUCCESS) {
+          break;
         }
         if (progress_needed_) {
           progress_.value.index.n_processed_records += n_processed_records;
@@ -18273,15 +18323,8 @@ namespace grn::ii {
     grn_rc
     append_srcs_sequential()
     {
-      BlockBuilder block_builder(nullptr,
-                                 ctx_,
-                                 ii_,
-                                 &options_,
-                                 src_table_,
-                                 &srcs_,
-                                 src_token_columns_,
-                                 sid_bits_);
-      auto rc = block_builder.prepare();
+      auto block_builder = create_block_builder(nullptr, ctx_);
+      auto rc = block_builder->prepare();
       if (rc != GRN_SUCCESS) {
         return rc;
       }
@@ -18294,9 +18337,9 @@ namespace grn::ii {
                                  GRN_CURSOR_BY_ID)
       {
         /* Read source values and append it. */
-        rc = block_builder.append_record(rid);
-        if (rc == GRN_SUCCESS && block_builder.need_flush()) {
-          rc = flush_block_builder(&block_builder);
+        rc = block_builder->append_record(rid);
+        if (rc == GRN_SUCCESS) {
+          rc = flush_block_builder_if_needed(block_builder.get());
         }
         if (rc != GRN_SUCCESS) {
           break;
@@ -18307,8 +18350,8 @@ namespace grn::ii {
         }
       }
       GRN_TABLE_EACH_END(ctx_, cursor);
-      if (rc == GRN_SUCCESS && block_builder.have_data()) {
-        rc = flush_block_builder(&block_builder);
+      if (rc == GRN_SUCCESS) {
+        rc = flush_block_builder(block_builder.get());
       }
       return rc;
     }
@@ -18321,15 +18364,8 @@ namespace grn::ii {
       data.source_columns = &srcs_;
       data.lexicon = ii_->lexicon;
       data.index_column = reinterpret_cast<grn_obj *>(ii_);
-      BlockBuilder block_builder(nullptr,
-                                 ctx_,
-                                 ii_,
-                                 &options_,
-                                 src_table_,
-                                 &srcs_,
-                                 src_token_columns_,
-                                 sid_bits_);
-      auto rc = block_builder.prepare();
+      auto block_builder = create_block_builder(nullptr, ctx_);
+      auto rc = block_builder->prepare();
       if (rc != GRN_SUCCESS) {
         return rc;
       }
@@ -18342,7 +18378,7 @@ namespace grn::ii {
         grn_progress *progress;
       } user_data;
       user_data.builder = this;
-      user_data.block_builder = &block_builder;
+      user_data.block_builder = block_builder.get();
       user_data.current_rid = GRN_ID_NIL;
       user_data.current_sid = 0;
       user_data.progress_needed = progress_needed_;
@@ -18426,29 +18462,25 @@ namespace grn::ii {
       data.finish_section_func = [](grn_ctx *ctx,
                                     grn_tokenizer_build_data *data,
                                     void *user_data) { return GRN_SUCCESS; };
-      data.finish_record_func = [](grn_ctx *ctx,
-                                   grn_tokenizer_build_data *data,
-                                   void *user_data) {
-        auto user_data_ = static_cast<UserData *>(user_data);
-        user_data_->block_builder->finish_record();
-        if (user_data_->block_builder->need_flush()) {
+      data.finish_record_func =
+        [](grn_ctx *ctx, grn_tokenizer_build_data *data, void *user_data) {
+          auto user_data_ = static_cast<UserData *>(user_data);
           auto rc =
-            user_data_->builder->flush_block_builder(user_data_->block_builder);
+            user_data_->builder->finish_block_record(user_data_->block_builder);
           if (rc != GRN_SUCCESS) {
             return rc;
           }
-        }
-        if (user_data_->builder->progress_needed_) {
-          user_data_->builder->progress_.value.index.n_processed_records++;
-          grn_ctx_call_progress_callback(ctx,
-                                         &(user_data_->builder->progress_));
-        }
-        return GRN_SUCCESS;
-      };
+          if (user_data_->builder->progress_needed_) {
+            user_data_->builder->progress_.value.index.n_processed_records++;
+            grn_ctx_call_progress_callback(ctx,
+                                           &(user_data_->builder->progress_));
+          }
+          return GRN_SUCCESS;
+        };
       data.user_data = &user_data;
       rc = grn_tokenizer_build(ctx_, tokenizer, &data);
-      if (rc == GRN_SUCCESS && block_builder.have_data()) {
-        rc = flush_block_builder(&block_builder);
+      if (rc == GRN_SUCCESS) {
+        rc = flush_block_builder(block_builder.get());
       }
       return rc;
     }
@@ -18519,11 +18551,23 @@ namespace grn::ii {
       return GRN_SUCCESS;
     }
 
-    // Calculates sid_bits_ and sid_mask_.
+    // Calculates sid_bits_ and sid_mask_ from the max section ID.
+    void
+    set_max_section_id(size_t max_section_id)
+    {
+      /* Calculate the number of bits required to represent a section ID. */
+      sid_bits_ = 0;
+      while ((static_cast<uint64_t>(1) << sid_bits_) < max_section_id) {
+        sid_bits_++;
+      }
+      sid_mask_ = (static_cast<uint64_t>(1) << sid_bits_) - 1;
+    }
+
+    // Calculates sid_bits_ and sid_mask_ from source columns.
     grn_rc
     set_sid_bits()
     {
-      /* Calculate the number of bits required to represent a section ID. */
+      size_t max_section_id = GRN_PTR_VECTOR_SIZE(&srcs_);
       if (GRN_PTR_VECTOR_SIZE(&srcs_) == 1 &&
           grn_table_have_tokenizer(ctx_, ii_->lexicon) &&
           (GRN_PTR_VALUE_AT(&srcs_, 0)->header.flags & GRN_OBJ_COLUMN_VECTOR) !=
@@ -18569,17 +18613,9 @@ namespace grn::ii {
         }
         GRN_OBJ_FIN(ctx_, &obj);
         grn_table_cursor_close(ctx_, cursor);
-        while ((static_cast<uint32_t>(1) << sid_bits_) < max_elems) {
-          sid_bits_++;
-        }
+        max_section_id = max_elems;
       }
-      if (sid_bits_ == 0) {
-        const uint32_t n_srcs = GRN_PTR_VECTOR_SIZE(&srcs_);
-        while ((static_cast<uint32_t>(1) << sid_bits_) < n_srcs) {
-          sid_bits_++;
-        }
-      }
-      sid_mask_ = (static_cast<uint64_t>(1) << sid_bits_) - 1;
+      set_max_section_id(max_section_id);
       return GRN_SUCCESS;
     }
 
