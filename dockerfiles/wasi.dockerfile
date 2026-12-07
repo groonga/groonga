@@ -56,7 +56,7 @@ ENV WASI_SDK_PATH=/opt/wasi-sdk
 
 RUN \
   gem install --no-document \
-    "grntest:>=1.8.8"
+    "grntest:>=1.8.9"
 
 USER node
 WORKDIR /home/node

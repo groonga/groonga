@@ -1,4 +1,5 @@
 #@require-feature mecab
+#@require-database-path
 
 #$GRN_ENABLE_REFERENCE_COUNT=no
 

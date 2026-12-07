@@ -1,3 +1,4 @@
 #@require-platform windows
+#@require-database-path
 
 table_create Data TABLE_NO_KEY --path nonexistent/directory/data

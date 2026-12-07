@@ -62,9 +62,22 @@ In standalone mode, ``groonga`` executable file runs one or more
 Groonga :doc:`/reference/command` against a local Groonga database.
 
 Here is the syntax to run shell that executes Groonga command against
-temporary database::
+in-memory database::
 
   groonga [options]
+  groonga [options] :memory:
+
+The in-memory database keeps all data in memory. You can create
+named tables and columns in it by ``table_create`` and
+``column_create``. Its files aren't written to the local file
+system. All data are lost when ``groonga`` exits. You can't use WAL
+with the in-memory database.
+
+.. versionchanged:: 16.1.9
+
+   No database path and ``:memory:`` use the in-memory database. A
+   temporary database was used for no database path. You couldn't
+   create named tables and columns in it.
 
 Here is the syntax to create a new database and run shell that
 executes Groonga command against the new database::
@@ -100,9 +113,10 @@ In server mode, ``groonga`` executable file runs in the foreground. If
 you want to run Groonga server in the background, see
 :ref:`groonga-executable-file-daemon-mode`.
 
-Here is the syntax to run Groonga server with temporary database::
+Here is the syntax to run Groonga server with in-memory database::
 
   groonga [options] --protocol http -s
+  groonga [options] --protocol http -s :memory:
 
 Here is the syntax to create a new database and run Groonga server
 with the new database::
@@ -122,9 +136,10 @@ In daemon mode, ``groonga`` executable file runs as a daemon. Daemon
 is similar to server but it runs in the background. See
 :ref:`groonga-executable-file-server-mode` about server.
 
-Here is the syntax to run Groonga daemon with temporary database::
+Here is the syntax to run Groonga daemon with in-memory database::
 
   groonga [options] --protocol http -d
+  groonga [options] --protocol http -d :memory:
 
 Here is the syntax to create a new database and run Groonga daemon
 with the new database::

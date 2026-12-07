@@ -35,6 +35,7 @@
 #include <grn_db.h>
 #include <grn_util.h>
 #include <grn_error.h>
+#include <grn_io.h>
 
 #ifdef HAVE_SYS_WAIT_H
 #  include <sys/wait.h>
@@ -544,6 +545,74 @@ clean_pid_file(void)
   }
 }
 
+/* The path of the in-memory database that is used when no database
+ * path is specified or this path is specified. Its files are stored
+ * in the in-memory IO backend. They aren't written to the local file
+ * system. */
+#define IN_MEMORY_DATABASE_PATH ":memory:"
+
+/* The in-memory IO backend for the in-memory database. This is kept
+ * until the process exits because the in-memory database may be
+ * reopened by _database_reopen. */
+static grn_io_backend *in_memory_backend = NULL;
+
+static bool
+is_in_memory_database_path(const char *path)
+{
+  return !path || strcmp(path, IN_MEMORY_DATABASE_PATH) == 0;
+}
+
+/* Use the in-memory IO backend only for the in-memory database. Other
+ * databases use the local file system. */
+static bool
+prepare_io_backend(grn_ctx *ctx, const char *path)
+{
+  if (!is_in_memory_database_path(path)) {
+    grn_ctx_set_io_backend(ctx, NULL);
+    return true;
+  }
+  if (grn_ctx_get_wal_role(ctx) != GRN_WAL_ROLE_NONE) {
+    ERR(GRN_OPERATION_NOT_SUPPORTED,
+        "WAL isn't supported with the in-memory database");
+    return false;
+  }
+  if (!in_memory_backend) {
+    in_memory_backend = grn_io_memory_backend_open(ctx);
+    if (!in_memory_backend) {
+      return false;
+    }
+  }
+  return grn_ctx_set_io_backend(ctx, in_memory_backend) == GRN_SUCCESS;
+}
+
+/* All databases must be closed before this. */
+static void
+close_in_memory_backend(void)
+{
+  if (!in_memory_backend) {
+    return;
+  }
+  grn_io_memory_backend_close(&grn_gctx, in_memory_backend);
+  in_memory_backend = NULL;
+}
+
+/* If path is NULL or IN_MEMORY_DATABASE_PATH, this creates the
+ * in-memory database. */
+static grn_obj *
+open_database(grn_ctx *ctx, const char *path)
+{
+  if (!prepare_io_backend(ctx, path)) {
+    return NULL;
+  }
+  if (is_in_memory_database_path(path)) {
+    return grn_db_create(ctx, IN_MEMORY_DATABASE_PATH, NULL);
+  }
+  if (newdb) {
+    return grn_db_create(ctx, path, NULL);
+  }
+  return grn_db_open(ctx, path);
+}
+
 static bool
 do_alone_allow_db_reopen(grn_ctx *ctx,
                          grn_obj *text,
@@ -573,10 +642,10 @@ do_alone_allow_db_reopen(grn_ctx *ctx,
     if (*db) {
       grn_obj_close(ctx, *db);
     }
-    if (db_path) {
-      *db = grn_db_open(ctx, db_path);
+    if (is_in_memory_database_path(db_path)) {
+      *db = grn_db_open(ctx, IN_MEMORY_DATABASE_PATH);
     } else {
-      *db = grn_db_create(ctx, NULL, NULL);
+      *db = grn_db_open(ctx, db_path);
     }
   }
   return true;
@@ -596,8 +665,7 @@ do_alone(int argc, char **argv)
     path = *argv++;
     argc--;
   }
-  db =
-    (newdb || !path) ? grn_db_create(ctx, path, NULL) : grn_db_open(ctx, path);
+  db = open_database(ctx, path);
   if (db) {
     const char *allow_db_reopen_env = getenv("GROONGA_ALLOW_DATABASE_REOPEN");
     bool allow_db_reopen =
@@ -1302,8 +1370,7 @@ start_service(grn_ctx *ctx,
 
   if (!grn_com_event_init(ctx, &ev, MAX_CON, sizeof(grn_com))) {
     grn_obj *db;
-    db = (newdb || !db_path) ? grn_db_create(ctx, db_path, NULL)
-                             : grn_db_open(ctx, db_path);
+    db = open_database(ctx, db_path);
     if (db) {
       if (is_memcached_mode) {
         if (!memcached_init(ctx)) {
@@ -4941,6 +5008,7 @@ main(int argc, char **argv)
   if (output != stdout) {
     fclose(output);
   }
+  close_in_memory_backend();
   grn_fin();
   return exit_code;
 }
