@@ -18169,7 +18169,11 @@ namespace grn::ii {
                                            src_token_columns_,
                                            sid_bits_);
           auto rc = block_builder->prepare();
+          // We need to copy an error in child_ctx to ctx_ as soon as
+          // possible. Most APIs such as grn_table_cursor_close() and
+          // grn_obj_close() clear the error in child_ctx.
           if (rc != GRN_SUCCESS) {
+            grn_ctx_copy_child_error(ctx_, child_ctx);
             return false;
           }
           auto cursor = grn_table_cursor_open(child_ctx,
@@ -18189,6 +18193,7 @@ namespace grn::ii {
               }
               rc = block_builder->append_record(rid);
               if (rc != GRN_SUCCESS) {
+                grn_ctx_copy_child_error(ctx_, child_ctx);
                 break;
               }
             }
