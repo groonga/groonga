@@ -7404,13 +7404,16 @@ grn_obj_set_value_column_var_size(
   grn_rc rc = ctx->rc;
   if (casted_value) {
     /*
-     * Check for EINFO space before the hooks update indexes. If the JA
-     * runs out of space for a new EINFO segment after the hooks run,
-     * a search may find the record by a value the column never stored.
+     * Ensure an EINFO segment before call_hook() updates indexes. If the
+     * JA runs out of space for a new EINFO segment after the index
+     * updates, a search may find the record by a value the column never
+     * stored.
      *
-     * If this check finds no room for the new EINFO segment, return
-     * before running the hooks. This keeps the hooks from adding an
-     * index entry for a value the column cannot store.
+     * This allocates the new EINFO segment now if there is enough space.
+     * Otherwise, it returns an error before the indexes are updated. This
+     * keeps the index updates from adding an entry for a value the column
+     * cannot store, and keeps them from using up the space that the new
+     * EINFO segment needs.
      */
     rc = grn_ja_ensure_einfo_segment(ctx, ja, id);
     if (rc != GRN_SUCCESS) {

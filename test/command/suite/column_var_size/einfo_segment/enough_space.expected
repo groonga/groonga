@@ -1,0 +1,86 @@
+table_create Memos TABLE_HASH_KEY ShortText
+[[0,0.0,0.0],true]
+column_create Memos content COLUMN_SCALAR ShortText
+[[0,0.0,0.0],true]
+check --obj Memos.content
+[
+  [
+    0,
+    0.0,
+    0.0
+  ],
+  {
+    "details": {
+      "segments": [
+        {
+          "id": 0,
+          "type": 3,
+          "type_name": "element info",
+          "element_info_index": 0,
+          "referred_segment": 0,
+          "valid": true
+        }
+      ],
+      "garbage_counts": {},
+      "free_elements": {}
+    },
+    "summary": {
+      "flags": "0000C000",
+      "curr seg": 0,
+      "curr pos": 4194304,
+      "max_element_size": 4096,
+      "chunk_threshold": 16,
+      "n_element_variations": 14,
+      "n_using_segments": 1,
+      "valid": true
+    }
+  }
+]
+load --table Memos
+[
+["_key","content"],
+["k524288","x"]
+]
+[[0,0.0,0.0],1]
+check --obj Memos.content
+[
+  [
+    0,
+    0.0,
+    0.0
+  ],
+  {
+    "details": {
+      "segments": [
+        {
+          "id": 0,
+          "type": 3,
+          "type_name": "element info",
+          "element_info_index": 0,
+          "referred_segment": 0,
+          "valid": true
+        },
+        {
+          "id": 2063,
+          "type": 3,
+          "type_name": "element info",
+          "element_info_index": 1,
+          "referred_segment": 2063,
+          "valid": true
+        }
+      ],
+      "garbage_counts": {},
+      "free_elements": {}
+    },
+    "summary": {
+      "flags": "0000C000",
+      "curr seg": 0,
+      "curr pos": 4194304,
+      "max_element_size": 4096,
+      "chunk_threshold": 16,
+      "n_element_variations": 14,
+      "n_using_segments": 2,
+      "valid": true
+    }
+  }
+]

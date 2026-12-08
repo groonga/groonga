@@ -1,0 +1,56 @@
+table_create Memos TABLE_HASH_KEY ShortText
+[[0,0.0,0.0],true]
+column_create Memos content COLUMN_SCALAR ShortText
+[[0,0.0,0.0],true]
+load --table Memos
+[
+["_key","content"],
+["k524288","x"]
+]
+[
+  [
+    [
+      -13,
+      0.0,
+      0.0
+    ],
+    "[ja][einfo][Memos.content][524288] no space for a new EINFO segment: free:999 required segments:2063: path:<db/db.0000101>"
+  ],
+  1
+]
+#|e| [ja][einfo][Memos.content][524288] no space for a new EINFO segment: free:999 required segments:2063: path:<db/db.0000101>
+#|e| [table][load][Memos][content] failed to set column value: [ja][einfo][Memos.content][524288] no space for a new EINFO segment: free:999 required segments:2063: path:<db/db.0000101>: key: <"k524288">, value: <"x">
+check --obj Memos.content
+[
+  [
+    0,
+    0.0,
+    0.0
+  ],
+  {
+    "details": {
+      "segments": [
+        {
+          "id": 0,
+          "type": 3,
+          "type_name": "element info",
+          "element_info_index": 0,
+          "referred_segment": 0,
+          "valid": true
+        }
+      ],
+      "garbage_counts": {},
+      "free_elements": {}
+    },
+    "summary": {
+      "flags": "0000C000",
+      "curr seg": 0,
+      "curr pos": 4194304,
+      "max_element_size": 4096,
+      "chunk_threshold": 16,
+      "n_element_variations": 14,
+      "n_using_segments": 1,
+      "valid": true
+    }
+  }
+]
