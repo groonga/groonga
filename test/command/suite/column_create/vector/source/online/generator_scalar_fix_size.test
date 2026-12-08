@@ -1,0 +1,14 @@
+plugin_register functions/string
+
+table_create Notes TABLE_NO_KEY
+column_create Notes title COLUMN_SCALAR ShortText
+column_create Notes title_length COLUMN_SCALAR UInt32 title \
+  --generator 'string_length(title)'
+
+load --table Notes
+[
+{"title": "Hello Groonga"},
+{"title": "Hello Mroonga!"}
+]
+
+select Notes --output_columns title,title_length

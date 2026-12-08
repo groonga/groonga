@@ -1,5 +1,5 @@
 /*
-  Copyright (C) 2024  Sutou Kouhei <kou@clear-code.com>
+  Copyright (C) 2024-2026  Sutou Kouhei <kou@clear-code.com>
 
   This library is free software; you can redistribute it and/or
   modify it under the terms of the GNU Lesser General Public
@@ -21,6 +21,16 @@
 #include "grn_generated_column.h"
 #include "grn_store.h"
 
+static grn_obj *
+grn_generated_column_get_parsed_generator(grn_obj *column)
+{
+  if (column->header.type == GRN_COLUMN_FIX_SIZE) {
+    return ((grn_ra *)column)->parsed_generator;
+  } else {
+    return ((grn_ja *)column)->parsed_generator;
+  }
+}
+
 void
 grn_generated_column_update(grn_ctx *ctx,
                             grn_obj *column,
@@ -29,9 +39,9 @@ grn_generated_column_update(grn_ctx *ctx,
                             grn_obj *old_value,
                             grn_obj *new_value)
 {
-  grn_ja *ja = (grn_ja *)column;
+  grn_obj *generator = grn_generated_column_get_parsed_generator(column);
   grn_expr_executor executor;
-  grn_expr_executor_init(ctx, &executor, ja->parsed_generator);
+  grn_expr_executor_init(ctx, &executor, generator);
   grn_id *source_ids = DB_OBJ(column)->source;
   grn_expr_executor_add_replace_value(ctx, &executor, source_ids[0], new_value);
   grn_obj *value = grn_expr_executor_exec(ctx, &executor, id);
@@ -49,7 +59,7 @@ grn_generated_column_build(grn_ctx *ctx, grn_obj *column)
   grn_obj *source = grn_ctx_at(ctx, source_ids[0]);
   grn_obj_set_visibility(ctx, column, false);
   if (ctx->rc == GRN_SUCCESS) {
-    grn_obj *generator = ((grn_ja *)(column))->parsed_generator;
+    grn_obj *generator = grn_generated_column_get_parsed_generator(column);
     grn_table_apply_expr(ctx, table, column, generator);
   }
   if (ctx->rc == GRN_SUCCESS) {
