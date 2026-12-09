@@ -11,7 +11,8 @@ column_create Memos content COLUMN_SCALAR ShortText
 # whose ID is 524,288.
 # The check below must have a new EINFO segment that has
 # element_info_index: 1 in addition to the existing EINFO segment. Its
-# segment ID must be 2,063. It's the (2,062 + 1)-th free segment.
+# segment ID must be 1. It's the first free segment. The existing EINFO
+# segment is the segment 0.
 
 #@disable-logging
 #@generate-series 1 524287 Memos '{"_key" => "k#{i}", "content" => "x"}'

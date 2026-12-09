@@ -2702,6 +2702,7 @@ grn_ja_ensure_einfo_segment(grn_ctx *ctx, grn_ja *ja, grn_id id)
   if (ja->header->element_segs[lseg] == JA_ELEMENT_SEG_VOID) {
     uint32_t n_ginfo_reserved_segments = grn_ja_n_reserved_ginfo_segments(ja);
     uint32_t n_free_segments = 0;
+    uint32_t first_free_segment = 0;
     /*
      * This loop may run up to 65,536 times. However, this loop runs only when
      * a new EINFO segment is needed.
@@ -2731,14 +2732,20 @@ grn_ja_ensure_einfo_segment(grn_ctx *ctx, grn_ja *ja, grn_id id)
     for (seg = 0; seg < grn_ja_n_data_segments; seg++) {
       if (SEGMENT_INFO_AT(ja, seg) == 0) {
         n_free_segments++;
+        if (n_free_segments == 1) {
+          /* n_free_segments is monotonically increased. So it's 1 only
+           * when the first free segment is found. */
+          first_free_segment = seg;
+        }
 
         if (n_free_segments > n_ginfo_reserved_segments) {
           /*
-           * Use the (n_ginfo_reserved_segments + 1)-th free segment. This
-           * keeps n_ginfo_reserved_segments free segments available for new
-           * GINFO segments.
+           * We've just checked that there are more free segments than the
+           * number of segments reserved for new GINFO segments. Allocate the
+           * first free segment. This keeps n_ginfo_reserved_segments free
+           * segments available for new GINFO segments.
            */
-          rc = grn_ja_einfo_segment_allocate(ctx, ja, id, seg);
+          rc = grn_ja_einfo_segment_allocate(ctx, ja, id, first_free_segment);
           goto exit;
         }
       }

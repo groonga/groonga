@@ -61,11 +61,11 @@ check --obj Memos.content
           "valid": true
         },
         {
-          "id": 2063,
+          "id": 1,
           "type": 3,
           "type_name": "element info",
           "element_info_index": 1,
-          "referred_segment": 2063,
+          "referred_segment": 1,
           "valid": true
         }
       ],
