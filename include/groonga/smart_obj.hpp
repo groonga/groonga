@@ -18,6 +18,8 @@
 
 #pragma once
 
+#include <memory>
+
 namespace grn {
   class SharedObj {
   public:
@@ -67,41 +69,18 @@ namespace grn {
     grn_obj *obj_;
   };
 
-  class UniqueObj {
+  struct UniqueObjDeleter {
+    grn_ctx *ctx = nullptr;
+
+    void operator()(grn_obj *obj) const {
+      grn_obj_close(ctx, obj);
+    }
+  };
+
+  class UniqueObj : public std::unique_ptr<grn_obj, UniqueObjDeleter> {
   public:
     UniqueObj(grn_ctx *ctx, grn_obj *obj) :
-      ctx_(ctx),
-      obj_(obj) {
+      std::unique_ptr<grn_obj, UniqueObjDeleter>(obj, UniqueObjDeleter{ctx}) {
     }
-
-    UniqueObj(UniqueObj &&unique_obj) :
-      ctx_(unique_obj.ctx_),
-      obj_(unique_obj.obj_) {
-      unique_obj.obj_ = nullptr;
-    }
-
-    ~UniqueObj() {
-      if (obj_) {
-        grn_obj_close(ctx_, obj_);
-      }
-    }
-
-    grn_obj *get() {
-      return obj_;
-    }
-
-    grn_obj *release() {
-      grn_obj *obj = obj_;
-      obj_ = nullptr;
-      return obj;
-    }
-
-    void reset(grn_obj *obj) {
-      obj_ = obj;
-    }
-
-  private:
-    grn_ctx *ctx_;
-    grn_obj *obj_;
   };
 }
