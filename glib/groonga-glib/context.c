@@ -18,7 +18,8 @@
 
 #include <string.h>
 
-#include <groonga-glib/context.h>
+#include <groonga-glib/context-internal.h>
+#include <groonga-glib/database-internal.h>
 #include <groonga-glib/error-internal.h>
 
 /**
@@ -126,4 +127,47 @@ ggrn_context_execute_command(GGrnContext *context,
     return NULL;
   }
   return g_string_free(output, FALSE);
+}
+
+/**
+ * ggrn_context_set_database:
+ * @context: A #GGrnContext.
+ * @database: (nullable): The database to be used. If this is %NULL,
+ *   @context doesn't use any database.
+ * @error: (nullable): Return location for a #GError or %NULL.
+ *
+ * Uses @database in @context. You can use a database in multiple
+ * contexts by this. This is the same as `grn_ctx_use()`.
+ *
+ * Returns: %TRUE on success, %FALSE on error.
+ *
+ * Since: 16.1.9
+ */
+gboolean
+ggrn_context_set_database(GGrnContext *context,
+                          GGrnDatabase *database,
+                          GError **error)
+{
+  const gchar *tag = "[context][set-database]";
+  grn_obj *db = NULL;
+  if (database) {
+    db = ggrn_database_get_raw(database);
+    if (!db) {
+      g_set_error(error,
+                  GGRN_ERROR,
+                  GRN_INVALID_ARGUMENT,
+                  "%s the database is closed",
+                  tag);
+      return FALSE;
+    }
+  }
+  grn_ctx *ctx = context->ctx;
+  grn_ctx_use(ctx, db);
+  return ggrn_error_check(ctx, error, tag);
+}
+
+grn_ctx *
+ggrn_context_get_raw(GGrnContext *context)
+{
+  return context->ctx;
 }
