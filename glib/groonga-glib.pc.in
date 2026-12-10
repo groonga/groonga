@@ -1,0 +1,11 @@
+prefix=@CMAKE_INSTALL_PREFIX@
+libdir=@CMAKE_INSTALL_FULL_LIBDIR@
+includedir=@CMAKE_INSTALL_FULL_INCLUDEDIR@
+
+Name: groonga-glib
+Description: GLib API for Groonga
+Version: @GRN_VERSION@
+Requires: gobject-2.0
+Requires.private: groonga
+Libs: -L${libdir} -lgroonga-glib
+Cflags: -I${includedir}

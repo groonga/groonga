@@ -231,6 +231,21 @@ If you install Apache Arrow manually, you need to use the
 
 ```
 
+#### `-DGRN_WITH_GLIB`
+
+Builds groonga-glib. groonga-glib provides GLib API for Groonga. It
+supports GObject Introspection. It's experimental.
+
+The default is `OFF`.
+
+groonga-glib requires GLib and GObject Introspection.
+
+Here is an example how to build groonga-glib.
+
+```console
+$ cmake . -DGRN_WITH_GLIB=ON
+```
+
 (cmake-options-cmake-prefix-path)=
 
 #### `-DCMAKE_PREFIX_PATH=PATHS`
