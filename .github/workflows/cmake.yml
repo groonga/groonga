@@ -92,12 +92,16 @@ jobs:
             cxx: clang++
           - cc: clang
             cxx: clang++
+            # g-ir-scanner can't link libgroonga built with UBSan because
+            # clang links the UBSan runtime only to executables.
+            glib: "OFF"
             ubsan: "ON"
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
       CC: ${{ matrix.cc }}
       CXX: ${{ matrix.cxx }}
+      GRN_WITH_GLIB: ${{ matrix.glib }}
       GRN_WITH_LTO: ${{ matrix.lto }}
       GRN_WITH_MRUBY: ${{ matrix.mruby }}
       GRN_WITH_UBSAN: ${{ matrix.ubsan }}
@@ -222,7 +226,7 @@ jobs:
             -DGRN_ALLOW_WARNING=OFF \
             -DGRN_WITH_APACHE_ARROW=ON \
             -DGRN_WITH_BLOSC=auto \
-            -DGRN_WITH_GLIB=ON \
+            -DGRN_WITH_GLIB=${GRN_WITH_GLIB:-ON} \
             -DGRN_WITH_LTO=${GRN_WITH_LTO:-OFF} \
             -DGRN_WITH_MRUBY=${GRN_WITH_MRUBY:-ON} \
             -DGRN_WITH_UBSAN=${GRN_WITH_UBSAN:-OFF}
@@ -266,6 +270,7 @@ jobs:
         run: |
           test/command_line/run-test.rb --groonga-install-prefix=$PWD/install
       - name: "Test: GLib"
+        if: matrix.glib != 'OFF'
         run: |
           BUILD_DIR=../groonga.build glib/test/run.rb
       - name: "Test: mruby"
