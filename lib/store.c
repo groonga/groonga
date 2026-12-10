@@ -1065,10 +1065,33 @@ grn_ja_segment_info_value(grn_ctx *ctx, uint32_t info)
   return info & ~SEG_MASK;
 }
 
+static inline int8_t
+grn_ja_free_segment_count_diff(uint32_t old_segment_info,
+                               uint32_t new_segment_info)
+{
+  if (old_segment_info == 0 && new_segment_info != 0) {
+    // free -> in use
+    return -1;
+  }
+  if (old_segment_info != 0 && new_segment_info == 0) {
+    // in use -> free
+    return 1;
+  }
+  // in use -> in use, free -> free
+  return 0;
+}
+
 #define SEGMENT_INFO_AT(ja, seg) ((ja)->header->segment_infos[seg])
 static inline void
 grn_ja_set_segment_info(grn_ja *ja, uint32_t seg, uint32_t segment_info)
 {
+  int8_t free_segment_count_diff =
+    grn_ja_free_segment_count_diff(SEGMENT_INFO_AT(ja, seg), segment_info);
+  if (free_segment_count_diff < 0) {
+    /* TODO: Decrease the free segment count by one */
+  } else if (free_segment_count_diff > 0) {
+    /* TODO: Increase the free segment count by one */
+  }
   SEGMENT_INFO_AT(ja, seg) = segment_info;
 }
 #define SEGMENT_CHUNK_ON(ja, seg, width)                                       \
