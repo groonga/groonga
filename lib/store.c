@@ -1072,7 +1072,7 @@ grn_ja_set_segment_info(grn_ja *ja, uint32_t seg, uint32_t segment_info)
   SEGMENT_INFO_AT(ja, seg) = segment_info;
 }
 #define SEGMENT_CHUNK_ON(ja, seg, width)                                       \
-  (grn_ja_set_segment_info(ja, seg, SEG_CHUNK | width))
+  (grn_ja_set_segment_info(ja, seg, SEG_CHUNK | (width)))
 #define SEGMENT_SEQ_ON(ja, seg)  (grn_ja_set_segment_info(ja, seg, SEG_SEQ))
 #define SEGMENT_HUGE_ON(ja, seg) (grn_ja_set_segment_info(ja, seg, SEG_HUGE))
 #define SEGMENT_EINFO_ON(ja, seg, lseg)                                        \
