@@ -9755,75 +9755,74 @@ grn_obj_set_generator(grn_ctx *ctx,
                       grn_raw_string generator,
                       const char *context_tag)
 {
-  grn_obj *table = grn_ctx_at(ctx, obj->header.domain);
-  if (!table) {
-    GRN_DEFINE_NAME(obj);
-    ERR(GRN_INVALID_ARGUMENT,
-        "%s belonged table doesn't exist: <%s>(%u): <%u>",
-        context_tag,
-        name,
-        DB_OBJ(obj)->id,
-        obj->header.domain);
-    return ctx->rc;
-  }
-
-  grn_obj **parsed_generator = NULL;
+  grn_raw_string current_generator;
+  grn_obj **current_parsed_generator;
   if (obj->header.type == GRN_COLUMN_FIX_SIZE) {
     grn_ra *ra = (grn_ra *)obj;
-    grn_ra_set_generator(ctx, ra, generator);
-    parsed_generator = &(ra->parsed_generator);
+    current_generator = ra->generator;
+    current_parsed_generator = &(ra->parsed_generator);
   } else {
     grn_ja *ja = (grn_ja *)obj;
-    grn_ja_set_generator(ctx, ja, generator);
-    parsed_generator = &(ja->parsed_generator);
+    current_generator = ja->generator;
+    current_parsed_generator = &(ja->parsed_generator);
   }
-  if (ctx->rc != GRN_SUCCESS) {
-    grn_obj_unref(ctx, table);
+  if (GRN_RAW_STRING_EQUAL(current_generator, generator)) {
     return ctx->rc;
   }
 
+  grn_obj *parsed_generator = NULL;
   if (generator.length > 0) {
-    grn_obj *variable;
-    GRN_EXPR_CREATE_FOR_QUERY(ctx, table, *parsed_generator, variable);
-    if (*parsed_generator) {
-      grn_expr_parse(ctx,
-                     *parsed_generator,
-                     generator.value,
-                     (unsigned int)generator.length,
-                     NULL,
-                     GRN_OP_MATCH,
-                     GRN_OP_AND,
-                     GRN_EXPR_SYNTAX_SCRIPT);
-      if (ctx->rc != GRN_SUCCESS) {
-        GRN_DEFINE_NAME(obj);
-        char errbuf[GRN_CTX_MSGSIZE];
-        grn_strcpy(errbuf, GRN_CTX_MSGSIZE, ctx->errbuf);
-        ERR(GRN_INVALID_ARGUMENT,
-            "%s failed to parse generator: <%s>(%u): <%u>: %s",
-            context_tag,
-            name,
-            DB_OBJ(obj)->id,
-            obj->header.domain,
-            errbuf);
-        grn_obj_close(ctx, *parsed_generator);
-        *parsed_generator = NULL;
-      }
+    grn_obj *table = grn_ctx_at(ctx, obj->header.domain);
+    if (!table) {
+      GRN_DEFINE_NAME(obj);
+      ERR(GRN_INVALID_ARGUMENT,
+          "%s belonged table doesn't exist: <%s>(%u): <%u>",
+          context_tag,
+          name,
+          DB_OBJ(obj)->id,
+          obj->header.domain);
+      return ctx->rc;
     }
-    if (!*parsed_generator) {
-      grn_raw_string empty_generator;
-      GRN_RAW_STRING_INIT(empty_generator);
-      if (obj->header.type == GRN_COLUMN_FIX_SIZE) {
-        grn_ra *ra = (grn_ra *)obj;
-        grn_ra_set_generator(ctx, ra, empty_generator);
-      } else {
-        grn_ja *ja = (grn_ja *)obj;
-        grn_ja_set_generator(ctx, ja, empty_generator);
-      }
-      grn_obj_unref(ctx, table);
+    grn_obj *variable;
+    GRN_EXPR_CREATE_FOR_QUERY(ctx, table, parsed_generator, variable);
+    grn_obj_unref(ctx, table);
+    if (!parsed_generator) {
+      return ctx->rc;
+    }
+    grn_expr_parse(ctx,
+                   parsed_generator,
+                   generator.value,
+                   (unsigned int)generator.length,
+                   NULL,
+                   GRN_OP_MATCH,
+                   GRN_OP_AND,
+                   GRN_EXPR_SYNTAX_SCRIPT);
+    if (ctx->rc != GRN_SUCCESS) {
+      char errbuf[GRN_CTX_MSGSIZE];
+      grn_strcpy(errbuf, GRN_CTX_MSGSIZE, ctx->errbuf);
+      grn_obj_close(ctx, parsed_generator);
+      GRN_DEFINE_NAME(obj);
+      ERR(GRN_INVALID_ARGUMENT,
+          "%s failed to parse generator: <%s>(%u): <%u>: %s",
+          context_tag,
+          name,
+          DB_OBJ(obj)->id,
+          obj->header.domain,
+          errbuf);
       return ctx->rc;
     }
   }
-  grn_obj_unref(ctx, table);
+
+  if (obj->header.type == GRN_COLUMN_FIX_SIZE) {
+    grn_ra_set_generator(ctx, (grn_ra *)obj, generator);
+  } else {
+    grn_ja_set_generator(ctx, (grn_ja *)obj, generator);
+  }
+  if (ctx->rc == GRN_SUCCESS) {
+    *current_parsed_generator = parsed_generator;
+  } else if (parsed_generator) {
+    grn_obj_close(ctx, parsed_generator);
+  }
   return ctx->rc;
 }
 

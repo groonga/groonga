@@ -1,0 +1,20 @@
+table_create Notes TABLE_NO_KEY
+[[0,0.0,0.0],true]
+column_create Notes title COLUMN_SCALAR ShortText
+[[0,0.0,0.0],true]
+column_create Notes title_text COLUMN_SCALAR ShortText title   --generator 'html_untag(title'
+[
+  [
+    [
+      -22,
+      0.0,
+      0.0
+    ],
+    "[info][set][generator] failed to parse generator: <Notes.title_text>(258): <256>: Syntax error: <html_untag(title||>"
+  ],
+  false
+]
+#|e| Syntax error: <html_untag(title||>
+#|e| [info][set][generator] failed to parse generator: <Notes.title_text>(258): <256>: Syntax error: <html_untag(title||>
+object_exist Notes.title_text
+[[0,0.0,0.0],false]
