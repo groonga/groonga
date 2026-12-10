@@ -2619,19 +2619,68 @@ grn_ja_n_reserved_ginfo_segments(const grn_ja *ja)
 }
 
 /*
- * This function allocates a new EINFO segment in "segment" for the EINFO that
- * will include the entry of "id".
+ * This function allocates a new EINFO segment that will include the entry of
+ * "id". It uses the first free segment. It keeps
+ * grn_ja_n_reserved_ginfo_segments() free segments for new GINFO segments.
+ * If it can't keep them, it fails without allocating anything.
  *
- * This function must be called while holding the JA lock to keep the WAL log
- * and the JA consistent.
+ * This function must be called while holding the JA lock. The lock keeps the
+ * free segment check and the allocation atomic: another writer could take a
+ * needed free segment between the two otherwise.
  */
 static grn_rc
-grn_ja_einfo_segment_allocate(grn_ctx *ctx,
-                              grn_ja *ja,
-                              grn_id id,
-                              uint32_t segment)
+grn_ja_einfo_segment_allocate(grn_ctx *ctx, grn_ja *ja, grn_id id)
 {
   const char *tag = "[ja][einfo]";
+  uint32_t n_ginfo_reserved_segments = grn_ja_n_reserved_ginfo_segments(ja);
+  uint32_t n_free_segments = 0;
+  uint32_t first_free_segment = 0;
+  uint32_t segment;
+  /*
+   * The loop below may run up to 65,536 times. However, it runs only when a
+   * new EINFO segment is needed.
+   *
+   * Each entry in an EINFO segment has a fixed size of 8B, so one EINFO
+   * segment can hold 524,288 entries (4MiB / 8B).
+   *
+   * Therefore, the loop may run up to 65,536 times for roughly once every
+   * 524,288 records insertions.
+   *
+   * As the number of free segments decreases, the loop is more likely to run
+   * more times. However, as explained above, the loop runs only in limited
+   * cases. So I think it will not cause a large drop in performance.
+   *
+   * I also considered keeping track of the number of free segments to check
+   * if a free segment is available in O(1) time. However, there is a risk
+   * of bugs if we forget to increase or decrease the count.
+   *
+   * If we see a large drop in performance in edge cases, we will consider
+   * keeping track of the number of free segments.
+   */
+  for (segment = 0; segment < grn_ja_n_data_segments; segment++) {
+    if (SEGMENT_INFO_AT(ja, segment) == 0) {
+      if (n_free_segments == 0) {
+        first_free_segment = segment;
+      }
+      n_free_segments++;
+      if (n_free_segments > n_ginfo_reserved_segments) {
+        break;
+      }
+    }
+  }
+  if (n_free_segments <= n_ginfo_reserved_segments) {
+    grn_obj_set_error(ctx,
+                      (grn_obj *)ja,
+                      GRN_NOT_ENOUGH_SPACE,
+                      id,
+                      tag,
+                      "no space for a new EINFO segment: "
+                      "free:%u required segments:%u",
+                      n_free_segments,
+                      (n_ginfo_reserved_segments + 1));
+    return ctx->rc;
+  }
+  segment = first_free_segment;
   grn_ja_wal_add_entry_data wal_data = {0};
   wal_data.ja = ja;
   wal_data.need_lock = false;
@@ -2676,90 +2725,19 @@ grn_ja_ensure_einfo_segment(grn_ctx *ctx, grn_ja *ja, grn_id id)
    * On this path, the hooks that call_hook() runs after this function are
    * index updates: they add entries to index columns attached to this
    * column. Their entries are committed immediately, even before the new
-   * column value is stored.
-   *
-   * Allocate the new EINFO segment here while holding the JA lock. If we
-   * leave it to grn_ja_replace(), the index updates may use up free
-   * segments except for the ones reserved for new GINFO segments before
-   * grn_ja_replace() needs a new EINFO segment. Then grn_ja_put() may
-   * fail after the indexes already contain the value.
-   *
-   * We must check free segments and allocate the new EINFO segment
-   * atomically. Otherwise, another writer may take the last free segment
-   * that isn't reserved for new GINFO segments between our check and
-   * allocation.
-   *
-   * This doesn't introduce a new lock. It is the same JA lock that
-   * grn_ja_replace() already takes to protect the same check+allocation,
-   * just taken earlier. And since the segment is allocated here, the EINFO
-   * allocation in grn_ja_replace() isn't run for a set that goes through
-   * this path, so the work isn't done twice.
+   * column value is stored. So, if grn_ja_put() needs a new EINFO segment
+   * after the index updates and can't allocate it, a search may find the
+   * record by a value that the column never stored. Allocating the segment
+   * here also keeps the index updates from using up the free segments that
+   * the new EINFO segment needs.
    */
   if (grn_io_lock(ctx, ja->io, grn_lock_timeout) != GRN_SUCCESS) {
     return ctx->rc;
   }
   grn_rc rc = GRN_SUCCESS;
   if (ja->header->element_segs[lseg] == JA_ELEMENT_SEG_VOID) {
-    uint32_t n_ginfo_reserved_segments = grn_ja_n_reserved_ginfo_segments(ja);
-    uint32_t n_free_segments = 0;
-    uint32_t first_free_segment = 0;
-    /*
-     * This loop may run up to 65,536 times. However, this loop runs only when
-     * a new EINFO segment is needed.
-     *
-     * Each entry in an EINFO segment has a fixed size of 8B, so one EINFO
-     * segment can hold 524,288 entries (4MiB / 8B).
-     *
-     * Therefore, the loop may run up to 65,536 times for roughly once every
-     * 524,288 records insertions.
-     *
-     * This loop searches for a free segment. As the number of free segments
-     * decreases, the loop is more likely to run more times. However, as
-     * explained above, this loop runs only in limited cases. So I think it
-     * will not cause a large drop in performance.
-     *
-     * I also considered keeping track of the number of free segments to check
-     * if a free segment is available in O(1) time. However, there is a risk
-     * of bugs if we forget to increase or decrease the count.
-     *
-     * Since the loop runs only in limited cases, I chose the simpler approach
-     * of searching for a free segment.
-     *
-     * If we see a large drop in performance in edge cases, we will consider
-     * keeping track of the number of free segments.
-     */
-    uint32_t seg;
-    for (seg = 0; seg < grn_ja_n_data_segments; seg++) {
-      if (SEGMENT_INFO_AT(ja, seg) == 0) {
-        if (n_free_segments == 0) {
-          first_free_segment = seg;
-        }
-        n_free_segments++;
-
-        if (n_free_segments > n_ginfo_reserved_segments) {
-          /*
-           * We've just checked that there are more free segments than the
-           * number of segments reserved for new GINFO segments. Allocate the
-           * first free segment. This keeps n_ginfo_reserved_segments free
-           * segments available for new GINFO segments.
-           */
-          rc = grn_ja_einfo_segment_allocate(ctx, ja, id, first_free_segment);
-          goto exit;
-        }
-      }
-    }
-    grn_obj_set_error(ctx,
-                      (grn_obj *)ja,
-                      GRN_NOT_ENOUGH_SPACE,
-                      id,
-                      "[ja][einfo]",
-                      "no space for a new EINFO segment: "
-                      "free:%u required segments:%u",
-                      n_free_segments,
-                      (n_ginfo_reserved_segments + 1));
-    rc = ctx->rc;
+    rc = grn_ja_einfo_segment_allocate(ctx, ja, id);
   }
-exit:
   grn_io_unlock(ctx, ja->io);
   return rc;
 }
@@ -3041,54 +3019,20 @@ grn_ja_replace(
   if (grn_io_lock(ctx, ja->io, grn_lock_timeout) != GRN_SUCCESS) {
     return ctx->rc;
   }
-  wal_data.segment = ja->header->element_segs[lseg];
-  /*
-   * The var-size column set path allocates a new EINFO segment before its
-   * index updates run. See grn_ja_ensure_einfo_segment(). For that path,
-   * this branch is never entered, so the allocation here doesn't duplicate
-   * the work done there.
-   *
-   * Note that this allocation path must not be removed just because
-   * grn_ja_ensure_einfo_segment() does the same thing. Some callers never
-   * go through grn_ja_ensure_einfo_segment(): grn_cache values, grn_config
-   * values and column specs call grn_ja_put() directly. They don't run
-   * index updates, so allocating lazily here is safe for them: the EINFO
-   * entry below is the point where the new value becomes visible. If no
-   * free segment can be found, this fails before reaching that point, so
-   * nothing has been made visible yet and there is nothing to undo.
-   */
-  if (wal_data.segment == JA_ELEMENT_SEG_VOID) {
-    uint32_t segment = grn_ja_find_free_segment(ja);
-    if (segment == grn_ja_n_data_segments) {
-      grn_obj_set_error(ctx,
-                        (grn_obj *)ja,
-                        GRN_NOT_ENOUGH_SPACE,
-                        wal_data.record_id,
-                        wal_data.tag,
-                        "failed to allocate element info segment "
-                        "because of full: "
-                        "element-size:%u",
-                        wal_data.element_size);
+  if (ja->header->element_segs[lseg] == JA_ELEMENT_SEG_VOID) {
+    /*
+     * The callers that reach this branch, cache values, object options and
+     * specs, call grn_ja_put() directly and don't run index updates. So
+     * allocating a needed EINFO segment lazily here is safe for them. See
+     * grn_ja_ensure_einfo_segment() for the set path that must allocate it
+     * before index updates.
+     */
+    if (grn_ja_einfo_segment_allocate(ctx, ja, id) != GRN_SUCCESS) {
       goto exit;
     }
-    wal_data.event = GRN_WAL_EVENT_NEW_SEGMENT;
-    wal_data.segment = segment;
-    wal_data.segment_type = GRN_WAL_SEGMENT_EINFO;
-    if (grn_ja_wal_add_entry(ctx, &wal_data) != GRN_SUCCESS) {
-      goto exit;
-    }
-    einfo = grn_io_seg_ref(ctx, ja->io, wal_data.segment);
-    if (einfo) {
-      grn_ja_einfo_segment_new(ctx,
-                               ja,
-                               einfo,
-                               wal_data.record_id,
-                               wal_data.segment);
-      *(ja->header->wal_id) = wal_data.wal_id;
-    }
-  } else {
-    einfo = grn_io_seg_ref(ctx, ja->io, wal_data.segment);
   }
+  wal_data.segment = ja->header->element_segs[lseg];
+  einfo = grn_io_seg_ref(ctx, ja->io, wal_data.segment);
   if (!einfo) {
     grn_obj_set_error(ctx,
                       (grn_obj *)ja,
