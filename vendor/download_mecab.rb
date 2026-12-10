@@ -55,7 +55,7 @@ def download(url, base)
 
   pull_requests = [71]
   pull_requests.each do |pr|
-    patch_url = "https://github.com/taku910/mecab/pull/#{pr}.patch"
+    patch_url = "https://github.com/taku910/mecab/pull/#{pr}.diff"
     URI(patch_url).open(:ssl_verify_mode => ssl_verify_mode) do |patch|
       Dir.chdir(base) do
         IO.pipe do |in_read, in_write|
