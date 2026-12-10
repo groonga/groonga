@@ -43,11 +43,12 @@ configure_file(groonga-glib/error.h.in
 
 set(GRN_GLIB_PUBLIC_HEADERS
     "${CMAKE_CURRENT_SOURCE_DIR}/groonga-glib/context.h"
+    "${CMAKE_CURRENT_SOURCE_DIR}/groonga-glib/database.h"
     "${CMAKE_CURRENT_BINARY_DIR}/groonga-glib/error.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/groonga-glib/groonga-glib.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/groonga-glib/init.h")
-set(GRN_GLIB_SOURCES groonga-glib/context.c groonga-glib/error.c
-                     groonga-glib/init.c)
+set(GRN_GLIB_SOURCES groonga-glib/context.c groonga-glib/database.c
+                     groonga-glib/error.c groonga-glib/init.c)
 list(TRANSFORM GRN_GLIB_SOURCES PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/")
 
 add_library(groonga-glib SHARED ${GRN_GLIB_SOURCES})

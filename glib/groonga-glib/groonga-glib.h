@@ -19,5 +19,6 @@
 #pragma once
 
 #include <groonga-glib/context.h>
+#include <groonga-glib/database.h>
 #include <groonga-glib/error.h>
 #include <groonga-glib/init.h>

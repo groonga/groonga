@@ -33,7 +33,9 @@ unless current_library_paths.first == glib_build_dir.to_s
 end
 
 require "gobject-introspection"
+require "json"
 require "test-unit"
+require "tmpdir"
 
 GObjectIntrospection::Repository.prepend_search_path(glib_build_dir.to_s)
 module Groonga
@@ -41,6 +43,8 @@ module Groonga
   end
   Loader.load("Groonga", self)
 end
+
+require_relative "helper"
 
 Groonga.init
 success = Test::Unit::AutoRunner.run(true, test_dir.to_s)
