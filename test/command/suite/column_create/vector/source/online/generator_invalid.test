@@ -1,0 +1,6 @@
+table_create Notes TABLE_NO_KEY
+column_create Notes title COLUMN_SCALAR ShortText
+column_create Notes title_text COLUMN_SCALAR ShortText title \
+  --generator 'html_untag(title'
+
+object_exist Notes.title_text
