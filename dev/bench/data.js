@@ -1,110 +1,8 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796870558001,
+  "lastUpdate": 1796880199588,
   "repoUrl": "https://github.com/groonga/groonga",
   "entries": {
     "Benchmark": [
-      {
-        "commit": {
-          "author": {
-            "email": "otegami@clear-code.com",
-            "name": "takuya kodama",
-            "username": "otegami"
-          },
-          "committer": {
-            "email": "noreply@github.com",
-            "name": "GitHub",
-            "username": "web-flow"
-          },
-          "distinct": true,
-          "id": "d6d4e32e05efdd50357e9455235cc381c303d02f",
-          "message": "TokenMecab: fix unintended splitting of user-defined words with embedded spaces (#2331)\n\n## Problem\n\nUser-defined dictionary entries with embedded spaces (e.g. “search\nengine”) are correctly recognized by MeCab itself. However, in\n`-Owakati` mode, we split on every space. As a result, `\"search engine\"`\nends up as two tokens (`\"search\"` and `\"engine\"`) instead of one.\n\n## Cause\n\nTokenMecab passes the `-Owakati` flag to MeCab and then treats the\noutput as space-delimited. Any\ninternal spaces in dictionary entries are therefore mis-interpreted as\ntoken boundaries.\n\n## Solution\n\nUsing  MeCab with `-F%m\\n` to emit newline-delimited\ntokens, and uses a tab to split the tokens instead of spaces.",
-          "timestamp": "2025-05-21T11:40:45+09:00",
-          "tree_id": "db042f524598325a3988e9c87e0705e629f2a9ea",
-          "url": "https://github.com/groonga/groonga/commit/d6d4e32e05efdd50357e9455235cc381c303d02f"
-        },
-        "date": 1747795690879,
-        "tool": "googlecpp",
-        "benches": [
-          {
-            "name": "stdio: json|json: load/data/multiple",
-            "value": 0.39002557199995636,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.022164999999999824 s\nthreads: undefined"
-          },
-          {
-            "name": "stdio: json|json: load/data/short_text",
-            "value": 0.2898995799999966,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.021173999999999915 s\nthreads: undefined"
-          },
-          {
-            "name": "stdio: json|json: select/olap/multiple",
-            "value": 0.01531474800003707,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.000368000000000146 s\nthreads: undefined"
-          },
-          {
-            "name": "stdio: json|json: select/olap/n_workers/multiple",
-            "value": 0.01538590400002704,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.0003749999999998477 s\nthreads: undefined"
-          },
-          {
-            "name": "stdio: json|json: wal_recover/db/auto_recovery/column/index",
-            "value": 1.4135242830000152,
-            "unit": "s/iter",
-            "extra": "iterations: 1\ncpu: 0.000154000000000043 s\nthreads: undefined"
-          },
-          {
-            "name": "http: json|json: load/data/multiple",
-            "value": 0.2441921250000405,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.007742999999999806 s\nthreads: undefined"
-          },
-          {
-            "name": "http: json|json: load/data/short_text",
-            "value": 0.130997232000027,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.005701999999999749 s\nthreads: undefined"
-          },
-          {
-            "name": "http: json|json: select/olap/multiple",
-            "value": 0.016787545000056525,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.0014839999999997078 s\nthreads: undefined"
-          },
-          {
-            "name": "http: json|json: select/olap/n_workers/multiple",
-            "value": 0.016520435999950678,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.0015840000000002796 s\nthreads: undefined"
-          },
-          {
-            "name": "http: apache-arrow|apache-arrow: load/data/multiple",
-            "value": 0.06389144699994631,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.008125000000000299 s\nthreads: undefined"
-          },
-          {
-            "name": "http: apache-arrow|apache-arrow: load/data/short_text",
-            "value": 0.06502060499991558,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.008576000000000056 s\nthreads: undefined"
-          },
-          {
-            "name": "http: apache-arrow|apache-arrow: select/olap/multiple",
-            "value": 0.017312042000071415,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.001573999999999659 s\nthreads: undefined"
-          },
-          {
-            "name": "http: apache-arrow|apache-arrow: select/olap/n_workers/multiple",
-            "value": 0.01750684000006686,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.0016609999999993574 s\nthreads: undefined"
-          }
-        ]
-      },
       {
         "commit": {
           "author": {
@@ -57732,6 +57630,144 @@ window.BENCHMARK_DATA = {
             "value": 0.44275864899998396,
             "unit": "s/iter",
             "extra": "iterations: 5\ncpu: 0.0025790000000183166 s\nthreads: undefined"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "kou@clear-code.com",
+            "name": "Sutou Kouhei",
+            "username": "kou"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "31d5ccc019518e9acd7445c5012c0bd1e79631c9",
+          "message": "generated column: validate generator before setting it (#3156)\n\n`grn_obj_set_generator()` set a new generator and then parsed it. If the\nnew generator was invalid, it reset the generator to empty. But the\ncaller didn't save the column spec on error. So the generator in memory\nwas empty but the generator in the database was still the old generator.\n\nThis parses a new generator before setting it. If the new generator is\ninvalid, the current generator is kept.\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-10T14:17:40+09:00",
+          "tree_id": "622f589c498a6da746963d81af7b8683eec0c816",
+          "url": "https://github.com/groonga/groonga/commit/31d5ccc019518e9acd7445c5012c0bd1e79631c9"
+        },
+        "date": 1796880197395,
+        "tool": "googlecpp",
+        "benches": [
+          {
+            "name": "stdio: json|json: load/data/multiple",
+            "value": 0.20223286900005633,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.007964999999999986 s\nthreads: undefined"
+          },
+          {
+            "name": "stdio: json|json: load/data/short_text",
+            "value": 0.15327916000001096,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.0068970000000002085 s\nthreads: undefined"
+          },
+          {
+            "name": "stdio: json|json: select/olap/multiple",
+            "value": 0.009245349000025271,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.000240000000000129 s\nthreads: undefined"
+          },
+          {
+            "name": "stdio: json|json: select/olap/n_workers/multiple",
+            "value": 0.008836496000014904,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.00020100000000011775 s\nthreads: undefined"
+          },
+          {
+            "name": "stdio: json|json: sharding/logical_select/filter",
+            "value": 0.32328021500001114,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.0008859999999994983 s\nthreads: undefined"
+          },
+          {
+            "name": "stdio: json|json: sharding/logical_select/n_workers/filter",
+            "value": 0.33108622499997864,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.0008720000000025374 s\nthreads: undefined"
+          },
+          {
+            "name": "stdio: json|json: wal_recover/db/auto_recovery/column/index",
+            "value": 1.0302582959999995,
+            "unit": "s/iter",
+            "extra": "iterations: 1\ncpu: 0.00019899999999900553 s\nthreads: undefined"
+          },
+          {
+            "name": "http: json|json: load/data/multiple",
+            "value": 0.1242491999998947,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.004638000000000059 s\nthreads: undefined"
+          },
+          {
+            "name": "http: json|json: load/data/short_text",
+            "value": 0.07856644500009224,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.003882000000000066 s\nthreads: undefined"
+          },
+          {
+            "name": "http: json|json: select/olap/multiple",
+            "value": 0.010050449999937427,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.0010830000000001394 s\nthreads: undefined"
+          },
+          {
+            "name": "http: json|json: select/olap/n_workers/multiple",
+            "value": 0.01111008100002664,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.0025239999999999707 s\nthreads: undefined"
+          },
+          {
+            "name": "http: json|json: sharding/logical_select/filter",
+            "value": 0.32105790700006764,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.002631999999999829 s\nthreads: undefined"
+          },
+          {
+            "name": "http: json|json: sharding/logical_select/n_workers/filter",
+            "value": 0.33237794300004,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.002718000000003329 s\nthreads: undefined"
+          },
+          {
+            "name": "http: apache-arrow|apache-arrow: load/data/multiple",
+            "value": 0.04037295899996707,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.006815000000000085 s\nthreads: undefined"
+          },
+          {
+            "name": "http: apache-arrow|apache-arrow: load/data/short_text",
+            "value": 0.039645938999854025,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.006748000000000254 s\nthreads: undefined"
+          },
+          {
+            "name": "http: apache-arrow|apache-arrow: select/olap/multiple",
+            "value": 0.01637224200004539,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.00172300000000003 s\nthreads: undefined"
+          },
+          {
+            "name": "http: apache-arrow|apache-arrow: select/olap/n_workers/multiple",
+            "value": 0.034669086000008065,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.00362900000000016 s\nthreads: undefined"
+          },
+          {
+            "name": "http: apache-arrow|apache-arrow: sharding/logical_select/filter",
+            "value": 0.32833693600008473,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.0030809999999918403 s\nthreads: undefined"
+          },
+          {
+            "name": "http: apache-arrow|apache-arrow: sharding/logical_select/n_workers/filter",
+            "value": 0.33857813399998804,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.0027330000000063137 s\nthreads: undefined"
           }
         ]
       }
