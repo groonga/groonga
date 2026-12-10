@@ -1,0 +1,29 @@
+#$GRN_JA_N_DATA_SEGMENTS=3000
+
+#@timeout 300
+
+table_create Memos TABLE_HASH_KEY ShortText
+column_create Memos content COLUMN_SCALAR ShortText
+
+# An EINFO segment has 524,288 (4MiB / 8B) entries. Entries from 0 to
+# 524,287 are stored in an EINFO segment for them. It's created on JA
+# creation. We need a new EINFO segment for the entry of the record
+# whose ID is 524,288.
+# The check below must have a new EINFO segment that has
+# element_info_index: 1 in addition to the existing EINFO segment. Its
+# segment ID must be 1. It's the first free segment. The existing EINFO
+# segment is the segment 0.
+
+#@disable-logging
+#@generate-series 1 524287 Memos '{"_key" => "k#{i}", "content" => "x"}'
+#@enable-logging
+
+check --obj Memos.content
+
+load --table Memos
+[
+["_key","content"],
+["k524288","x"]
+]
+
+check --obj Memos.content

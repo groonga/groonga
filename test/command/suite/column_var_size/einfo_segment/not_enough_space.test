@@ -1,0 +1,30 @@
+#$GRN_JA_N_DATA_SEGMENTS=1000
+
+#@timeout 300
+
+table_create Memos TABLE_HASH_KEY ShortText
+column_create Memos content COLUMN_SCALAR ShortText
+
+# An EINFO segment has 524,288 (4MiB / 8B) entries. Entries from 0 to
+# 524,287 are stored in an EINFO segment for them. It's created on JA
+# creation. We need a new EINFO segment for the entry of the record
+# whose ID is 524,288. But the JA has only 999 free segments. They are
+# less than the number of segments that are reserved for new GINFO
+# segments (2,062). So we cannot use any free segment for the new
+# EINFO segment.
+
+#@disable-logging
+#@generate-series 1 524287 Memos '{"_key" => "k#{i}", "content" => "x"}'
+#@enable-logging
+
+load --table Memos
+[
+["_key","content"],
+["k524288","x"]
+]
+
+# The set fails before hooks run and before the new EINFO segment is
+# allocated. The check below must not have a new EINFO segment. It
+# must have only the existing EINFO segment that has
+# element_info_index: 0.
+check --obj Memos.content
