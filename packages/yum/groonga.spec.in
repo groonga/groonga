@@ -25,7 +25,7 @@ Release:	1%{?dist}
 Summary:	An Embeddable Fulltext Search Engine
 
 Group:		Applications/Text
-License:	LGPLv2
+License:	LGPL-2.1-or-later
 URL:		http://groonga.org/
 Source0:	http://packages.groonga.org/source/groonga/groonga-%{version}.tar.gz
 
@@ -71,7 +71,7 @@ on relational data model.
 %package libs
 Summary:	Runtime libraries for Groonga
 Group:		System Environment/Libraries
-License:	LGPLv2 and (MIT or GPLv2)
+License:	LGPL-2.1-or-later AND (MIT OR GPL-2.0-only)
 Requires:	arrow@APACHE_ARROW_SO_VERSION@-libs
 Requires:	libzstd
 Requires:	lz4
@@ -91,7 +91,7 @@ This package contains the libraries for Groonga
 
 %package examples
 Summary:	Examples for Groonga
-License:	LGPLv2
+License:	LGPL-2.1-or-later
 Requires:	%{name} = %{version}-%{release}
 
 %description examples
@@ -99,7 +99,7 @@ This package contains the examples for Groonga
 
 %package tools
 Summary:	Tools for Groonga
-License:	LGPLv2
+License:	LGPL-2.1-or-later
 Requires:	%{name} = %{version}-%{release}
 
 %description tools
@@ -108,7 +108,7 @@ This package contains the tools for Groonga
 %package server-common
 Summary:	Common packages for the Groonga server and the Groonga HTTP server
 Group:		Applications/Text
-License:	LGPLv2
+License:	LGPL-2.1-or-later
 Requires:	%{name} = %{version}-%{release}
 Requires(pre):	shadow-utils
 
@@ -118,7 +118,7 @@ This package provides common settings for server use
 %package server-gqtp
 Summary:	Groonga GQTP server
 Group:		Applications/Text
-License:	LGPLv2
+License:	LGPL-2.1-or-later
 Requires:	%{name}-server-common = %{version}-%{release}
 Requires(pre):	shadow-utils
 %systemd_requires
@@ -131,7 +131,7 @@ This package contains the Groonga GQTP server
 %package server-http
 Summary:	Groonga HTTP server
 Group:		Applications/Text
-License:	LGPLv2
+License:	LGPL-2.1-or-later
 Requires:	%{name}-server-common = %{version}-%{release}
 Requires:	curl
 Requires(pre):	shadow-utils
@@ -143,7 +143,7 @@ This package contains the Groonga HTTP server
 %package doc
 Summary:	Documentation for Groonga
 Group:		Documentation
-License:	LGPLv2 and BSD
+License:	LGPL-2.1-or-later AND BSD-2-Clause
 
 %description doc
 Documentation for Groonga
