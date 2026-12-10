@@ -17,7 +17,8 @@ noinst_PROGRAMS =				\
 	bench-between-sequential		\
 	bench-nfkc				\
 	bench-cache				\
-	bench-distance
+	bench-distance				\
+	bench-index-column-update
 endif
 
 EXTRA_DIST =					\
@@ -70,6 +71,9 @@ nodist_EXTRA_bench_result_set_raw_SOURCES = $(NONEXISTENT_CXX_SOURCE)
 bench_between_sequential_SOURCES = bench-between-sequential.c
 nodist_EXTRA_bench_between_sequential_SOURCES = $(NONEXISTENT_CXX_SOURCE)
 
+bench_index_column_update_SOURCES = bench-index-column-update.c
+nodist_EXTRA_bench_index_column_update_SOURCES = $(NONEXISTENT_CXX_SOURCE)
+
 bench_nfkc_SOURCES = bench-nfkc.c
 nodist_EXTRA_bench_nfkc_SOURCES = $(NONEXISTENT_CXX_SOURCE)
 
@@ -91,7 +95,8 @@ benchmarks =					\
 	run-bench-between-sequential		\
 	run-bench-nfkc				\
 	run-bench-cache				\
-	run-bench-distance
+	run-bench-distance			\
+	run-bench-index-column-update
 
 run-bench-table-factory: bench-table-factory
 	@echo $@:
@@ -171,6 +176,10 @@ run-bench-between-sequential: bench-between-sequential
 	env							\
 	  GRN_RUBY_SCRIPTS_DIR="$(top_srcdir)/lib/mrb/scripts"	\
 	  ./bench-between-sequential
+
+run-bench-index-column-update: bench-index-column-update
+	@echo $@:
+	./bench-index-column-update
 
 run-bench-nfkc: bench-nfkc
 	@echo $@:

@@ -25,7 +25,33 @@
 #  include <execinfo.h>
 #endif
 
+/*
+ * The number of allocated memory blocks.
+ *
+ * All threads update one counter on each allocation and free if it's
+ * a global atomic counter. It's a bottleneck when many threads
+ * allocate memory at the same time. So each grn_ctx_impl has its own
+ * non-atomic counter. It's safe because a grn_ctx is used by only one
+ * thread at a time. grn_gctx is the exception: it's shared by all
+ * threads. Allocations without grn_ctx_impl and with grn_gctx update
+ * the global counter atomically. The counter in grn_ctx_impl is added
+ * to the global counter when grn_ctx_impl is finished.
+ *
+ * A block may be freed by another context. So each counter may wrap
+ * around but the sum is correct.
+ *
+ * grn_alloc_count() is used only for logs, status and
+ * GRN_FAIL_MALLOC_MAX_COUNT for tests. So it can be slow. It locks
+ * the list of grn_ctx_impl and sums all counters. We don't use
+ * grn_glock for the list because memory may be allocated while
+ * grn_glock is locked and grn_alloc_count() may be called on
+ * allocation failure. We never allocate memory while
+ * alloc_count_lock is locked.
+ */
 static uint32_t alloc_count = 0;
+static bool alloc_count_lock_initialized = false;
+static grn_critical_section alloc_count_lock;
+static struct _grn_ctx_impl *alloc_counters = NULL;
 
 static bool grn_fail_malloc_enable = false;
 static double grn_fail_malloc_prob = 0.0;
@@ -35,16 +61,46 @@ static char *grn_fail_malloc_file = NULL;
 static int grn_fail_malloc_line = 0;
 static int grn_fail_malloc_max_count = -1;
 
-#define GRN_ADD_ALLOC_COUNT(count)                                             \
+#define GRN_ADD_ALLOC_COUNT(ctx, n)                                            \
   do {                                                                         \
-    uint32_t alloced;                                                          \
-    GRN_ATOMIC_ADD_EX(&alloc_count, count, alloced);                           \
+    if ((ctx)->impl && (ctx) != &grn_gctx) {                                   \
+      (ctx)->impl->alloc_counter.count += (n);                                 \
+    } else {                                                                   \
+      uint32_t alloced;                                                        \
+      GRN_ATOMIC_ADD_EX(&alloc_count, n, alloced);                             \
+    }                                                                          \
   } while (0)
 
 uint32_t
 grn_alloc_count(void)
 {
-  return alloc_count;
+  if (!alloc_count_lock_initialized) {
+    return alloc_count;
+  }
+  CRITICAL_SECTION_ENTER(alloc_count_lock);
+  uint32_t count = alloc_count;
+  struct _grn_ctx_impl *impl;
+  for (impl = alloc_counters; impl; impl = impl->alloc_counter.next) {
+    /* This may be updated by another thread. We don't need the exact
+     * value. */
+    count += *((volatile uint32_t *)&(impl->alloc_counter.count));
+  }
+  CRITICAL_SECTION_LEAVE(alloc_count_lock);
+  return count;
+}
+
+void
+grn_alloc_init(void)
+{
+  CRITICAL_SECTION_INIT(alloc_count_lock);
+  alloc_count_lock_initialized = true;
+}
+
+void
+grn_alloc_fin(void)
+{
+  alloc_count_lock_initialized = false;
+  CRITICAL_SECTION_FIN(alloc_count_lock);
 }
 
 void
@@ -367,6 +423,16 @@ grn_alloc_info_free(grn_ctx *ctx)
 void
 grn_alloc_init_ctx_impl(grn_ctx *ctx)
 {
+  struct _grn_ctx_impl *impl = ctx->impl;
+  impl->alloc_counter.count = 0;
+  impl->alloc_counter.prev = NULL;
+  CRITICAL_SECTION_ENTER(alloc_count_lock);
+  impl->alloc_counter.next = alloc_counters;
+  if (alloc_counters) {
+    alloc_counters->alloc_counter.prev = impl;
+  }
+  alloc_counters = impl;
+  CRITICAL_SECTION_LEAVE(alloc_count_lock);
 #ifdef GRN_WITH_MEMORY_DEBUG
   ctx->impl->alloc_info = NULL;
 #endif
@@ -377,6 +443,21 @@ grn_alloc_fin_ctx_impl(grn_ctx *ctx)
 {
   int i;
   grn_io_mapinfo *mi;
+  {
+    struct _grn_ctx_impl *impl = ctx->impl;
+    uint32_t alloced;
+    CRITICAL_SECTION_ENTER(alloc_count_lock);
+    if (impl->alloc_counter.prev) {
+      impl->alloc_counter.prev->alloc_counter.next = impl->alloc_counter.next;
+    } else {
+      alloc_counters = impl->alloc_counter.next;
+    }
+    if (impl->alloc_counter.next) {
+      impl->alloc_counter.next->alloc_counter.prev = impl->alloc_counter.prev;
+    }
+    GRN_ATOMIC_ADD_EX(&alloc_count, impl->alloc_counter.count, alloced);
+    CRITICAL_SECTION_LEAVE(alloc_count_lock);
+  }
   for (i = 0, mi = ctx->impl->segs; i < GRN_CTX_N_SEGMENTS; i++, mi++) {
     if (mi->map) {
       // GRN_LOG(ctx, GRN_LOG_NOTICE, "unmap in ctx_fin(%d,%d,%d)", i,
@@ -814,7 +895,7 @@ grn_malloc_default(
   {
     void *res = malloc(size);
     if (res) {
-      GRN_ADD_ALLOC_COUNT(1);
+      GRN_ADD_ALLOC_COUNT(ctx, 1);
       grn_alloc_info_add(res, size, file, line, func);
     } else {
       if (!(res = malloc(size))) {
@@ -827,10 +908,10 @@ grn_malloc_default(
              size,
              file,
              line,
-             alloc_count,
+             grn_alloc_count(),
              grn_error_get_current_system_message());
       } else {
-        GRN_ADD_ALLOC_COUNT(1);
+        GRN_ADD_ALLOC_COUNT(ctx, 1);
         grn_alloc_info_add(res, size, file, line, func);
       }
     }
@@ -848,7 +929,7 @@ grn_calloc_default(
   {
     void *res = calloc(size, 1);
     if (res) {
-      GRN_ADD_ALLOC_COUNT(1);
+      GRN_ADD_ALLOC_COUNT(ctx, 1);
       grn_alloc_info_add(res, size, file, line, func);
     } else {
       if (!(res = calloc(size, 1))) {
@@ -861,10 +942,10 @@ grn_calloc_default(
              size,
              file,
              line,
-             alloc_count,
+             grn_alloc_count(),
              grn_error_get_current_system_message());
       } else {
-        GRN_ADD_ALLOC_COUNT(1);
+        GRN_ADD_ALLOC_COUNT(ctx, 1);
         grn_alloc_info_add(res, size, file, line, func);
       }
     }
@@ -882,7 +963,7 @@ grn_free_default(
   grn_alloc_info_check(ctx, ptr);
   {
     if (ptr) {
-      GRN_ADD_ALLOC_COUNT(-1);
+      GRN_ADD_ALLOC_COUNT(ctx, -1);
     } else {
       GRN_LOG(ctx,
               GRN_LOG_ALERT,
@@ -890,7 +971,7 @@ grn_free_default(
               ptr,
               file,
               line,
-              alloc_count);
+              grn_alloc_count());
     }
     free(ptr);
   }
@@ -922,7 +1003,7 @@ grn_realloc_default(grn_ctx *ctx,
              size,
              file,
              line,
-             alloc_count,
+             grn_alloc_count(),
              grn_error_get_current_system_message());
         return NULL;
       }
@@ -930,7 +1011,7 @@ grn_realloc_default(grn_ctx *ctx,
     if (ptr) {
       grn_alloc_info_change(ptr, res, size);
     } else {
-      GRN_ADD_ALLOC_COUNT(1);
+      GRN_ADD_ALLOC_COUNT(ctx, 1);
       grn_alloc_info_add(res, size, file, line, func);
     }
   } else {
@@ -938,7 +1019,7 @@ grn_realloc_default(grn_ctx *ctx,
       return NULL;
     }
     grn_alloc_info_check(ctx, ptr);
-    GRN_ADD_ALLOC_COUNT(-1);
+    GRN_ADD_ALLOC_COUNT(ctx, -1);
     free(ptr);
     res = NULL;
   }
@@ -955,7 +1036,7 @@ grn_strdup_default(
   {
     char *res = grn_strdup_raw(s);
     if (res) {
-      GRN_ADD_ALLOC_COUNT(1);
+      GRN_ADD_ALLOC_COUNT(ctx, 1);
       grn_alloc_info_add(res, strlen(res) + 1, file, line, func);
     } else {
       if (!(res = grn_strdup_raw(s))) {
@@ -968,10 +1049,10 @@ grn_strdup_default(
              s,
              file,
              line,
-             alloc_count,
+             grn_alloc_count(),
              grn_error_get_current_system_message());
       } else {
-        GRN_ADD_ALLOC_COUNT(1);
+        GRN_ADD_ALLOC_COUNT(ctx, 1);
         grn_alloc_info_add(res, strlen(res) + 1, file, line, func);
       }
     }
@@ -1013,7 +1094,7 @@ grn_fail_malloc_should_fail(size_t size,
   }
 
   if (grn_fail_malloc_max_count >= 0 &&
-      alloc_count >= (uint32_t)grn_fail_malloc_max_count) {
+      grn_alloc_count() >= (uint32_t)grn_fail_malloc_max_count) {
     return true;
   }
 
@@ -1025,7 +1106,7 @@ grn_malloc_fail(
   grn_ctx *ctx, size_t size, const char *file, int line, const char *func)
 {
   MERR("[alloc][fail][malloc] <%u>: <%" GRN_FMT_SIZE ">: %s:%d: %s",
-       alloc_count,
+       grn_alloc_count(),
        size,
        file,
        line,
@@ -1038,7 +1119,7 @@ grn_calloc_fail(
   grn_ctx *ctx, size_t size, const char *file, int line, const char *func)
 {
   MERR("[alloc][fail][calloc] <%u>: <%" GRN_FMT_SIZE ">: %s:%d: %s",
-       alloc_count,
+       grn_alloc_count(),
        size,
        file,
        line,
@@ -1055,7 +1136,7 @@ grn_realloc_fail(grn_ctx *ctx,
                  const char *func)
 {
   MERR("[alloc][fail][realloc] <%u>: <%p:%" GRN_FMT_SIZE ">: %s:%d: %s",
-       alloc_count,
+       grn_alloc_count(),
        ptr,
        size,
        file,
@@ -1069,7 +1150,7 @@ grn_strdup_fail(
   grn_ctx *ctx, const char *s, const char *file, int line, const char *func)
 {
   MERR("[alloc][fail][strdup] <%u>: <%" GRN_FMT_SIZE ">: %s:%d: %s: <%s>",
-       alloc_count,
+       grn_alloc_count(),
        s ? strlen(s) : 0,
        file,
        line,

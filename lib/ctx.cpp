@@ -537,6 +537,7 @@ exit:
     if (ctx->impl->values) {
       grn_array_close(ctx, ctx->impl->values);
     }
+    grn_alloc_fin_ctx_impl(ctx);
     CRITICAL_SECTION_FIN(ctx->impl->columns_cache_lock);
     CRITICAL_SECTION_FIN(ctx->impl->lock);
     grn_io_anon_unmap(ctx, &mi, IMPL_SIZE);
@@ -1067,6 +1068,7 @@ grn_init(void)
 #ifdef WIN32
   grn_windows_init();
 #endif
+  grn_alloc_init();
   grn_slow_log_init();
   grn_init_from_env();
   grn_init_external_libraries();
@@ -1165,6 +1167,7 @@ fail_ctx_init_internal:
   CRITICAL_SECTION_FIN(grn_glock);
   grn_alloc_info_fin();
   grn_fin_external_libraries();
+  grn_alloc_fin();
 #ifdef WIN32
   grn_windows_fin();
 #endif
@@ -1289,6 +1292,7 @@ grn_fin(void)
   CRITICAL_SECTION_FIN(grn_glock);
   grn_alloc_info_fin();
   grn_fin_external_libraries();
+  grn_alloc_fin();
 #ifdef WIN32
   grn_windows_fin();
 #endif

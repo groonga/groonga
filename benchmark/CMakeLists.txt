@@ -38,6 +38,9 @@ target_link_libraries(bench-geo-distance libgroonga grnbench)
 add_executable(bench-geo-select bench-geo-select.c)
 target_link_libraries(bench-geo-select libgroonga grnbench)
 
+add_executable(bench-index-column-update bench-index-column-update.c)
+target_link_libraries(bench-index-column-update libgroonga grnbench)
+
 add_executable(bench-nfkc bench-nfkc.c)
 target_link_libraries(bench-nfkc libgroonga grnbench)
 
