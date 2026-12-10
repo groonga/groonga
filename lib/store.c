@@ -2731,12 +2731,10 @@ grn_ja_ensure_einfo_segment(grn_ctx *ctx, grn_ja *ja, grn_id id)
     uint32_t seg;
     for (seg = 0; seg < grn_ja_n_data_segments; seg++) {
       if (SEGMENT_INFO_AT(ja, seg) == 0) {
-        n_free_segments++;
-        if (n_free_segments == 1) {
-          /* n_free_segments is monotonically increased. So it's 1 only
-           * when the first free segment is found. */
+        if (n_free_segments == 0) {
           first_free_segment = seg;
         }
+        n_free_segments++;
 
         if (n_free_segments > n_ginfo_reserved_segments) {
           /*
