@@ -537,6 +537,41 @@ grn_io_get_segment_file_info(grn_io *io, uint32_t segno)
   return &(io->fis[grn_io_compute_nth_file_info(io, segno)]);
 }
 
+/* maps of a temporary grn_io may be large (e.g. 4MiB for the chunk of
+ * an index) but only a few elements may be used. We use anonymous mmap
+ * instead of GRN_CALLOC() for a large one. Anonymous mmap provides
+ * zero-filled pages on demand.
+ *
+ * calloc() in glibc doesn't clear a large region allocated by mmap()
+ * because it's already zero-filled. But glibc increases the threshold
+ * for mmap() when such a region is freed. So the next calloc() may
+ * allocate it from the heap and clear all of it by memset(). It's slow
+ * for small temporary indexes that are created and truncated many
+ * times. */
+#define GRN_IO_TMP_MAPS_MMAP_THRESHOLD (64 * 1024)
+
+static inline grn_io_mapinfo *
+grn_io_tmp_maps_alloc(grn_ctx *ctx, uint32_t max_segment)
+{
+  size_t size = sizeof(grn_io_mapinfo) * max_segment;
+  if (size < GRN_IO_TMP_MAPS_MMAP_THRESHOLD) {
+    return GRN_CALLOC(size);
+  } else {
+    return (grn_io_mapinfo *)GRN_IO_FILE_MAP(ctx, NULL, NULL, 0, size);
+  }
+}
+
+static inline void
+grn_io_tmp_maps_free(grn_ctx *ctx, grn_io_mapinfo *maps, uint32_t max_segment)
+{
+  size_t size = sizeof(grn_io_mapinfo) * max_segment;
+  if (size < GRN_IO_TMP_MAPS_MMAP_THRESHOLD) {
+    GRN_FREE(maps);
+  } else {
+    grn_io_file_unmap(ctx, NULL, NULL, maps, size);
+  }
+}
+
 static grn_io *
 grn_io_create_tmp(grn_ctx *ctx,
                   uint32_t header_size,
@@ -560,8 +595,8 @@ grn_io_create_tmp(grn_ctx *ctx,
     header->lock = 0;
     grn_memcpy(header->idstr, GRN_IO_IDSTR, 16);
     if ((io = GRN_CALLOC(sizeof(grn_io)))) {
-      grn_io_mapinfo *maps = NULL;
-      if ((maps = GRN_CALLOC(sizeof(grn_io_mapinfo) * max_segment))) {
+      grn_io_mapinfo *maps = grn_io_tmp_maps_alloc(ctx, max_segment);
+      if (maps) {
         io->header = header;
         io->user_header = (((byte *)header) + IO_HEADER_SIZE);
         io->maps = maps;
@@ -1092,10 +1127,16 @@ grn_io_close(grn_ctx *ctx, grn_io *io)
     uint32_t i;
     uint32_t max_segment;
     uint32_t segment_size;
+    uint32_t n_maps;
 
     max_segment = grn_io_max_segment(io);
     segment_size = io->header->segment_size;
-    for (i = 0; i < max_segment; i++) {
+    /* We don't need to check segments after all mapped segments are
+     * found. It's important for a temporary grn_io. maps of a
+     * temporary grn_io may be anonymous mmap and we don't want to
+     * touch pages that aren't used. */
+    n_maps = io->nmaps;
+    for (i = 0; i < max_segment && n_maps > 0; i++) {
       grn_io_mapinfo *mi;
       mi = &(io->maps[i]);
       if (mi->map) {
@@ -1104,9 +1145,14 @@ grn_io_close(grn_ctx *ctx, grn_io *io)
         if (grn_io_file_unmap(ctx, io, fi, mi->map, segment_size) != 0) {
           grn_io_file_discard(ctx, fi, mi->map, segment_size);
         }
+        n_maps--;
       }
     }
-    GRN_FREE(io->maps);
+    if (io->flags & GRN_IO_TEMPORARY) {
+      grn_io_tmp_maps_free(ctx, io->maps, io->header->max_segment);
+    } else {
+      GRN_FREE(io->maps);
+    }
   }
   if (grn_io_file_unmap(ctx, io, io->fis, io->header, io->base) != 0) {
     grn_io_file_discard(ctx, io->fis, io->header, io->base);
