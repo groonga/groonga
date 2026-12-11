@@ -35,7 +35,9 @@
  * thread at a time. grn_gctx is the exception: it's shared by all
  * threads. Allocations without grn_ctx_impl and with grn_gctx update
  * the global counter atomically. The counter in grn_ctx_impl is added
- * to the global counter when grn_ctx_impl is finished.
+ * to the global counter when grn_ctx_impl is finished. Memory must not
+ * be allocated nor freed with the grn_ctx_impl after it. grn_ctx_impl
+ * itself is mapped and unmapped without ctx->impl.
  *
  * A block may be freed by another context. So each counter may wrap
  * around but the sum is correct.
@@ -443,6 +445,22 @@ grn_alloc_fin_ctx_impl(grn_ctx *ctx)
 {
   int i;
   grn_io_mapinfo *mi;
+  for (i = 0, mi = ctx->impl->segs; i < GRN_CTX_N_SEGMENTS; i++, mi++) {
+    if (mi->map) {
+      // GRN_LOG(ctx, GRN_LOG_NOTICE, "unmap in ctx_fin(%d,%d,%d)", i,
+      // (mi->count & GRN_CTX_SEGMENT_MASK), mi->nref);
+      if (mi->count & GRN_CTX_SEGMENT_VLEN) {
+        grn_io_anon_unmap(ctx,
+                          mi,
+                          (size_t)((int64_t)(mi->nref) * grn_pagesize));
+      } else {
+        grn_io_anon_unmap(ctx, mi, GRN_CTX_SEGMENT_SIZE);
+      }
+    }
+  }
+  /* Segments may be allocated by GRN_MALLOC() with the mmap
+   * emulation. So we must add the counter to the global counter after
+   * we unmap them. */
   {
     struct _grn_ctx_impl *impl = ctx->impl;
     uint32_t alloced;
@@ -457,19 +475,6 @@ grn_alloc_fin_ctx_impl(grn_ctx *ctx)
     }
     GRN_ATOMIC_ADD_EX(&alloc_count, impl->alloc_counter.count, alloced);
     CRITICAL_SECTION_LEAVE(alloc_count_lock);
-  }
-  for (i = 0, mi = ctx->impl->segs; i < GRN_CTX_N_SEGMENTS; i++, mi++) {
-    if (mi->map) {
-      // GRN_LOG(ctx, GRN_LOG_NOTICE, "unmap in ctx_fin(%d,%d,%d)", i,
-      // (mi->count & GRN_CTX_SEGMENT_MASK), mi->nref);
-      if (mi->count & GRN_CTX_SEGMENT_VLEN) {
-        grn_io_anon_unmap(ctx,
-                          mi,
-                          (size_t)((int64_t)(mi->nref) * grn_pagesize));
-      } else {
-        grn_io_anon_unmap(ctx, mi, GRN_CTX_SEGMENT_SIZE);
-      }
-    }
   }
 }
 

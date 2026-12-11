@@ -540,8 +540,10 @@ exit:
     grn_alloc_fin_ctx_impl(ctx);
     CRITICAL_SECTION_FIN(ctx->impl->columns_cache_lock);
     CRITICAL_SECTION_FIN(ctx->impl->lock);
-    grn_io_anon_unmap(ctx, &mi, IMPL_SIZE);
+    /* grn_ctx_impl is mapped without ctx->impl. We must unmap it
+     * without ctx->impl too. See alloc.c. */
     ctx->impl = NULL;
+    grn_io_anon_unmap(ctx, &mi, IMPL_SIZE);
   }
 
   return ctx->rc;
@@ -910,6 +912,9 @@ grn_ctx_impl_fin(grn_ctx *ctx)
   {
     grn_io_mapinfo mi;
     mi.map = (void *)ctx->impl;
+    /* grn_ctx_impl is mapped without ctx->impl. We must unmap it
+     * without ctx->impl too. See alloc.c. */
+    ctx->impl = NULL;
     grn_io_anon_unmap(ctx, &mi, IMPL_SIZE);
   }
 
