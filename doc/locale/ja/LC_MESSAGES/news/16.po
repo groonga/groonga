@@ -17,11 +17,107 @@ msgstr ""
 msgid "News - 16 series"
 msgstr "お知らせ - 16系"
 
-msgid "Release 16.1.8 - 2026-11-30"
-msgstr "16.1.8リリース - 2026-11-30"
+msgid "Release 16.1.9 - 2026-12-14"
+msgstr "16.1.9リリース - 2026-12-14"
 
 msgid "Improvements"
 msgstr "改良"
+
+msgid "[{doc}`/reference/executables/groonga`] Added support for named tables and columns in an in-memory database"
+msgstr "[{doc}`/reference/executables/groonga`] インメモリデータベースで名前付きのテーブルおよびカラムをサポート"
+
+msgid "The `groonga` command uses the in-memory database when no database path is specified. It was a temporary database before. You couldn't create a named table or column in the temporary database. `table_create` could crash in it. You can create them now."
+msgstr "`groonga`コマンドはデータベースのパスが指定されていない場合、インメモリデータベースを使います。以前はこれを一時データベースと呼んでいました。その中では名前付きのテーブルやカラムを作成することができませんでした。また、`table_create`を実行するとクラッシュする場合がありました。現在ではそれらを作成できるようになっています。"
+
+msgid "You can also use it by specifying `:memory:` as the database path."
+msgstr "データベースのパスに`:memory:`を指定してもインメモリデータベースを使えます。"
+
+msgid "This uses the new experimental IO backend API. An IO backend stores database files somewhere other than the local file system. See `include/groonga/io.h` for details."
+msgstr "インメモリデータベースでは新しい実験的なIOバックエンドAPIを利用しています。それはデータベースファイルをローカルファイルシステム以外の場所に格納します。詳細は`include/groonga/io.h`を参照してください。"
+
+msgid "[{doc}`/reference/commands/io_flush`] Added the `lock` option"
+msgstr "[{doc}`/reference/commands/io_flush`] `lock`オプションを追加"
+
+msgid "`io_flush` locks target objects while flushing. You can disable it by {ref}`io-flush-lock`."
+msgstr "`io_flush`はフラッシュ中に対象オブジェクトをロックしますが、{ref}`io-flush-lock`で無効にできるようになりました。"
+
+msgid "`--lock no` is faster when you flush frequently because each target object is flushed only once. Use it only when nobody else changes the target objects while flushing."
+msgstr "`--lock no`を指定すると対象のオブジェクトは1回だけフラッシュされます。そのため、頻繁にフラッシュを行う場合に処理が高速化されます。ただし、このオプションはフラッシュの実行中に他の処理が対象のオブジェクトを変更する可能性がない場合にのみ使用してください。"
+
+msgid "[Linux] Improved performance of searches that find only a few records"
+msgstr "[Linux] 数件しかヒットしない検索のパフォーマンスを改善"
+
+msgid "Stopped using transparent huge pages for temporary objects such as a result set. For example, the elapsed time of a PGroonga search that finds 1 record from 10000 records is reduced from about 150us to about 26us when `/sys/kernel/mm/transparent_hugepage/enabled` is `always`."
+msgstr "結果セットのような一時的なオブジェクトでTransparent Huge Pagesを使わないように変更しました。例えば`/sys/kernel/mm/transparent_hugepage/enabled`が`always`の場合、1万件のレコードから1件がヒットするPGroongaの検索時間は約150マイクロ秒から約26マイクロ秒に短縮されます。"
+
+msgid "A search that finds many records may be a little slower."
+msgstr "多数のレコードがヒットする検索は、少し時間がかかる場合があります。"
+
+msgid "Fixes"
+msgstr "修正"
+
+msgid "[{doc}`/reference/commands/column_create`] Fixed some problems in parallel offline index construction"
+msgstr "[{doc}`/reference/commands/column_create`] 並列静的インデックス構築におけるいくつかの問題を修正"
+
+msgid "It used a lot of memory when there were many tasks. Reduced memory usage by limiting the number of tasks."
+msgstr "タスクが多いとメモリーを大量に消費していました。タスク数を制限することで、メモリー使用量を削減しました。"
+
+msgid "`column_create` succeeded even when a task failed to build an index. `column_create` reports the error now."
+msgstr "インデックスの構築タスクが失敗した場合でも`column_create`が成功してしまうことがありましたが、`column_create`がエラーを報告するように修正しました。"
+
+msgid "A broken index was built without any error when a block was larger than 4GiB. This could happen when each record had a lot of data. A correct index is built now."
+msgstr "ブロックが4GiBを超えるとエラーが発生せずに破損したインデックスが作成されてしまうことがありました。これは各レコードに大量のデータが含まれている場合に起こる可能性がありました。正しいインデックスが作成されるように修正しました。"
+
+msgid "Reported by Kuniharu AKAHANE."
+msgstr "Kuniharu AKAHANEさんの報告。"
+
+msgid "[GH-3102](https://github.com/groonga/groonga/pull/3102)"
+msgstr ""
+
+msgid "[GH-3103](https://github.com/groonga/groonga/pull/3103)"
+msgstr ""
+
+msgid "[{ref}`generated-column`] Fixed a crash with a fixed size generated column"
+msgstr "[{ref}`generated-column`] 固定長の生成カラムでクラッシュする問題を修正"
+
+msgid "For example, `load` crashed for a table that had a `UInt32` generated column."
+msgstr "例えば`UInt32`型の生成カラムを持つテーブルに`load`をするとクラッシュしていました。"
+
+msgid "[{doc}`/reference/extractors/extractor_html`][{doc}`/reference/normalizers`] Fixed some bugs in `ExtractorHTML` and `NormalizerHTML`"
+msgstr "[{doc}`/reference/extractors/extractor_html`][{doc}`/reference/normalizers`] `ExtractorHTML`と`NormalizerHTML`のいくつかの不具合を修正"
+
+msgid "A `<` that didn't start a tag removed the following text up to the next `>`. For example, `<p>1 < 2 and 3 > 2</p>` was extracted as `1  2`. `<` is treated as text now when it isn't followed by an ASCII letter, `/`, `!` or `?`."
+msgstr "タグの開始ではない`<`に続くテキストを次の`>`まで削除していました。例えば`<p>1 < 2 and 3 > 2</p>`は`1  2`として抽出されていました。`<`の直後にASCIIの英字、`/`、`!`、`?`が続かないときは`<`をテキストとして扱うように修正しました。"
+
+msgid "`NormalizerHTML` duplicated a character after an unterminated character reference. For example, `AT&T rocks` was normalized to `AT&T  rocks`."
+msgstr "`NormalizerHTML`で終端のない文字参照の後に文字が重複して現れていました。例えば`AT&T rocks`が`AT&T  rocks`のように正規化されていました。"
+
+msgid "Patch by YOLOW92."
+msgstr "YOLOW92さんのパッチ。"
+
+msgid "[{doc}`/reference/functions/snippet`][{doc}`/reference/functions/snippet_html`] Fixed undefined behavior"
+msgstr "[{doc}`/reference/functions/snippet`][{doc}`/reference/functions/snippet_html`] 未定義の動作を修正"
+
+msgid "`NULL` was passed to `strncat()`. The output isn't changed."
+msgstr "`strncat()`に`NULL`が渡されていたので修正しました。出力に変更はありません。"
+
+msgid "Fixed a wrong error message on a language model rename failure"
+msgstr "言語モデルの名称変更に失敗した際に表示される誤ったエラーメッセージを修正"
+
+msgid "It said \"manifest\" instead of \"model\"."
+msgstr "正しくは\"model\"ですが\"manifest\"になっていたため修正しました。"
+
+msgid "Thanks"
+msgstr "感謝"
+
+msgid "Kuniharu AKAHANE"
+msgstr "Kuniharu AKAHANEさん"
+
+msgid "YOLOW92"
+msgstr "YOLOW92さん"
+
+msgid "Release 16.1.8 - 2026-11-30"
+msgstr "16.1.8リリース - 2026-11-30"
 
 msgid "[{doc}`/reference/extractors/extractor_html`] Added the `selector` option"
 msgstr "[{doc}`/reference/extractors/extractor_html`] `selector`オプションを追加"
@@ -137,9 +233,6 @@ msgstr ""
 msgid "After: `[io][detect-type] failed to open: format ID is different: <PATH>: <GROONGA:IO:00001>`"
 msgstr ""
 
-msgid "Fixes"
-msgstr "修正"
-
 msgid "[{doc}`/reference/commands/column_create`] Added support for indexing a text that has too many same tokens by online index construction"
 msgstr "[{doc}`/reference/commands/column_create`] 同じトークンが大量に含まれるテキストの動的なインデックス構築をサポート"
 
@@ -206,9 +299,6 @@ msgstr "[WASI] フラッシュで変更を確実にストレージへ書き込�
 msgid "It wasn't guaranteed. Flush synchronizes files to the storage explicitly now."
 msgstr "以前は保証されていませんでした。フラッシュ時に明示的にファイルをストレージへ同期するようにしました。"
 
-msgid "Thanks"
-msgstr "感謝"
-
 msgid "Su-Sly"
 msgstr "Su-Slyさん"
 
@@ -217,9 +307,6 @@ msgstr "aqazreeさん"
 
 msgid "chan-mai"
 msgstr "chan-maiさん"
-
-msgid "YOLOW92"
-msgstr "YOLOW92さん"
 
 msgid "Release 16.1.5 - 2026-10-29"
 msgstr "16.1.5リリース - 2026-10-29"
