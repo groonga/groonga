@@ -43,6 +43,15 @@ See our Community page: https://groonga.org/docs/community.html
     Copyright (C) 1991-2025 Unicode, Inc.
     See the comment at the top of these files for details.
 
+### HTML Living Standard named character references
+
+  * Path: lib/normalizer_html_expand_named_char_ref.c
+  * License: The 3-clause BSD license. This file includes data derived
+    from https://html.spec.whatwg.org/entities.json in the HTML Living
+    Standard.
+    Copyright (C) WHATWG (Apple, Google, Mozilla, Microsoft).
+    See the comment at the top of this file for details.
+
 ## Authors
 
 ### Primary authors

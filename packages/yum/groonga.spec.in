@@ -25,7 +25,7 @@ Release:	1%{?dist}
 Summary:	An Embeddable Fulltext Search Engine
 
 Group:		Applications/Text
-License:	LGPL-2.1-or-later AND Unicode-3.0
+License:	LGPL-2.1-or-later AND Unicode-3.0 AND BSD-3-Clause
 URL:		http://groonga.org/
 Source0:	http://packages.groonga.org/source/groonga/groonga-%{version}.tar.gz
 
@@ -71,7 +71,7 @@ on relational data model.
 %package libs
 Summary:	Runtime libraries for Groonga
 Group:		System Environment/Libraries
-License:	LGPL-2.1-or-later AND (MIT OR GPL-2.0-only) AND Unicode-3.0
+License:	LGPL-2.1-or-later AND (MIT OR GPL-2.0-only) AND Unicode-3.0 AND BSD-3-Clause
 Requires:	arrow@APACHE_ARROW_SO_VERSION@-libs
 Requires:	libzstd
 Requires:	lz4
