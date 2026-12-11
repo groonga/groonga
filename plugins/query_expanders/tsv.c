@@ -28,16 +28,16 @@
 #include <stdlib.h>
 #include <string.h>
 
-#ifdef WIN32
+#ifdef _WIN32
 # include <windows.h>
 # include <share.h>
-#endif /* WIN32 */
+#endif /* _WIN32 */
 
 #define MAX_SYNONYM_BYTES 4096
 
 static grn_hash *synonyms = NULL;
 
-#ifdef WIN32
+#ifdef _WIN32
 static char win32_synonyms_file[MAX_PATH] = "";
 const char *
 get_system_synonyms_file(void)
@@ -56,13 +56,13 @@ get_system_synonyms_file(void)
   return win32_synonyms_file;
 }
 
-#else /* WIN32 */
+#else /* _WIN32 */
 const char *
 get_system_synonyms_file(void)
 {
   return GRN_QUERY_EXPANDER_TSV_SYNONYMS_FILE;
 }
-#endif /* WIN32 */
+#endif /* _WIN32 */
 
 static bool
 is_comment_mark(char character)

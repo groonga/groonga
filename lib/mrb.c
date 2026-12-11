@@ -33,9 +33,9 @@
 
 #include <ctype.h>
 
-#ifdef WIN32
+#ifdef _WIN32
 # include <share.h>
-#endif /* WIN32 */
+#endif /* _WIN32 */
 
 #define BUFFER_SIZE 2048
 #define E_LOAD_ERROR (mrb_class_get(mrb, "LoadError"))
@@ -69,7 +69,7 @@ grn_mrb_is_order_by_estimated_size_enabled(void)
 }
 
 #ifdef GRN_WITH_MRUBY
-# ifdef WIN32
+# ifdef _WIN32
 static char *windows_ruby_scripts_dir = NULL;
 static char windows_ruby_scripts_dir_buffer[PATH_MAX];
 static const char *
@@ -88,13 +88,13 @@ grn_mrb_get_default_system_ruby_scripts_dir(grn_ctx *ctx)
   return windows_ruby_scripts_dir;
 }
 
-# else /* WIN32 */
+# else /* _WIN32 */
 static const char *
 grn_mrb_get_default_system_ruby_scripts_dir(grn_ctx *ctx)
 {
   return GRN_RUBY_SCRIPTS_DIR;
 }
-# endif /* WIN32 */
+# endif /* _WIN32 */
 
 const char *
 grn_mrb_get_system_ruby_scripts_dir(grn_ctx *ctx)

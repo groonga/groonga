@@ -59,7 +59,7 @@ grn_error_cancel(grn_ctx *ctx)
   }
 }
 
-#ifdef WIN32
+#ifdef _WIN32
 
 grn_rc
 grn_errno_to_rc(int errno_value)
@@ -484,15 +484,15 @@ grn_error_get_current_system_message(void)
 const char *
 grn_strerror(int error_code)
 {
-#ifdef WIN32
+#ifdef _WIN32
 #  define MESSAGE_BUFFER_SIZE 1024
   static char message[MESSAGE_BUFFER_SIZE];
   strerror_s(message, MESSAGE_BUFFER_SIZE, error_code);
   return message;
 #  undef MESSAGE_BUFFER_SIZE
-#else  /* WIN32 */
+#else  /* _WIN32 */
   return strerror(error_code);
-#endif /* WIN32 */
+#endif /* _WIN32 */
 }
 
 const char *

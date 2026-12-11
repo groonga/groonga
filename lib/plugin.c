@@ -621,13 +621,13 @@ exit:
   return func;
 }
 
-#ifdef WIN32
+#ifdef _WIN32
 static void
 grn_plugins_init_path(grn_ctx *ctx, grn_obj *path, const char *path_env)
 {
   /* TODO */
 }
-#else  /* WIN32 */
+#else  /* _WIN32 */
 static void
 grn_plugins_init_path(grn_ctx *ctx, grn_obj *path, const char *path_env)
 {
@@ -658,9 +658,9 @@ grn_plugins_init_path(grn_ctx *ctx, grn_obj *path, const char *path_env)
                            GRN_DB_TEXT);
   }
 }
-#endif /* WIN32 */
+#endif /* _WIN32 */
 
-#ifdef WIN32
+#ifdef _WIN32
 static char *windows_plugins_dir = NULL;
 static char windows_plugins_dir_buffer[PATH_MAX];
 static const char *
@@ -681,13 +681,13 @@ grn_plugin_get_default_system_plugins_dir(void)
   return windows_plugins_dir;
 }
 
-#else  /* WIN32 */
+#else  /* _WIN32 */
 static const char *
 grn_plugin_get_default_system_plugins_dir(void)
 {
   return GRN_PLUGINS_DIR;
 }
-#endif /* WIN32 */
+#endif /* _WIN32 */
 
 const char *
 grn_plugin_get_system_plugins_dir(void)
@@ -1624,11 +1624,11 @@ grn_plugin_win32_base_dir(void)
 const char *
 grn_plugin_windows_base_dir(void)
 {
-#ifdef WIN32
+#ifdef _WIN32
   return grn_windows_base_dir();
-#else  /* WIN32 */
+#else  /* _WIN32 */
   return NULL;
-#endif /* WIN32 */
+#endif /* _WIN32 */
 }
 
 /*

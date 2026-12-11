@@ -32,12 +32,12 @@
 #include <fcntl.h>
 #include <sys/stat.h>
 
-#ifdef WIN32
+#ifdef _WIN32
 #  include <io.h>
 #  include <share.h>
-#else /* WIN32 */
+#else /* _WIN32 */
 #  include <sys/file.h>
-#endif /* WIN32 */
+#endif /* _WIN32 */
 
 grn_obj *
 grn_inspect_name(grn_ctx *ctx, grn_obj *buf, grn_obj *obj)
@@ -1730,7 +1730,7 @@ grn_p_record(grn_ctx *ctx, grn_obj *table, grn_id id)
   GRN_OBJ_FIN(ctx, &record);
 }
 
-#ifdef WIN32
+#ifdef _WIN32
 int
 grn_mkstemp(char *path_template)
 {
@@ -1755,7 +1755,7 @@ grn_mkstemp(char *path_template)
 
   return fd;
 }
-#else /* WIN32 */
+#else /* _WIN32 */
 int
 grn_mkstemp(char *path_template)
 {
@@ -1780,7 +1780,7 @@ grn_mkstemp(char *path_template)
   return -1;
 #  endif /* HAVE_MKSTEMP */
 }
-#endif   /* WIN32 */
+#endif   /* _WIN32 */
 
 bool
 grn_path_exist(const char *path)

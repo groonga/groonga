@@ -33,10 +33,10 @@
 #include "grn_mmap_emulation.h"
 #include "grn_util.h"
 
-#ifdef WIN32
+#ifdef _WIN32
 #  include <io.h>
 #  include <share.h>
-#endif /* WIN32 */
+#endif /* _WIN32 */
 
 #define GRN_IO_IDSTR           "GROONGA:IO:00001"
 #define GRN_IO_IDSTR_LEN       (sizeof(GRN_IO_IDSTR) - 1)
@@ -45,13 +45,13 @@
 
 #define GRN_IO_FILE_SIZE_V1    1073741824UL
 
-#ifdef WIN32
+#ifdef _WIN32
 #  define GRN_IO_FILE_SIZE_V0 134217728L
-#else /* WIN32 */
+#else /* _WIN32 */
 #  define GRN_IO_FILE_SIZE_V0 GRN_IO_FILE_SIZE_V1
-#endif /* WIN32 */
+#endif /* _WIN32 */
 
-#ifndef WIN32
+#ifndef _WIN32
 #  ifdef HAVE_FUTIMENS
 #    define grn_futimens(fd, time_values, time_specs)                          \
       futimens((fd), (time_specs))
@@ -63,7 +63,7 @@
 #  else /* HAVE_FUTIMENS */
 #    error Support for either the futimens() or futimens() function is required
 #  endif /* HAVE_FUTIMENS */
-#endif   /* WIN32 */
+#endif   /* _WIN32 */
 
 typedef struct _grn_io_fileinfo {
   char *path;
@@ -72,16 +72,16 @@ typedef struct _grn_io_fileinfo {
   grn_io_backend *backend;
   /* The file opened by backend. */
   void *backend_file;
-#ifdef WIN32
+#ifdef _WIN32
   HANDLE fh;
   /* The file mapping object for the version 0 format. */
   HANDLE fmo;
   grn_critical_section cs;
-#else  /* WIN32 */
+#else  /* _WIN32 */
   int fd;
   dev_t dev;
   ino_t inode;
-#endif /* WIN32 */
+#endif /* _WIN32 */
 } fileinfo;
 
 #define IO_HEADER_SIZE 64
@@ -2330,7 +2330,7 @@ grn_get_memory_map_size(void)
   return mmap_size;
 }
 
-#ifdef WIN32
+#ifdef _WIN32
 
 inline static grn_rc
 grn_io_file_open_windows_v1(grn_ctx *ctx,
@@ -2955,7 +2955,7 @@ grn_io_file_get_size_windows(grn_ctx *ctx, fileinfo *fi, uint64_t *size)
   return GRN_SUCCESS;
 }
 
-#else /* WIN32 */
+#else /* _WIN32 */
 
 inline static grn_rc
 grn_io_file_open_posix(grn_ctx *ctx, fileinfo *fi, const char *path, int flags)
@@ -3434,7 +3434,7 @@ grn_io_file_get_size_posix(grn_ctx *ctx, fileinfo *fi, uint64_t *size)
   return GRN_SUCCESS;
 }
 
-#endif /* WIN32 */
+#endif /* _WIN32 */
 
 /* Path operations for the local file system. They are shared by all
  * platforms. */
@@ -3527,7 +3527,7 @@ static const grn_io_path_operations grn_io_path_operations_local = {
   .warm = grn_io_path_warm_local,
 };
 
-#ifdef WIN32
+#ifdef _WIN32
 static const grn_io_file_operations grn_io_file_operations_windows = {
   .init = grn_io_file_init_windows,
   .open = grn_io_file_open_windows,
@@ -3544,7 +3544,7 @@ static const grn_io_file_operations grn_io_file_operations_windows = {
   .sync_lock = NULL,
   .write_back_on_sync = false,
 };
-#else /* WIN32 */
+#else /* _WIN32 */
 static const grn_io_file_operations grn_io_file_operations_emulation = {
   .init = grn_io_file_init_posix,
   .open = grn_io_file_open_posix,
@@ -3595,7 +3595,7 @@ static const grn_io_file_operations grn_io_file_operations_mmap = {
   .write_back_on_sync = false,
 };
 #  endif /* !__wasi__ */
-#endif   /* WIN32 */
+#endif   /* _WIN32 */
 
 struct _grn_io_backend {
   void *user_data;
@@ -3973,7 +3973,7 @@ grn_io_get_path_operations(grn_io_backend *backend)
  * grn_io_init_from_env(). So we don't need to care about thread
  * safety. */
 static const grn_io_file_operations *grn_io_file_operations_current =
-#if defined(WIN32)
+#if defined(_WIN32)
   &grn_io_file_operations_windows;
 #elif defined(__wasi__)
   &grn_io_file_operations_emulation;
@@ -3984,7 +3984,7 @@ static const grn_io_file_operations *grn_io_file_operations_current =
 static void
 grn_io_file_operations_init_from_env(void)
 {
-#if !defined(WIN32) && !defined(__wasi__)
+#if !defined(_WIN32) && !defined(__wasi__)
   char env[GRN_ENV_BUFFER_SIZE];
   grn_getenv("GRN_IO_MMAP_EMULATION_ENABLE", env, GRN_ENV_BUFFER_SIZE);
   if (strcmp(env, "yes") == 0) {

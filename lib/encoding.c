@@ -26,7 +26,7 @@
 
 #include <string.h>
 
-#ifdef WIN32
+#ifdef _WIN32
 static const char *
 grn_encoding_convert(grn_ctx *ctx,
                      const char *context,
@@ -240,7 +240,7 @@ grn_encoding_converted_free(grn_ctx *ctx, const char *converted_string)
 {
   GRN_FREE((char *)converted_string);
 }
-#else /* WIN32 */
+#else /* _WIN32 */
 const char *
 grn_encoding_convert_to_locale(grn_ctx *ctx,
                                const char *grn_encoding_string,
@@ -341,4 +341,4 @@ void
 grn_encoding_converted_free(grn_ctx *ctx, const char *converted_string)
 {
 }
-#endif /* WIN32 */
+#endif /* _WIN32 */

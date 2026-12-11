@@ -31,12 +31,12 @@
 #include <stdlib.h>
 #include <time.h>
 
-#ifdef WIN32
+#ifdef _WIN32
 # define timegm _mkgmtime
 # define HAVE_TIMEGM
-#else /* WIN32 */
+#else /* _WIN32 */
 # define HAVE_TIMEGM
-#endif /* WIN32 */
+#endif /* _WIN32 */
 
 typedef enum {
   GRN_TIME_CLASSIFY_UNIT_SECOND,

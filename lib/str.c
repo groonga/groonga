@@ -3006,7 +3006,7 @@ grn_text_printfv(grn_ctx *ctx, grn_obj *bulk, const char *format, va_list args)
   int written_size = -1;
   const size_t rest_size = GRN_BULK_REST(bulk);
 
-#ifdef WIN32
+#ifdef _WIN32
   bool is_written = false;
   if (rest_size > 0) {
     va_list copied_args;
@@ -3037,7 +3037,7 @@ grn_text_printfv(grn_ctx *ctx, grn_obj *bulk, const char *format, va_list args)
       vsnprintf(GRN_BULK_CURR(bulk), required_size, format, copied_args);
     va_end(copied_args);
   }
-#else  /* WIN32 */
+#else  /* _WIN32 */
   va_list copied_args;
   va_copy(copied_args, args);
   written_size = vsnprintf(GRN_BULK_CURR(bulk), rest_size, format, copied_args);
@@ -3056,7 +3056,7 @@ grn_text_printfv(grn_ctx *ctx, grn_obj *bulk, const char *format, va_list args)
       vsnprintf(GRN_BULK_CURR(bulk), required_size, format, copied_args);
     va_end(copied_args);
   }
-#endif /* WIN32 */
+#endif /* _WIN32 */
 
   if (written_size < 0) {
     return GRN_INVALID_ARGUMENT;

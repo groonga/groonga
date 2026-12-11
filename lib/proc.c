@@ -40,10 +40,10 @@
 #include <fcntl.h>
 #include <sys/stat.h>
 
-#ifdef WIN32
+#ifdef _WIN32
 #  include <io.h>
 #  include <share.h>
-#endif /* WIN32 */
+#endif /* _WIN32 */
 
 #ifdef GRN_WITH_APACHE_ARROW
 #  include <arrow/util/config.h>
@@ -113,13 +113,13 @@ grn_bulk_put_from_file(grn_ctx *ctx, grn_obj *bulk, const char *path)
     case ENOENT:
       ERR(GRN_NO_SUCH_FILE_OR_DIRECTORY, "no such file: <%s>", path);
       break;
-#ifndef WIN32
+#ifndef _WIN32
     case ELOOP:
       ERR(GRN_NO_SUCH_FILE_OR_DIRECTORY,
           "symbolic link is not allowed: <%s>",
           path);
       break;
-#endif /* WIN32 */
+#endif /* _WIN32 */
     default:
       ERRNO_ERR("failed to open file: <%s>", path);
       break;

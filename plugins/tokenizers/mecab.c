@@ -525,7 +525,7 @@ mecab_model_create(grn_ctx *ctx, grn_mecab_tokenizer_options *options)
   }
 #ifdef GRN_WITH_BUNDLED_MECAB
   argv[argc++] = "--rcfile";
-#  ifdef WIN32
+#  ifdef _WIN32
   {
     static char windows_mecab_rc_file[PATH_MAX];
     const char *utf8_base_dir;
@@ -551,9 +551,9 @@ mecab_model_create(grn_ctx *ctx, grn_mecab_tokenizer_options *options)
     }
     argv[argc++] = windows_mecab_rc_file;
   }
-#  else  /* WIN32 */
+#  else  /* _WIN32 */
   argv[argc++] = GRN_BUNDLED_MECAB_RC_PATH;
-#  endif /* WIN32 */
+#  endif /* _WIN32 */
 #endif   /* GRN_WITH_BUNDLED_MECAB */
 
 #if _MSC_VER

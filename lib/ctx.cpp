@@ -63,17 +63,17 @@
 #  include <blosc2.h>
 #endif
 
-#ifdef WIN32
+#ifdef _WIN32
 #  include <share.h>
 #  ifndef MAXUSHORT
 #    define MAXUSHORT 0xffff
 #  endif
-#else /* WIN32 */
+#else /* _WIN32 */
 #  include <netinet/in.h>
 #  ifdef HAVE_EXECINFO_H
 #    include <execinfo.h>
 #  endif /* HAVE_EXECINFO_H */
-#endif   /* WIN32 */
+#endif   /* _WIN32 */
 
 /* TODO: Is there configuration for this style? */
 /* clang-format off */
@@ -208,24 +208,24 @@ grn_fin_external_libraries(void)
 void
 grn_sleep(uint32_t seconds)
 {
-#ifdef WIN32
+#ifdef _WIN32
   Sleep(seconds * 1000);
-#else  // WIN32
+#else  // _WIN32
   sleep(seconds);
-#endif // WIN32
+#endif // _WIN32
 }
 
 void
 grn_nanosleep(uint64_t nanoseconds)
 {
-#ifdef WIN32
+#ifdef _WIN32
   Sleep((DWORD)(nanoseconds / 1000000));
-#else  // WIN32
+#else  // _WIN32
   struct timespec interval;
   interval.tv_sec = (time_t)(nanoseconds / 1000000000);
   interval.tv_nsec = (long)(nanoseconds % 1000000000);
   nanosleep(&interval, NULL);
-#endif // WIN32
+#endif // _WIN32
 }
 
 const char *
@@ -1070,7 +1070,7 @@ grn_init(void)
 {
   grn_rc rc;
   grn_ctx *ctx = &grn_gctx;
-#ifdef WIN32
+#ifdef _WIN32
   grn_windows_init();
 #endif
   grn_alloc_init();
@@ -1093,19 +1093,19 @@ grn_init(void)
   if (rc) {
     goto fail_start_time;
   }
-#ifdef WIN32
+#ifdef _WIN32
   {
     SYSTEM_INFO si;
     GetSystemInfo(&si);
     grn_pagesize = si.dwAllocationGranularity;
   }
-#else  /* WIN32 */
+#else  /* _WIN32 */
   if ((grn_pagesize = (int)sysconf(_SC_PAGESIZE)) == -1) {
     SERR("_SC_PAGESIZE");
     rc = ctx->rc;
     goto fail_page_size;
   }
-#endif /* WIN32 */
+#endif /* _WIN32 */
   if (grn_pagesize & (grn_pagesize - 1)) {
     GRN_LOG(ctx, GRN_LOG_CRIT, "pagesize=%x", grn_pagesize);
   }
@@ -1161,9 +1161,9 @@ fail_plugins:
 fail_ctx_impl:
   grn_com_fin();
 fail_com:
-#ifndef WIN32
+#ifndef _WIN32
 fail_page_size:
-#endif /* WIN32 */
+#endif /* _WIN32 */
 fail_start_time:
 fail_ctx_init_internal:
   GRN_LOG(ctx, GRN_LOG_NOTICE, "grn_init: <%s>: failed", grn_get_version());
@@ -1173,7 +1173,7 @@ fail_ctx_init_internal:
   grn_alloc_info_fin();
   grn_fin_external_libraries();
   grn_alloc_fin();
-#ifdef WIN32
+#ifdef _WIN32
   grn_windows_fin();
 #endif
   return rc;
@@ -1298,7 +1298,7 @@ grn_fin(void)
   grn_alloc_info_fin();
   grn_fin_external_libraries();
   grn_alloc_fin();
-#ifdef WIN32
+#ifdef _WIN32
   grn_windows_fin();
 #endif
   return GRN_SUCCESS;
@@ -2435,7 +2435,7 @@ grn_ctx_logv(grn_ctx *ctx, const char *fmt, va_list ap)
   grn_strcpy(ctx->errbuf, GRN_CTX_MSGSIZE, buffer);
 }
 
-#ifdef WIN32
+#ifdef _WIN32
 /* This is for clang-format.
  * clang-format can't work with "static __declspec(noinline) void". */
 #  define grn_noinline __declspec(noinline)
@@ -2514,7 +2514,7 @@ grn_ctx_log_back_trace(grn_ctx *ctx, grn_log_level level)
   if (!grn_back_trace_enable) {
     return;
   }
-#ifdef WIN32
+#ifdef _WIN32
   grn_ctx_log_back_trace_windows(ctx, level);
 #else
 #  ifdef HAVE_BACKTRACE
@@ -2567,7 +2567,7 @@ grn_get_package_label(void)
   return PACKAGE_LABEL;
 }
 
-#ifdef WIN32
+#ifdef _WIN32
 static LONG WINAPI
 grn_exception_filter(EXCEPTION_POINTERS *info)
 {
@@ -2581,7 +2581,7 @@ grn_exception_filter(EXCEPTION_POINTERS *info)
   GRN_LOG(ctx, GRN_LOG_CRIT, "----------------");
   return EXCEPTION_CONTINUE_SEARCH;
 }
-#elif defined(HAVE_SIGNAL_H) /* WIN32 */
+#elif defined(HAVE_SIGNAL_H) /* _WIN32 */
 static bool crashed = false;
 static void
 grn_crash_handler(int signal_number, siginfo_t *info, void *context)
@@ -2638,15 +2638,15 @@ grn_crash_handler(int signal_number, siginfo_t *info, void *context)
     _exit(EXIT_FAILURE);
   }
 }
-#endif   /* WIN32 */
+#endif   /* _WIN32 */
 
 grn_rc
 grn_set_segv_handler(void)
 {
   grn_rc rc = GRN_SUCCESS;
-#ifdef WIN32
+#ifdef _WIN32
   SetUnhandledExceptionFilter(grn_exception_filter);
-#elif defined(HAVE_SIGNAL_H) /* WIN32 */
+#elif defined(HAVE_SIGNAL_H) /* _WIN32 */
   grn_ctx *ctx = &grn_gctx;
   struct sigaction action;
   memset(&action, 0, sizeof(action));
@@ -2657,7 +2657,7 @@ grn_set_segv_handler(void)
     SERR("failed to set SIGSEGV action");
     rc = ctx->rc;
   }
-#endif                       /* WIN32 */
+#endif                       /* _WIN32 */
   return rc;
 }
 
@@ -2665,7 +2665,7 @@ grn_rc
 grn_set_abrt_handler(void)
 {
   grn_rc rc = GRN_SUCCESS;
-#if !defined(WIN32) && defined(HAVE_SIGNAL_H)
+#if !defined(_WIN32) && defined(HAVE_SIGNAL_H)
   grn_ctx *ctx = &grn_gctx;
   struct sigaction action;
   memset(&action, 0, sizeof(action));
@@ -2680,7 +2680,7 @@ grn_set_abrt_handler(void)
   return rc;
 }
 
-#if defined(HAVE_SIGNAL_H) && !defined(WIN32)
+#if defined(HAVE_SIGNAL_H) && !defined(_WIN32)
 static struct sigaction old_int_handler;
 static void
 int_handler(int signal_number, siginfo_t *info, void *context)
@@ -2696,13 +2696,13 @@ term_handler(int signal_number, siginfo_t *info, void *context)
   grn_gctx.stat = GRN_CTX_QUIT;
   sigaction(signal_number, &old_term_handler, NULL);
 }
-#endif /* defined(HAVE_SIGNAL_H) && !defined(WIN32) */
+#endif /* defined(HAVE_SIGNAL_H) && !defined(_WIN32) */
 
 grn_rc
 grn_set_int_handler(void)
 {
   grn_rc rc = GRN_SUCCESS;
-#if defined(HAVE_SIGNAL_H) && !defined(WIN32)
+#if defined(HAVE_SIGNAL_H) && !defined(_WIN32)
   grn_ctx *ctx = &grn_gctx;
   struct sigaction action;
 
@@ -2722,7 +2722,7 @@ grn_rc
 grn_set_term_handler(void)
 {
   grn_rc rc = GRN_SUCCESS;
-#if defined(HAVE_SIGNAL_H) && !defined(WIN32)
+#if defined(HAVE_SIGNAL_H) && !defined(_WIN32)
   grn_ctx *ctx = &grn_gctx;
   struct sigaction action;
 

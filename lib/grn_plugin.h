@@ -27,7 +27,7 @@
 extern "C" {
 #endif
 
-#ifdef WIN32
+#ifdef _WIN32
 typedef HINSTANCE grn_dl;
 typedef FARPROC grn_dl_symbol;
 

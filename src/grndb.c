@@ -17,9 +17,9 @@
   Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 */
 
-#ifdef WIN32
+#ifdef _WIN32
 # define GROONGA_MAIN
-#endif /* WIN32 */
+#endif /* _WIN32 */
 
 #include <stdio.h>
 

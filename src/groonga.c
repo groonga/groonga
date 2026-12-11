@@ -24,9 +24,9 @@
 #include <sys/stat.h>
 #include <errno.h>
 
-#ifdef WIN32
+#ifdef _WIN32
 #  define GROONGA_MAIN
-#endif /* WIN32 */
+#endif /* _WIN32 */
 #include <grn.h>
 
 #include <grn_com.h>
@@ -43,22 +43,22 @@
 #ifdef HAVE_SYS_SOCKET_H
 #  include <sys/socket.h>
 #endif /* HAVE_SYS_SOCKET_H */
-#ifndef WIN32
+#ifndef _WIN32
 #  include <netinet/in.h>
-#endif /* WIN32 */
+#endif /* _WIN32 */
 
 #ifdef HAVE_SYS_RESOURCE_H
 #  include <sys/resource.h>
 #endif /* HAVE_SYS_RESOURCE_H */
 
-#ifdef WIN32
+#ifdef _WIN32
 #  include <io.h>
 #  include <direct.h>
-#else /* WIN32 */
+#else /* _WIN32 */
 #  include <sys/uio.h>
-#endif /* WIN32 */
+#endif /* _WIN32 */
 
-#if !defined(WIN32) && defined(HAVE_SIGNAL_H)
+#if !defined(_WIN32) && defined(HAVE_SIGNAL_H)
 #  define ENABLE_LOG_REOPEN_BY_SIGNAL
 #  define ENABLE_IGNORE_SIGPIPE
 #endif
@@ -524,15 +524,15 @@ create_pid_file(void)
   }
 
   {
-#ifdef WIN32
+#ifdef _WIN32
     DWORD pid;
     pid = GetCurrentProcessId();
     fprintf(pid_file, "%" GRN_FMT_DWORD "\n", pid);
-#else  /* WIN32 */
+#else  /* _WIN32 */
     pid_t pid;
     pid = grn_getpid();
     fprintf(pid_file, "%d\n", pid);
-#endif /* WIN32 */
+#endif /* _WIN32 */
   }
   fclose(pid_file);
 }
@@ -1469,7 +1469,7 @@ h_output_send(grn_ctx *ctx,
 {
   ssize_t ret;
   ssize_t len = 0;
-#ifdef WIN32
+#ifdef _WIN32
   int n_buffers = 0;
   WSABUF wsabufs[4];
   if (header) {
@@ -1503,7 +1503,7 @@ h_output_send(grn_ctx *ctx,
     }
     ret = sent;
   }
-#elif defined(GRN_HAVE_SOCKET) /* WIN32 */
+#elif defined(GRN_HAVE_SOCKET) /* _WIN32 */
   struct iovec msg_iov[4];
   struct msghdr msg;
   msg.msg_name = NULL;
@@ -1541,10 +1541,10 @@ h_output_send(grn_ctx *ctx,
   if ((ret = sendmsg(fd, &msg, MSG_NOSIGNAL)) == -1) {
     SOERR("sendmsg");
   }
-#else                          /* WIN32 */
+#else                          /* _WIN32 */
   /* Server mode options aren't provided without socket support. */
   ret = -1;
-#endif                         /* WIN32 */
+#endif                         /* _WIN32 */
   if (ret != len) {
     GRN_LOG(&grn_gctx,
             GRN_LOG_NOTICE,
@@ -3765,7 +3765,7 @@ enum {
 static uint32_t
 get_core_number(void)
 {
-#ifdef WIN32
+#ifdef _WIN32
   SYSTEM_INFO sinfo;
   GetSystemInfo(&sinfo);
   return sinfo.dwNumberOfProcessors;
@@ -4026,7 +4026,7 @@ init_default_settings(void)
     }
   }
 
-#ifdef WIN32
+#ifdef _WIN32
   {
     static char windows_default_document_root[PATH_MAX];
     size_t document_root_length = strlen(grn_windows_base_dir()) + 1 +
@@ -4284,10 +4284,10 @@ show_usage(FILE *output)
     "                           log file size is larger than or\n"
     "                           equals to the threshold\n"
     "                           (default: 0; disabled)\n"
-#ifdef WIN32
+#ifdef _WIN32
     "      --use-windows-event-log:\n"
     "                           report logs as Windows events\n"
-#endif /* WIN32 */
+#endif /* _WIN32 */
     "      --query-log-path <path>:\n"
     "                           specify query log path\n"
     "                           (default: %s)\n"
@@ -4614,11 +4614,11 @@ main(int argc, char **argv)
     do_server = g_server;
   }
 
-#ifdef WIN32
+#ifdef _WIN32
   if (flags & FLAG_USE_WINDOWS_EVENT_LOG) {
     use_windows_event_log = true;
   }
-#endif /* WIN32 */
+#endif /* _WIN32 */
 
   if (use_windows_event_log) {
     grn_windows_event_logger_set(NULL, windows_event_source_name);
