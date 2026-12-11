@@ -27,6 +27,9 @@ extern "C" {
 
 uint32_t grn_alloc_count(void);
 
+void grn_alloc_init(void);
+void grn_alloc_fin(void);
+
 void grn_alloc_init_from_env(void);
 
 void grn_alloc_init_ctx_impl(grn_ctx *ctx);

@@ -99,6 +99,13 @@ struct _grn_lua_data {
 struct _grn_ctx_impl {
   grn_encoding encoding;
 
+  /* The allocation counter. See alloc.c. */
+  struct {
+    uint32_t count;
+    struct _grn_ctx_impl *prev;
+    struct _grn_ctx_impl *next;
+  } alloc_counter;
+
   /* memory pool portion */
   int32_t lifoseg;
   int32_t currseg;

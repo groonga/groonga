@@ -22,6 +22,7 @@ repos:
         files: >-
           (
           ?benchmark/bench-distance\.c|
+          ?benchmark/bench-index-column-update\.c|
           ?glib/groonga-glib/.*\.[ch]|
           ?include/groonga/accessor\.h|
           ?include/groonga/applier\.h|
