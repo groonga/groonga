@@ -27,6 +27,8 @@ extern "C" {
 
 void
 grn_index_column_init_from_env(void);
+bool
+grn_index_column_is_offline_buildable(grn_ctx *ctx, grn_obj *index_column);
 grn_rc
 grn_index_column_build(grn_ctx *ctx, grn_obj *index_column);
 grn_rc

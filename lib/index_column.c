@@ -148,6 +148,37 @@ grn_index_column_build_column(grn_ctx *ctx,
   GRN_OBJ_FIN(ctx, &value);
 }
 
+bool
+grn_index_column_is_offline_buildable(grn_ctx *ctx, grn_obj *index_column)
+{
+  grn_ii *ii = (grn_ii *)index_column;
+  grn_table_flags lexicon_flags;
+  grn_obj *tokenizer = NULL;
+  grn_table_get_info(ctx,
+                     ii->lexicon,
+                     &lexicon_flags,
+                     NULL,
+                     &tokenizer,
+                     NULL,
+                     NULL);
+  switch (lexicon_flags & GRN_OBJ_TABLE_TYPE_MASK) {
+  case GRN_OBJ_TABLE_HASH_KEY:
+  case GRN_OBJ_TABLE_PAT_KEY:
+  case GRN_OBJ_TABLE_DAT_KEY:
+    break;
+  default:
+    return false;
+  }
+  const grn_column_flags flags = grn_ii_get_flags(ctx, ii);
+  if ((flags & GRN_OBJ_WITH_POSITION) &&
+      (!tokenizer && !GRN_TYPE_IS_TEXT_FAMILY(ii->lexicon->header.domain))) {
+    /* TODO: Support offline index construction for WITH_POSITION
+     * index against UInt32 vector column. */
+    return false;
+  }
+  return true;
+}
+
 grn_rc
 grn_index_column_build(grn_ctx *ctx, grn_obj *index_column)
 {
@@ -170,34 +201,9 @@ grn_index_column_build(grn_ctx *ctx, grn_obj *index_column)
     return ctx->rc;
   }
 
-  grn_table_flags lexicon_flags;
   grn_ii *ii = (grn_ii *)index_column;
-  bool use_grn_ii_build;
-  grn_obj *tokenizer = NULL;
-  grn_table_get_info(ctx,
-                     ii->lexicon,
-                     &lexicon_flags,
-                     NULL,
-                     &tokenizer,
-                     NULL,
-                     NULL);
-  switch (lexicon_flags & GRN_OBJ_TABLE_TYPE_MASK) {
-  case GRN_OBJ_TABLE_HASH_KEY:
-  case GRN_OBJ_TABLE_PAT_KEY:
-  case GRN_OBJ_TABLE_DAT_KEY:
-    use_grn_ii_build = true;
-    break;
-  default:
-    use_grn_ii_build = false;
-    break;
-  }
-  const grn_column_flags flags = grn_ii_get_flags(ctx, ii);
-  if ((flags & GRN_OBJ_WITH_POSITION) &&
-      (!tokenizer && !GRN_TYPE_IS_TEXT_FAMILY(ii->lexicon->header.domain))) {
-    /* TODO: Support offline index construction for WITH_POSITION
-     * index against UInt32 vector column. */
-    use_grn_ii_build = false;
-  }
+  bool use_grn_ii_build =
+    grn_index_column_is_offline_buildable(ctx, index_column);
 
   size_t n_columns = DB_OBJ(index_column)->source_size / sizeof(grn_id);
   grn_obj **columns = GRN_MALLOC(n_columns * sizeof(grn_obj *));
