@@ -21,21 +21,21 @@
 
 #include <sys/stat.h>
 
-#ifdef WIN32
+#ifdef _WIN32
 # include <io.h>
 # include <share.h>
-#else /* WIN32 */
+#else /* _WIN32 */
 # include <sys/types.h>
 # include <fcntl.h>
-#endif /* WIN32 */
+#endif /* _WIN32 */
 
-#ifdef WIN32
+#ifdef _WIN32
 # define GRN_FILE_LOCK_IS_INVALID(file_lock)       \
   ((file_lock)->handle == INVALID_HANDLE_VALUE)
-#else /* WIN32 */
+#else /* _WIN32 */
 # define GRN_FILE_LOCK_IS_INVALID(file_lock)    \
   ((file_lock)->fd == -1)
-#endif /* WIN32 */
+#endif /* _WIN32 */
 
 void
 grn_file_lock_init(grn_ctx *ctx,
@@ -43,11 +43,11 @@ grn_file_lock_init(grn_ctx *ctx,
                    const char *path)
 {
   grn_strcpy(file_lock->path, PATH_MAX, path);
-#ifdef WIN32
+#ifdef _WIN32
   file_lock->handle = INVALID_HANDLE_VALUE;
-#else /* WIN32 */
+#else /* _WIN32 */
   file_lock->fd = -1;
-#endif /* WIN32 */
+#endif /* _WIN32 */
 }
 
 bool
@@ -60,7 +60,7 @@ grn_file_lock_acquire(grn_ctx *ctx,
   int n_lock_tries = timeout;
 
   for (i = 0; i < n_lock_tries; i++) {
-#ifdef WIN32
+#ifdef _WIN32
     file_lock->handle = CreateFile(file_lock->path,
                                    GENERIC_READ | GENERIC_WRITE,
                                    0,
@@ -68,7 +68,7 @@ grn_file_lock_acquire(grn_ctx *ctx,
                                    CREATE_ALWAYS,
                                    FILE_ATTRIBUTE_NORMAL,
                                    NULL);
-#else /* WIN32 */
+#else /* _WIN32 */
     file_lock->fd = open(file_lock->path, O_CREAT | O_EXCL, S_IRUSR | S_IWUSR);
 #endif
     if (!GRN_FILE_LOCK_IS_INVALID(file_lock)) {
@@ -93,17 +93,17 @@ grn_file_lock_release(grn_ctx *ctx, grn_file_lock *file_lock)
     return;
   }
 
-#ifdef WIN32
+#ifdef _WIN32
   CloseHandle(file_lock->handle);
   DeleteFile(file_lock->path);
 
   file_lock->handle = INVALID_HANDLE_VALUE;
-#else /* WIN32 */
+#else /* _WIN32 */
   close(file_lock->fd);
   unlink(file_lock->path);
 
   file_lock->fd = -1;
-#endif /* WIN32 */
+#endif /* _WIN32 */
   grn_strcpy(file_lock->path, PATH_MAX, "");
 }
 

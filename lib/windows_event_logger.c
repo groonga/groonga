@@ -22,7 +22,7 @@
 
 #include <string.h>
 
-#ifdef WIN32
+#ifdef _WIN32
 
 typedef struct _grn_windows_event_logger_data {
   char *event_source_name;
@@ -148,12 +148,12 @@ windows_event_logger_fin(grn_ctx *ctx, void *user_data)
   }
   free(data);
 }
-#endif /* WIN32 */
+#endif /* _WIN32 */
 
 grn_rc
 grn_windows_event_logger_set(grn_ctx *ctx, const char *event_source_name)
 {
-#ifdef WIN32
+#ifdef _WIN32
   grn_rc rc;
   grn_logger windows_event_logger;
   grn_windows_event_logger_data *data;
@@ -197,7 +197,7 @@ grn_windows_event_logger_set(grn_ctx *ctx, const char *event_source_name)
   } else {
     return rc;
   }
-#else /* WIN32 */
+#else /* _WIN32 */
   return GRN_FUNCTION_NOT_IMPLEMENTED;
-#endif /* WIN32 */
+#endif /* _WIN32 */
 }

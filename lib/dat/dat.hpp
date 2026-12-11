@@ -34,15 +34,15 @@
 # define GRN_DAT_API
 #else
 # ifndef GRN_DAT_API
-#  ifdef WIN32
+#  ifdef _WIN32
 #   ifdef GRN_DAT_EXPORT
 #    define GRN_DAT_API __declspec(dllexport)
 #   else  // GRN_DAT_EXPORT
 #    define GRN_DAT_API __declspec(dllimport)
 #   endif  // GRN_DAT_EXPORT
-#  else  // WIN32
+#  else  // _WIN32
 #   define GRN_DAT_API
-#  endif  // WIN32
+#  endif  // _WIN32
 # endif  // GRN_DAT_API
 #endif
 

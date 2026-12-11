@@ -165,7 +165,7 @@ grn_error_set(grn_ctx *ctx,
 GRN_API grn_rc
 grn_errno_to_rc(int errno_value);
 
-#ifdef WIN32
+#ifdef _WIN32
 
 #  define SERR(...)                                                            \
     do {                                                                       \
@@ -301,7 +301,7 @@ grn_errno_to_rc(int errno_value);
       }                                                                        \
     } while (0)
 
-#else /* WIN32 */
+#else /* _WIN32 */
 
 #  define SERR(...)                                                            \
     do {                                                                       \
@@ -329,7 +329,7 @@ grn_errno_to_rc(int errno_value);
 
 #  define ERRNO_ERR(...) SERR(__VA_ARGS__)
 
-#endif /* WIN32 */
+#endif /* _WIN32 */
 
 #define GERR(rc, ...) ERRSET(&grn_gctx, GRN_ERROR, (rc), __VA_ARGS__)
 #define GMERR(...)                                                             \

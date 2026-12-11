@@ -23,7 +23,7 @@
  * the target region into a heap buffer on map and writing it back on
  * sync and unmap. */
 
-#ifndef WIN32
+#ifndef _WIN32
 
 #  include <errno.h>
 #  include <stdint.h>
@@ -87,4 +87,4 @@ grn_mmap_emulation_pwrite(int fd,
   return 0;
 }
 
-#endif /* WIN32 */
+#endif /* _WIN32 */

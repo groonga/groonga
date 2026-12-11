@@ -27,11 +27,11 @@
 extern "C" {
 #endif
 
-#ifdef WIN32
+#ifdef _WIN32
 #  define GRN_IO_FILE_CREATE_MODE (GENERIC_READ | GENERIC_WRITE)
-#else /* WIN32 */
+#else /* _WIN32 */
 #  define GRN_IO_FILE_CREATE_MODE 0644
-#endif /* WIN32 */
+#endif /* _WIN32 */
 
 typedef enum {
   GRN_IO_RDONLY,
@@ -61,9 +61,9 @@ typedef struct {
   void *addr;
   uint32_t diff;
   int32_t cached;
-#ifdef WIN32
+#ifdef _WIN32
   HANDLE fmo;
-#endif /* WIN32 */
+#endif /* _WIN32 */
   void *uncompressed_value;
 } grn_io_win;
 

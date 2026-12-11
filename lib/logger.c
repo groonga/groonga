@@ -25,11 +25,11 @@
 #include <string.h>
 #include <sys/stat.h>
 
-#ifdef WIN32
+#ifdef _WIN32
 # include <share.h>
-#else /* WIN32 */
+#else /* _WIN32 */
 # include <sys/file.h>
-#endif /* WIN32 */
+#endif /* _WIN32 */
 
 static const char *log_level_names[] = {
   "none",
@@ -625,7 +625,7 @@ grn_logger_putv(grn_ctx *ctx,
 #ifdef HAVE_PTHREAD_H
         grn_snprintf(lbuf_current, lbuf_rest_size, lbuf_rest_size,
                      "%s%08lx", prefix, (uintptr_t)(pthread_self()));
-#elif defined(WIN32) /* HAVE_PTHREAD_H */
+#elif defined(_WIN32) /* HAVE_PTHREAD_H */
         grn_snprintf(lbuf_current, lbuf_rest_size, lbuf_rest_size,
                      "%s%08ld", prefix, GetCurrentThreadId());
 #endif /* HAVE_PTHREAD_H */

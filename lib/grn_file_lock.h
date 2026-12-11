@@ -26,11 +26,11 @@ extern "C" {
 
 typedef struct {
   char path[PATH_MAX];
-#ifdef WIN32
+#ifdef _WIN32
   HANDLE handle;
-#else /* WIN32 */
+#else /* _WIN32 */
   int fd;
-#endif /* WIN32 */
+#endif /* _WIN32 */
 } grn_file_lock;
 
 void grn_file_lock_init(grn_ctx *ctx,

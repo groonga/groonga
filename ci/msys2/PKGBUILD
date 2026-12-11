@@ -43,10 +43,14 @@ build() {
   [[ -d ${srcdir}/build-${CARCH} ]] && rm -rf ${srcdir}/build-${CARCH}
   mkdir -p ${srcdir}/build-${CARCH} && cd ${srcdir}/build-${CARCH}
 
+  # MinGW defines only _WIN32, not WIN32, with
+  # -DCMAKE_CXX_EXTENSIONS=OFF. We use it to detect WIN32 usage
+  # instead of _WIN32 in C++ files.
   MSYS2_ARG_CONV_EXCL="-DCMAKE_INSTALL_PREFIX=" \
     ${MINGW_PREFIX}/bin/cmake.exe \
       ../${_realname}-${pkgver} \
       -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_CXX_EXTENSIONS=OFF \
       -DCMAKE_INSTALL_PREFIX=${MINGW_PREFIX} \
       -DGRN_WITH_APACHE_ARROW=ON \
       -DGRN_WITH_BLOSC=auto \

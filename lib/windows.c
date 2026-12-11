@@ -21,7 +21,7 @@
 #include "grn_encoding.h"
 #include "grn_windows.h"
 
-#ifdef WIN32
+#ifdef _WIN32
 # include <dbghelp.h>
 
 static grn_critical_section grn_windows_symbol_critical_section;
@@ -440,4 +440,4 @@ grn_windows_log_back_trace(grn_ctx *ctx,
 
   grn_windows_trace_logging_set(false);
 }
-#endif /* WIN32 */
+#endif /* _WIN32 */

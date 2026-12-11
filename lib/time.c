@@ -38,13 +38,13 @@
 grn_rc
 grn_timeval_now(grn_ctx *ctx, grn_timeval *tv)
 {
-#ifdef WIN32
+#ifdef _WIN32
   struct __timeb64 tb;
   _ftime64_s(&tb);
   tv->tv_sec = tb.time;
   tv->tv_nsec = tb.millitm * (GRN_TIME_NSEC_PER_SEC / 1000);
   return GRN_SUCCESS;
-#else /* WIN32 */
+#else /* _WIN32 */
 # ifdef HAVE_CLOCK_GETTIME
   struct timespec t;
   if (clock_gettime(CLOCK_REALTIME, &t)) {
@@ -64,7 +64,7 @@ grn_timeval_now(grn_ctx *ctx, grn_timeval *tv)
   }
   return ctx->rc;
 # endif /* HAVE_CLOCK_GETTIME */
-#endif /* WIN32 */
+#endif /* _WIN32 */
 }
 
 grn_timeval

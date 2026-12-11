@@ -24,11 +24,11 @@
 #include <stdio.h>
 #include <string.h>
 
-#ifdef WIN32
+#ifdef _WIN32
 # include <share.h>
 #else
 # include <sys/select.h>
-#endif /* WIN32 */
+#endif /* _WIN32 */
 
 struct _grn_file_reader {
   FILE *file;

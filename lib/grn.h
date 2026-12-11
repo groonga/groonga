@@ -23,7 +23,7 @@
 #  include <config.h>
 #endif /* HAVE_CONFIG_H */
 
-#ifdef WIN32
+#ifdef _WIN32
 #  ifdef __GNUC__
 #    define __MINGW_MSVC_COMPAT_WARNINGS
 #  endif /* __GNUC__ */
@@ -42,7 +42,7 @@
 #  ifdef WIN32_LEAN_AND_MEAN
 #    undef WIN32_LEAN_AND_MEAN
 #  endif /* WIN32_LEAN_AND_MEAN */
-#endif   /* WIN32 */
+#endif   /* _WIN32 */
 
 #ifdef __cplusplus
 #  define __STDC_LIMIT_MACROS
@@ -78,7 +78,7 @@
 #  define GRN_API
 #  define GRN_VAR extern
 #else
-#  ifdef WIN32
+#  ifdef _WIN32
 #    define GRN_API __declspec(dllexport)
 #    ifdef GROONGA_MAIN
 #      define GRN_VAR __declspec(dllimport)
@@ -91,7 +91,7 @@
 #  endif
 #endif
 
-#ifdef WIN32
+#ifdef _WIN32
 #  ifndef NOMINMAX
 #    define NOMINMAX
 #  endif
@@ -136,7 +136,7 @@ typedef int grn_sock_size;
 #    include <errno.h>
 #  endif
 
-#else /* WIN32 */
+#else /* _WIN32 */
 
 #  define GROONGA_API
 
@@ -171,7 +171,7 @@ typedef size_t grn_sock_size;
 #  define GRN_INVALID_SOCKET   -1
 #  define CALLBACK
 
-#endif /* WIN32 */
+#endif /* _WIN32 */
 
 /* wasm32-wasip1 (WASI Preview 1) doesn't have socket(), bind(),
  * listen(), connect(), getaddrinfo() and so on. It only has accept(),
@@ -223,11 +223,11 @@ typedef size_t grn_sock_size;
 #  define INT64_MIN (-9223372036854775808)
 #endif /* INT64_MIN */
 
-#ifdef WIN32
+#ifdef _WIN32
 #  define grn_lseek(fd, offset, whence) _lseeki64(fd, offset, whence)
-#else /* WIN32 */
+#else /* _WIN32 */
 #  define grn_lseek(fd, offset, whence) lseek(fd, offset, whence)
-#endif /* WIN32 */
+#endif /* _WIN32 */
 
 #ifdef HAVE_PTHREAD_H
 #  include <pthread.h>
@@ -312,7 +312,7 @@ typedef int grn_thread_key;
 #  define THREAD_SETSPECIFIC(key)
 #  define THREAD_GETSPECIFIC(key, value)
 
-#  ifdef WIN32
+#  ifdef _WIN32
 typedef uintptr_t grn_thread;
 typedef unsigned int grn_thread_func_result;
 #    define GRN_THREAD_FUNC_RETURN_VALUE 0
@@ -340,7 +340,7 @@ typedef CONDITION_VARIABLE grn_cond;
 #    define COND_WAIT(c, cs)           SleepConditionVariableCS(&(c), &(cs), INFINITE)
 #    define COND_FIN(c)
 
-#  else /* WIN32 */
+#  else /* _WIN32 */
 /* Single thread: WASI (wasm32-wasip1) doesn't have threads. */
 typedef int grn_thread;
 typedef void *grn_thread_func_result;
@@ -372,7 +372,7 @@ typedef int grn_cond;
 #    define COND_FIN(c)
 /* todo : must be enhanced! */
 
-#  endif /* WIN32 */
+#  endif /* _WIN32 */
 
 #  define GRN_TEST_YIELD()                                                     \
     do {                                                                       \
@@ -396,7 +396,7 @@ typedef int grn_cond;
   } while (false)
 
 /* format string for printf */
-#ifdef WIN32
+#ifdef _WIN32
 #  define GRN_FMT_INT32D "I32d"
 #  define GRN_FMT_INT32U "I32u"
 #  define GRN_FMT_INT64D "I64d"
@@ -416,7 +416,7 @@ typedef int grn_cond;
 #  define GRN_FMT_INT64D PRId64
 #  define GRN_FMT_INT64U PRIu64
 #  define GRN_FMT_INT64X PRIx64
-#else /* WIN32 */
+#else /* _WIN32 */
 #  define GRN_FMT_INT32D "d"
 #  define GRN_FMT_INT32U "u"
 #  ifdef __x86_64__
@@ -428,9 +428,9 @@ typedef int grn_cond;
 #    define GRN_FMT_INT64U "llu"
 #    define GRN_FMT_INT64X "llx"
 #  endif /* __x86_64__ */
-#endif   /* WIN32 */
+#endif   /* _WIN32 */
 
-#ifdef WIN32
+#ifdef _WIN32
 #  define GRN_FMT_LLD   "I64d"
 #  define GRN_FMT_LLU   "I64u"
 #  define GRN_FMT_SIZE  "Iu"
@@ -442,14 +442,14 @@ typedef int grn_cond;
 #  endif /* WIN64 */
 #  define GRN_FMT_DWORD   "lu"
 #  define GRN_FMT_OFF64_T GRN_FMT_LLD
-#else /* WIN32 */
+#else /* _WIN32 */
 #  define GRN_FMT_LLD     "lld"
 #  define GRN_FMT_LLU     "llu"
 #  define GRN_FMT_SIZE    "zu"
 #  define GRN_FMT_SSIZE   "zd"
 #  define GRN_FMT_SOCKET  "d"
 #  define GRN_FMT_OFF64_T GRN_FMT_INT64D
-#endif /* WIN32 */
+#endif /* _WIN32 */
 
 #ifdef __GNUC__
 #  if (defined(__i386__) || defined(__x86_64__)) /* ATOMIC ADD */
@@ -519,7 +519,7 @@ typedef uint32_t grn_bit_scan_rev_result;
   (*(p) = (v))
 # endif /* ATOMIC 64BIT SET */
 
-#elif (defined(WIN32) || defined (_WIN64)) /* __GNUC__ */
+#elif (defined(_WIN32) || defined (_WIN64)) /* __GNUC__ */
 
 # define GRN_ATOMIC_ADD_EX(p,i,r) \
   ((r) = _InterlockedExchangeAdd((p), (i)))

@@ -24,10 +24,10 @@
 #include <string.h>
 #include <sys/stat.h>
 
-#ifdef WIN32
+#ifdef _WIN32
 #  include <io.h>
 #  include <share.h>
-#endif /* WIN32 */
+#endif /* _WIN32 */
 
 #include "grn_ctx.hpp"
 #include "grn_ii.h"
@@ -17858,7 +17858,7 @@ namespace grn::ii {
         }
       }
       if (directory[0] == '\0') {
-#ifdef WIN32
+#ifdef _WIN32
         grn_strcpy(directory, GRN_ENV_BUFFER_SIZE, ".");
 #else
         grn_strcpy(directory, GRN_ENV_BUFFER_SIZE, "/tmp");

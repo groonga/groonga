@@ -20,7 +20,7 @@
 
 #include <stdio.h>
 
-#ifdef WIN32
+#ifdef _WIN32
 /* For Windows Server 2018 or earlier. */
 # define PSAPI_VERSION 1
 # include <psapi.h>
@@ -29,7 +29,7 @@
 uint64_t
 grn_memory_get_usage(grn_ctx *ctx)
 {
-#ifdef WIN32
+#ifdef _WIN32
   PROCESS_MEMORY_COUNTERS_EX counters;
   if (!GetProcessMemoryInfo(GetCurrentProcess(),
                             (PPROCESS_MEMORY_COUNTERS)&counters,

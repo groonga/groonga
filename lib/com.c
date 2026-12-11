@@ -23,7 +23,7 @@
 #include <string.h>
 #include "grn_ctx_impl.h"
 
-#ifdef WIN32
+#ifdef _WIN32
 #  include <ws2tcpip.h>
 #else
 #  ifdef HAVE_SYS_SOCKET_H
@@ -32,7 +32,7 @@
 #  include <netinet/in.h>
 #  include <netinet/tcp.h>
 #  include <sys/uio.h>
-#endif /* WIN32 */
+#endif /* _WIN32 */
 
 #include "grn_ctx.h"
 #include "grn_com.h"
@@ -252,22 +252,22 @@ grn_msg_send(grn_ctx *ctx, grn_obj *msg, int flags)
 grn_rc
 grn_com_init(void)
 {
-#ifdef WIN32
+#ifdef _WIN32
   WSADATA wd;
   if (WSAStartup(MAKEWORD(2, 0), &wd) != 0) {
     grn_ctx *ctx = &grn_gctx;
     SOERR("WSAStartup");
   }
-#endif /* WIN32 */
+#endif /* _WIN32 */
   return grn_gctx.rc;
 }
 
 void
 grn_com_fin(void)
 {
-#ifdef WIN32
+#ifdef _WIN32
   WSACleanup();
-#endif /* WIN32 */
+#endif /* _WIN32 */
 }
 
 grn_rc
@@ -650,11 +650,11 @@ grn_com_event_poll(grn_ctx *ctx, grn_com_event *ev, int timeout)
         if (com->events & GRN_COM_POLLOUT) {
           FD_SET(*pfd, &wfds);
         }
-#  ifndef WIN32
+#  ifndef _WIN32
         if (*pfd > nfds) {
           nfds = *pfd;
         }
-#  endif /* WIN32 */
+#  endif /* _WIN32 */
       }
       grn_hash_cursor_close(ctx, cursor);
     }
@@ -848,7 +848,7 @@ grn_com_send(grn_ctx *ctx,
           header->status);
 
   if (size) {
-#  ifdef WIN32
+#  ifdef _WIN32
     WSABUF wsabufs[2];
     DWORD n_sent;
     wsabufs[0].buf = (char *)header;
@@ -859,7 +859,7 @@ grn_com_send(grn_ctx *ctx,
       SOERR("WSASend");
     }
     ret = n_sent;
-#  else  /* WIN32 */
+#  else  /* _WIN32 */
     struct iovec msg_iov[2];
     struct msghdr msg;
     memset(&msg, 0, sizeof(struct msghdr));
@@ -875,7 +875,7 @@ grn_com_send(grn_ctx *ctx,
       SOERR("sendmsg");
       rc = ctx->rc;
     }
-#  endif /* WIN32 */
+#  endif /* _WIN32 */
   } else {
     if ((ret = send(cs->fd,
                     (const void *)header,
