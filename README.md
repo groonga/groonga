@@ -35,6 +35,14 @@ See our Community page: https://groonga.org/docs/community.html
     Copyright 2011-2020 Dropbox, Inc., Kandra Labs, Inc., and contributors.
     See https://github.com/zulip/zulip/blob/main/LICENSE for details.
 
+### Unicode Character Database
+
+  * Path: lib/nfkc[0-9]*.c
+  * License: Unicode License v3. These files include data derived from
+    the Unicode Character Database via ICU.
+    Copyright (C) 1991-2025 Unicode, Inc.
+    See the comment at the top of these files for details.
+
 ## Authors
 
 ### Primary authors
