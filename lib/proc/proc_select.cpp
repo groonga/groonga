@@ -1280,6 +1280,10 @@ namespace {
   private:
     bool
     execute_internal(grn_ctx *ctx, Slices *slices, grn_obj *table);
+
+    // Drilldown tasks use them after execute() returns.
+    char log_tag_[GRN_TABLE_MAX_KEY_SIZE];
+    char query_log_tag_prefix_[GRN_TABLE_MAX_KEY_SIZE];
   };
 
   class Slices {
@@ -2119,8 +2123,7 @@ namespace {
   bool
   Slice::execute_internal(grn_ctx *ctx, Slices *slices, grn_obj *table)
   {
-    char log_tag[GRN_TABLE_MAX_KEY_SIZE];
-    grn_snprintf(log_tag,
+    grn_snprintf(log_tag_,
                  GRN_TABLE_MAX_KEY_SIZE,
                  GRN_TABLE_MAX_KEY_SIZE,
                  "[select][slices][%.*s]",
@@ -2130,12 +2133,11 @@ namespace {
       GRN_PLUGIN_ERROR(ctx,
                        GRN_INVALID_ARGUMENT,
                        "%s slice requires query or filter",
-                       log_tag);
+                       log_tag_);
       return false;
     }
 
-    char query_log_tag_prefix[GRN_TABLE_MAX_KEY_SIZE];
-    grn_snprintf(query_log_tag_prefix,
+    grn_snprintf(query_log_tag_prefix_,
                  GRN_TABLE_MAX_KEY_SIZE,
                  GRN_TABLE_MAX_KEY_SIZE,
                  "slices[%.*s].",
@@ -2155,8 +2157,8 @@ namespace {
                                        DynamicColumnStage::INITIAL,
                                        dynamic_columns.initial,
                                        filter.condition.expression,
-                                       log_tag,
-                                       query_log_tag_prefix);
+                                       log_tag_,
+                                       query_log_tag_prefix_);
       if (ctx_->rc != GRN_SUCCESS) {
         return false;
       }
@@ -2168,8 +2170,8 @@ namespace {
                             &filter,
                             tables.target,
                             &dynamic_columns,
-                            log_tag,
-                            query_log_tag_prefix)) {
+                            log_tag_,
+                            query_log_tag_prefix_)) {
       return false;
     }
     grn_expr_set_parent(ctx,
@@ -2181,8 +2183,8 @@ namespace {
                   GRN_QUERY_LOG_SIZE,
                   ":",
                   "%.*s(%d)",
-                  static_cast<int>(strlen(query_log_tag_prefix) - 1),
-                  query_log_tag_prefix,
+                  static_cast<int>(strlen(query_log_tag_prefix_) - 1),
+                  query_log_tag_prefix_,
                   grn_table_size(ctx_, tables.result));
 
     if (dynamic_columns.filtered) {
@@ -2192,8 +2194,8 @@ namespace {
                                        DynamicColumnStage::FILTERED,
                                        dynamic_columns.filtered,
                                        filter.condition.expression,
-                                       log_tag,
-                                       query_log_tag_prefix);
+                                       log_tag_,
+                                       query_log_tag_prefix_);
       if (ctx->rc != GRN_SUCCESS) {
         return false;
       }
@@ -2203,8 +2205,8 @@ namespace {
                                         executor_,
                                         &filter,
                                         tables.result,
-                                        log_tag,
-                                        query_log_tag_prefix)) {
+                                        log_tag_,
+                                        query_log_tag_prefix_)) {
       return false;
     }
 
@@ -2215,8 +2217,8 @@ namespace {
     if (!drilldowns.execute(tables.result,
                             nullptr,
                             filter.condition.expression,
-                            log_tag,
-                            query_log_tag_prefix)) {
+                            log_tag_,
+                            query_log_tag_prefix_)) {
       return false;
     }
 
