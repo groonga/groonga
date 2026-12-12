@@ -114,8 +114,6 @@ select Packages   --filter '_key == "groonga" &&             sub_filter(files.au
 #|i| [accessor][resolve][data-column][index] <Users.files_author_index>
 #|-| [obj][open] <258>(<Files>):<49>(<table:pat_key>)
 #|-| [obj][close] <258>(<Files>):<49>(<table:pat_key>)
-#|-| [obj][open] <258>(<Files>):<49>(<table:pat_key>)
-#|-| [obj][close] <258>(<Files>):<49>(<table:pat_key>)
 #|-| [obj][close] <262>(<Users.files_author_index>):<72>(<column:index>)
 #|-| [obj][open] <258>(<Files>):<49>(<table:pat_key>)
 #|-| [obj][open] <263>(<Files.packages_files_index>):<72>(<column:index>)

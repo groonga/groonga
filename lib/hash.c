@@ -2948,16 +2948,6 @@ grn_hash_rehash(grn_ctx *ctx, grn_hash *hash, uint32_t expected_n_entries)
     if (expected_n_entries >= grn_hash_max_index_size) {
       expected_n_entries = grn_hash_max_index_size - 1;
     }
-    if (grn_id_maybe_table(ctx, hash->obj.header.domain)) {
-      grn_obj *domain = grn_ctx_at(ctx, hash->obj.header.domain);
-      if (grn_obj_is_table(ctx, domain)) {
-        const unsigned int n_source_records = grn_table_size(ctx, domain);
-        if (n_source_records + 1 > expected_n_entries) {
-          expected_n_entries = n_source_records + 1;
-        }
-      }
-      grn_obj_unref(ctx, domain);
-    }
   }
   if (expected_n_entries >= grn_hash_max_index_size) {
     return GRN_NO_MEMORY_AVAILABLE;
@@ -3540,6 +3530,49 @@ grn_hash_ensure_rehash(grn_ctx *ctx,
   return GRN_SUCCESS;
 }
 
+// A hash whose key type is a table (e.g. a result set) has at most the
+// number of records in the table. When its index is larger than the
+// number of records, it's used until it's full except one entry. This
+// is needed for a large table because the max index size is 2^29.
+// There are no collisions in the index because the record ID is used
+// as the hash value as-is.
+static grn_rc
+grn_hash_ensure_rehash_for_add_slow(grn_ctx *ctx,
+                                    grn_hash *hash,
+                                    const char *tag)
+{
+  const uint32_t n_used_entries = *hash->n_entries + *hash->n_garbages;
+  uint32_t threshold = n_used_entries * 2;
+  if (grn_id_maybe_table(ctx, hash->obj.header.domain)) {
+    grn_obj *domain = grn_ctx_at(ctx, hash->obj.header.domain);
+    if (grn_obj_is_table(ctx, domain) &&
+        *hash->max_offset > grn_table_size(ctx, domain)) {
+      hash->full_usable_max_offset = *hash->max_offset;
+      threshold = n_used_entries;
+    }
+    grn_obj_unref(ctx, domain);
+  }
+  return grn_hash_ensure_rehash(ctx, hash, threshold, tag);
+}
+
+// Ensures that the index has a space for a new entry. The index is
+// grown by doubling. The load factor is at most 0.5 except the index
+// described in grn_hash_ensure_rehash_for_add_slow().
+static inline grn_rc
+grn_hash_ensure_rehash_for_add(grn_ctx *ctx, grn_hash *hash, const char *tag)
+{
+  const uint32_t n_used_entries = *hash->n_entries + *hash->n_garbages;
+  const uint32_t max_offset = *hash->max_offset;
+  if (n_used_entries * 2 <= max_offset) {
+    return GRN_SUCCESS;
+  }
+  if (n_used_entries <= max_offset &&
+      max_offset == hash->full_usable_max_offset) {
+    return GRN_SUCCESS;
+  }
+  return grn_hash_ensure_rehash_for_add_slow(ctx, hash, tag);
+}
+
 static inline grn_id
 grn_hash_add_entry(grn_ctx *ctx,
                    grn_hash *hash,
@@ -3733,11 +3766,7 @@ grn_hash_add(grn_ctx *ctx,
   }
 
   /* lock */
-  uint32_t reset_threshold = *hash->n_entries + *hash->n_garbages;
-  if (!grn_id_maybe_table(ctx, hash->obj.header.domain)) {
-    reset_threshold *= 2;
-  }
-  grn_rc rc = grn_hash_ensure_rehash(ctx, hash, reset_threshold, tag);
+  grn_rc rc = grn_hash_ensure_rehash_for_add(ctx, hash, tag);
   if (rc != GRN_SUCCESS) {
     return GRN_ID_NIL;
   }
@@ -3888,6 +3917,10 @@ grn_hash_add_record(grn_ctx *ctx,
   void *value = NULL;
   grn_id id;
   if (op == GRN_OP_OR) {
+    grn_rc rc = grn_hash_ensure_rehash_for_add(ctx, hash, tag);
+    if (rc != GRN_SUCCESS) {
+      return rc;
+    }
     id = grn_hash_add_entry(ctx,
                             hash,
                             hash_value,
@@ -3939,15 +3972,6 @@ grn_hash_add_table_cursor(grn_ctx *ctx,
   }
 
   /* lock */
-  if (op == GRN_OP_OR) {
-    grn_obj *table = grn_table_cursor_table(ctx, cursor);
-    const uint32_t reset_threshold = grn_table_size(ctx, table);
-    rc = grn_hash_ensure_rehash(ctx, hash, reset_threshold, tag);
-    if (rc != GRN_SUCCESS) {
-      return rc;
-    }
-  }
-
   grn_posting_internal posting = {0};
   posting.weight_float = (float)score;
   posting.scale = 1.0;
@@ -3977,17 +4001,6 @@ grn_hash_add_index_cursor(grn_ctx *ctx,
   }
 
   /* lock */
-  if (op == GRN_OP_OR) {
-    grn_obj *index_column = grn_index_cursor_get_index_column(ctx, cursor);
-    grn_obj *table = grn_ctx_at(ctx, DB_OBJ(index_column)->range);
-    const uint32_t reset_threshold = grn_table_size(ctx, table);
-    grn_obj_unref(ctx, table);
-    rc = grn_hash_ensure_rehash(ctx, hash, reset_threshold, tag);
-    if (rc != GRN_SUCCESS) {
-      return rc;
-    }
-  }
-
   grn_id term_id;
   grn_posting *posting;
   while ((posting = grn_index_cursor_next(ctx, cursor, &term_id))) {
@@ -4019,17 +4032,6 @@ grn_hash_add_ii_cursor(grn_ctx *ctx,
   }
 
   /* lock */
-  if (op == GRN_OP_OR) {
-    grn_ii *ii = grn_ii_cursor_get_ii(ctx, cursor);
-    grn_obj *table = grn_ctx_at(ctx, DB_OBJ(ii)->range);
-    const uint32_t reset_threshold = grn_table_size(ctx, table);
-    grn_obj_unref(ctx, table);
-    rc = grn_hash_ensure_rehash(ctx, hash, reset_threshold, tag);
-    if (rc != GRN_SUCCESS) {
-      return rc;
-    }
-  }
-
   grn_posting *posting;
   while ((posting = grn_ii_cursor_next(ctx, cursor))) {
     grn_posting_internal posting_new = *((grn_posting_internal *)posting);
@@ -4058,17 +4060,6 @@ grn_hash_add_ii_select_cursor(grn_ctx *ctx,
   }
 
   /* lock */
-  if (op == GRN_OP_OR) {
-    grn_ii *ii = grn_ii_select_cursor_get_ii(ctx, cursor);
-    grn_obj *table = grn_ctx_at(ctx, DB_OBJ(ii)->range);
-    const uint32_t reset_threshold = grn_table_size(ctx, table);
-    grn_obj_unref(ctx, table);
-    rc = grn_hash_ensure_rehash(ctx, hash, reset_threshold, tag);
-    if (rc != GRN_SUCCESS) {
-      return rc;
-    }
-  }
-
   grn_ii_select_cursor_posting *posting;
   while ((posting = grn_ii_select_cursor_next(ctx, cursor))) {
     grn_posting_internal posting_new;
