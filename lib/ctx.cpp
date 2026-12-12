@@ -557,6 +557,29 @@ grn_ctx_set_keep_command(grn_ctx *ctx, grn_obj *command)
   ctx->impl->command.keep.n_workers = ctx->impl->parallel.n_workers;
 }
 
+// Closes all expression variables in ctx but not ctx->impl->expr_vars.
+static void
+grn_ctx_impl_close_expr_vars(grn_ctx *ctx)
+{
+  GRN_HASH_EACH_BEGIN(ctx, ctx->impl->expr_vars, cursor, id)
+  {
+    grn_hash **vp;
+    grn_hash_cursor_get_value(ctx, cursor, (void **)&vp);
+    if (!*vp) {
+      continue;
+    }
+    GRN_HASH_EACH_BEGIN(ctx, *vp, vars_cursor, vars_id)
+    {
+      grn_obj *value;
+      grn_hash_cursor_get_value(ctx, vars_cursor, (void **)&value);
+      GRN_OBJ_FIN(ctx, value);
+    }
+    GRN_HASH_EACH_END(ctx, vars_cursor);
+    grn_hash_close(ctx, *vp);
+  }
+  GRN_HASH_EACH_END(ctx, cursor);
+}
+
 grn_ctx *
 grn_ctx_pull_child(grn_ctx *ctx)
 {
@@ -615,6 +638,11 @@ grn_ctx_release_child(grn_ctx *ctx, grn_ctx *child_ctx)
   CRITICAL_SECTION_ENTER(ctx->impl->children.lock);
   grn_ctx_copy_child_error_without_lock(ctx, child_ctx);
   ERRCLR(child_ctx);
+  // Clear expression variables because their expression IDs may be
+  // reused while child_ctx is in the pool. This must be after the
+  // error is copied because this clears the error in child_ctx.
+  grn_ctx_impl_close_expr_vars(child_ctx);
+  grn_hash_truncate(child_ctx, child_ctx->impl->expr_vars);
   child_ctx->impl->parent = NULL;
   grn_ctx_use(child_ctx, NULL);
   GRN_PTR_PUT(ctx, &(ctx->impl->children.pool), child_ctx);
@@ -884,16 +912,7 @@ grn_ctx_impl_fin(grn_ctx *ctx)
   GRN_OBJ_FIN(ctx, &ctx->impl->output.levels);
   rc = grn_obj_close(ctx, ctx->impl->output.buf);
   if (ctx->impl->expr_vars) {
-    grn_hash **vp;
-    grn_obj *value;
-    GRN_HASH_EACH(ctx, ctx->impl->expr_vars, eid, NULL, NULL, &vp, {
-      if (*vp) {
-        GRN_HASH_EACH(ctx, *vp, id, NULL, NULL, &value, {
-          GRN_OBJ_FIN(ctx, value);
-        });
-      }
-      grn_hash_close(ctx, *vp);
-    });
+    grn_ctx_impl_close_expr_vars(ctx);
     grn_hash_close(ctx, ctx->impl->expr_vars);
   }
   if (ctx->impl->stack) {
