@@ -83,12 +83,22 @@ grn_expr_alloc(grn_ctx *ctx, grn_obj *expr, grn_id domain, unsigned char flags)
   return res;
 }
 
+static bool
+grn_expr_is_temporary(grn_obj *expr)
+{
+  return expr->header.type == GRN_EXPR &&
+         (DB_OBJ(expr)->id & GRN_OBJ_TMP_OBJECT);
+}
+
+// This returns NULL for a temporary expression because it doesn't
+// have variables in context. Use grn_expr::vars instead.
 grn_hash *
 grn_expr_get_vars(grn_ctx *ctx, grn_obj *expr, unsigned int *nvars)
 {
   const char *tag = "[expr][get-vars]";
   grn_hash *vars = NULL;
-  if (expr->header.type == GRN_PROC || expr->header.type == GRN_EXPR) {
+  if (expr->header.type == GRN_PROC ||
+      (expr->header.type == GRN_EXPR && !grn_expr_is_temporary(expr))) {
     grn_id id = DB_OBJ(expr)->id;
     grn_expr *e = (grn_expr *)expr;
     int added = 0;
@@ -875,34 +885,39 @@ grn_expr_add_var(grn_ctx *ctx,
   grn_obj *res = NULL;
   grn_expr *e = (grn_expr *)expr;
   GRN_API_ENTER;
-  if (DB_OBJ(expr)->id & GRN_OBJ_TMP_OBJECT) {
-    res = grn_expr_get_or_add_var(ctx, expr, name, name_size);
-  } else {
-    if (!e->vars) {
-      if (!(e->vars = GRN_MALLOCN(grn_expr_var, GRN_STACK_SIZE))) {
-        ERR(GRN_NO_MEMORY_AVAILABLE,
-            "[expr][variable][add] failed to allocate: <%d>",
-            GRN_STACK_SIZE);
-      }
+  if (!e->vars) {
+    if (!(e->vars = GRN_MALLOCN(grn_expr_var, GRN_STACK_SIZE))) {
+      ERR(GRN_NO_MEMORY_AVAILABLE,
+          "[expr][variable][add] failed to allocate: <%d>",
+          GRN_STACK_SIZE);
     }
-    if (e->vars && e->nvars < GRN_STACK_SIZE) {
-      v = e->vars + e->nvars++;
-      if (name_size) {
-        GRN_TEXT_PUT(ctx, &e->name_buf, name, name_size);
-      } else {
-        uint32_t ol = GRN_TEXT_LEN(&e->name_buf);
-        GRN_TEXT_PUTC(ctx, &e->name_buf, '$');
-        grn_text_itoa(ctx, &e->name_buf, e->nvars);
-        name_size = GRN_TEXT_LEN(&e->name_buf) - ol;
-      }
-      v->name_size = name_size;
-      res = &v->value;
+  }
+  if (e->vars && e->nvars == GRN_STACK_SIZE) {
+    ERR(GRN_NO_MEMORY_AVAILABLE,
+        "[expr][variable][add] too many variables: <%d>",
+        GRN_STACK_SIZE);
+  }
+  if (e->vars && e->nvars < GRN_STACK_SIZE) {
+    v = e->vars + e->nvars++;
+    if (name_size) {
+      GRN_TEXT_PUT(ctx, &e->name_buf, name, name_size);
+    } else {
+      uint32_t ol = GRN_TEXT_LEN(&e->name_buf);
+      GRN_TEXT_PUTC(ctx, &e->name_buf, '$');
+      grn_text_itoa(ctx, &e->name_buf, e->nvars);
+      name_size = GRN_TEXT_LEN(&e->name_buf) - ol;
+    }
+    v->name_size = name_size;
+    res = &v->value;
+    if (grn_expr_is_temporary(expr)) {
+      GRN_TEXT_INIT(res, 0);
+    } else {
       GRN_VOID_INIT(res);
-      for (i = e->nvars, p = GRN_TEXT_VALUE(&e->name_buf), v = e->vars; i;
-           i--, v++) {
-        v->name = p;
-        p += v->name_size;
-      }
+    }
+    for (i = e->nvars, p = GRN_TEXT_VALUE(&e->name_buf), v = e->vars; i;
+         i--, v++) {
+      v->name = p;
+      p += v->name_size;
     }
   }
   GRN_API_RETURN(res);
@@ -914,6 +929,18 @@ grn_expr_get_var(grn_ctx *ctx,
                  const char *name,
                  unsigned int name_size)
 {
+  if (grn_expr_is_temporary(expr)) {
+    grn_expr *e = (grn_expr *)expr;
+    uint32_t i;
+    for (i = 0; i < e->nvars; i++) {
+      grn_expr_var *var = &(e->vars[i]);
+      if (var->name_size == name_size &&
+          memcmp(var->name, name, name_size) == 0) {
+        return &(var->value);
+      }
+    }
+    return NULL;
+  }
   uint32_t n;
   grn_obj *res = NULL;
   grn_hash *vars = grn_expr_get_vars(ctx, expr, &n);
@@ -929,6 +956,16 @@ grn_expr_get_or_add_var(grn_ctx *ctx,
                         const char *name,
                         unsigned int name_size)
 {
+  if (grn_expr_is_temporary(expr)) {
+    grn_obj *res = NULL;
+    if (name_size > 0) {
+      res = grn_expr_get_var(ctx, expr, name, name_size);
+    }
+    if (!res) {
+      res = grn_expr_add_var(ctx, expr, name, name_size);
+    }
+    return res;
+  }
   uint32_t n;
   grn_obj *res = NULL;
   grn_hash *vars = grn_expr_get_vars(ctx, expr, &n);
@@ -956,6 +993,13 @@ grn_expr_get_or_add_var(grn_ctx *ctx,
 grn_obj *
 grn_expr_get_var_by_offset(grn_ctx *ctx, grn_obj *expr, unsigned int offset)
 {
+  if (grn_expr_is_temporary(expr)) {
+    grn_expr *e = (grn_expr *)expr;
+    if (offset >= e->nvars) {
+      return NULL;
+    }
+    return &(e->vars[offset].value);
+  }
   uint32_t n;
   grn_obj *res = NULL;
   grn_hash *vars = grn_expr_get_vars(ctx, expr, &n);
@@ -2190,20 +2234,15 @@ grn_expr_inspect_internal(grn_ctx *ctx, grn_obj *buf, grn_obj *expr)
   grn_expr_var *var;
   grn_expr_code *code;
   grn_expr *e = (grn_expr *)expr;
-  grn_hash *vars = grn_expr_get_vars(ctx, expr, &i);
   GRN_TEXT_PUTS(ctx, buf, "noname");
   GRN_TEXT_PUTC(ctx, buf, '(');
-  {
-    int i = 0;
-    grn_obj *value;
-    const char *name;
-    uint32_t name_len;
-    GRN_HASH_EACH(ctx, vars, id, &name, &name_len, &value, {
-      if (i++) { GRN_TEXT_PUTC(ctx, buf, ','); }
-      GRN_TEXT_PUT(ctx, buf, name, name_len);
-      GRN_TEXT_PUTC(ctx, buf, ':');
-      put_value(ctx, buf, value);
-    });
+  for (i = 0, var = e->vars; i < e->nvars; i++, var++) {
+    if (i > 0) {
+      GRN_TEXT_PUTC(ctx, buf, ',');
+    }
+    GRN_TEXT_PUT(ctx, buf, var->name, var->name_size);
+    GRN_TEXT_PUTC(ctx, buf, ':');
+    put_value(ctx, buf, &(var->value));
   }
   GRN_TEXT_PUTC(ctx, buf, ')');
   GRN_TEXT_PUTC(ctx, buf, '{');
@@ -8265,20 +8304,12 @@ grn_expr_slice(grn_ctx *ctx,
   if (!sliced_expr) {
     GRN_API_RETURN(NULL);
   }
-  uint32_t n_vars;
-  grn_hash *vars = grn_expr_get_vars(ctx, expr, &n_vars);
-  if (n_vars > 0) {
-    GRN_HASH_EACH_BEGIN(ctx, vars, cursor, id)
-    {
-      void *key;
-      unsigned int key_size;
-      void *value;
-      grn_hash_cursor_get_key_value(ctx, cursor, &key, &key_size, &value);
-      grn_obj *original_value = value;
-      grn_obj *copied_value = grn_expr_add_var(ctx, sliced_expr, key, key_size);
-      grn_bulk_copy(ctx, original_value, copied_value);
-    }
-    GRN_HASH_EACH_END(ctx, cursor);
+  uint32_t i;
+  for (i = 0; i < e->nvars; i++) {
+    grn_expr_var *var = &(e->vars[i]);
+    grn_obj *copied_value =
+      grn_expr_add_var(ctx, sliced_expr, var->name, var->name_size);
+    grn_bulk_copy(ctx, &(var->value), copied_value);
   }
   grn_expr_code *codes_start = e->codes + code_start_offset;
   grn_expr_code *codes_end = e->codes + code_end_offset;
