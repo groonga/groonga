@@ -18227,30 +18227,35 @@ namespace grn::ii {
           // grn_obj_close() clear the error in child_ctx.
           if (rc != GRN_SUCCESS) {
             grn_ctx_copy_child_error(ctx_, child_ctx);
-            return false;
-          }
-          auto cursor = grn_table_cursor_open(child_ctx,
-                                              src_table_,
-                                              nullptr,
-                                              0,
-                                              nullptr,
-                                              0,
-                                              offset,
-                                              limit,
-                                              GRN_CURSOR_BY_ID);
-          if (cursor) {
-            while (true) {
-              auto rid = grn_table_cursor_next(child_ctx, cursor);
-              if (rid == GRN_ID_NIL) {
-                break;
+          } else {
+            auto cursor = grn_table_cursor_open(child_ctx,
+                                                src_table_,
+                                                nullptr,
+                                                0,
+                                                nullptr,
+                                                0,
+                                                offset,
+                                                limit,
+                                                GRN_CURSOR_BY_ID);
+            if (cursor) {
+              while (true) {
+                auto rid = grn_table_cursor_next(child_ctx, cursor);
+                if (rid == GRN_ID_NIL) {
+                  break;
+                }
+                rc = block_builder->append_record(rid);
+                if (rc != GRN_SUCCESS) {
+                  grn_ctx_copy_child_error(ctx_, child_ctx);
+                  break;
+                }
               }
-              rc = block_builder->append_record(rid);
-              if (rc != GRN_SUCCESS) {
-                grn_ctx_copy_child_error(ctx_, child_ctx);
-                break;
-              }
+              grn_table_cursor_close(child_ctx, cursor);
             }
-            grn_table_cursor_close(child_ctx, cursor);
+          }
+          // Always store the result because the main thread waits for
+          // it. nullptr means a failure.
+          if (rc != GRN_SUCCESS) {
+            block_builder = nullptr;
           }
           {
             std::lock_guard<std::mutex> lock(mutex);
@@ -18288,20 +18293,15 @@ namespace grn::ii {
         {
           std::unique_lock<std::mutex> lock(mutex);
           cv.wait(lock, [&] {
-            return ctx_->rc != GRN_SUCCESS ||
-                   processed_block_builders.find(offset) !=
-                     processed_block_builders.end();
+            return processed_block_builders.find(offset) !=
+                   processed_block_builders.end();
           });
-          if (ctx_->rc == GRN_SUCCESS) {
-            auto iter = processed_block_builders.find(offset);
-            block_builder = std::move(iter->second);
-            processed_block_builders.erase(iter);
-            n_tasks--;
-          }
+          auto iter = processed_block_builders.find(offset);
+          block_builder = std::move(iter->second);
+          processed_block_builders.erase(iter);
+          n_tasks--;
         }
-        if (ctx_->rc != GRN_SUCCESS) {
-          break;
-        }
+        // The task failed. It has already copied the error to ctx_.
         if (!block_builder) {
           break;
         }
