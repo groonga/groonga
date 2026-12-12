@@ -177,6 +177,24 @@ class TestIndexColumnBuilder < Test::Unit::TestCase
                  [error.code, error.message])
   end
 
+  def test_set_max_section_id_without_section
+    execute("column_create Terms actual COLUMN_INDEX Docs")
+    error = open_builder("Terms.actual") do |builder|
+      assert_raise(GLib::Error) do
+        builder.max_section_id = 2
+      end
+    end
+    assert_equal([
+                   Groonga::Error::INVALID_ARGUMENT,
+                   "[index-column-builder][set-max-section-id]: " +
+                   "invalid argument: " +
+                   "[index-column][builder][set-max-section-id] " +
+                   "max section ID must be 1 for an index column " +
+                   "without WITH_SECTION: <2>",
+                 ],
+                 [error.code, error.message])
+  end
+
   def test_not_empty
     execute("column_create Terms index COLUMN_INDEX Docs body")
     error = assert_raise(GLib::Error) do
