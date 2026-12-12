@@ -254,6 +254,9 @@ struct _grn_hash {
     grn_hash_header_large *large;
   } header;
   uint32_t *lock;
+  // max_offset of the index that can be used until it's full except
+  // one entry. See grn_hash_ensure_rehash_for_add_slow().
+  uint32_t full_usable_max_offset;
   // uint32_t nref;
   // unsigned int max_n_subrecs;
   // unsigned int record_size;
