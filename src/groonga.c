@@ -1276,8 +1276,9 @@ run_server_loop(grn_ctx *ctx, grn_com_event *ev)
     for (i = 0; i < n_floating_threads; i++) {
       COND_SIGNAL(q_cond);
     }
+    const bool all_workers_finished = (n_running_threads == 0);
     CRITICAL_SECTION_LEAVE(q_critical_section);
-    if (n_running_threads == 0) {
+    if (all_workers_finished) {
       break;
     }
     grn_nanosleep(1000000);
