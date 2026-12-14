@@ -1,110 +1,8 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797075811539,
+  "lastUpdate": 1797223044322,
   "repoUrl": "https://github.com/groonga/groonga",
   "entries": {
     "Benchmark": [
-      {
-        "commit": {
-          "author": {
-            "email": "horimoto@clear-code.com",
-            "name": "Horimoto Yasuhiro",
-            "username": "komainu8"
-          },
-          "committer": {
-            "email": "noreply@github.com",
-            "name": "GitHub",
-            "username": "web-flow"
-          },
-          "distinct": true,
-          "id": "dc8ba85ac6d0ecc789075c1fe0e5b208879a247c",
-          "message": "pat: add a function for getting max total key size (#2370)\n\nThis commit is part of the work to implement\nhttps://github.com/groonga/groonga/issues/2349.",
-          "timestamp": "2025-06-12T14:57:59+09:00",
-          "tree_id": "f03541ee519fb04158463b3e0d80aab7639114ad",
-          "url": "https://github.com/groonga/groonga/commit/dc8ba85ac6d0ecc789075c1fe0e5b208879a247c"
-        },
-        "date": 1749708321615,
-        "tool": "googlecpp",
-        "benches": [
-          {
-            "name": "stdio: json|json: load/data/multiple",
-            "value": 0.38282947599992667,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.01941599999999996 s\nthreads: undefined"
-          },
-          {
-            "name": "stdio: json|json: load/data/short_text",
-            "value": 0.2698700759999042,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.013053000000000037 s\nthreads: undefined"
-          },
-          {
-            "name": "stdio: json|json: select/olap/multiple",
-            "value": 0.015847754999924746,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.00038999999999989043 s\nthreads: undefined"
-          },
-          {
-            "name": "stdio: json|json: select/olap/n_workers/multiple",
-            "value": 0.015286177999882966,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.00042399999999997995 s\nthreads: undefined"
-          },
-          {
-            "name": "stdio: json|json: wal_recover/db/auto_recovery/column/index",
-            "value": 1.6470806619999507,
-            "unit": "s/iter",
-            "extra": "iterations: 1\ncpu: 0.00018799999999991046 s\nthreads: undefined"
-          },
-          {
-            "name": "http: json|json: load/data/multiple",
-            "value": 0.24419650800007275,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.008852999999999889 s\nthreads: undefined"
-          },
-          {
-            "name": "http: json|json: load/data/short_text",
-            "value": 0.1401652260001356,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.00801899999999986 s\nthreads: undefined"
-          },
-          {
-            "name": "http: json|json: select/olap/multiple",
-            "value": 0.017458137999938117,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.0017789999999996975 s\nthreads: undefined"
-          },
-          {
-            "name": "http: json|json: select/olap/n_workers/multiple",
-            "value": 0.017285242000014023,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.001786999999999761 s\nthreads: undefined"
-          },
-          {
-            "name": "http: apache-arrow|apache-arrow: load/data/multiple",
-            "value": 0.06342789100000346,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.007820999999999773 s\nthreads: undefined"
-          },
-          {
-            "name": "http: apache-arrow|apache-arrow: load/data/short_text",
-            "value": 0.06548814600006381,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.00840000000000038 s\nthreads: undefined"
-          },
-          {
-            "name": "http: apache-arrow|apache-arrow: select/olap/multiple",
-            "value": 0.017605245999959607,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.0015280000000000848 s\nthreads: undefined"
-          },
-          {
-            "name": "http: apache-arrow|apache-arrow: select/olap/n_workers/multiple",
-            "value": 0.01732614999997395,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.001613000000000142 s\nthreads: undefined"
-          }
-        ]
-      },
       {
         "commit": {
           "author": {
@@ -58344,6 +58242,144 @@ window.BENCHMARK_DATA = {
             "value": 0.5402185540000346,
             "unit": "s/iter",
             "extra": "iterations: 5\ncpu: 0.002715999999987284 s\nthreads: undefined"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "abe@clear-code.com",
+            "name": "Abe Tomoaki",
+            "username": "abetomo"
+          },
+          "committer": {
+            "email": "abe@clear-code.com",
+            "name": "Abe Tomoaki",
+            "username": "abetomo"
+          },
+          "distinct": true,
+          "id": "de887589c276211128648c84a67d54fa43f92c6e",
+          "message": "package: update version info to 16.1.9 (2026-12-14)",
+          "timestamp": "2026-12-14T13:27:32+09:00",
+          "tree_id": "69aa3de5683d908879d78684b2f61d41f1a35bd8",
+          "url": "https://github.com/groonga/groonga/commit/de887589c276211128648c84a67d54fa43f92c6e"
+        },
+        "date": 1797223041790,
+        "tool": "googlecpp",
+        "benches": [
+          {
+            "name": "stdio: json|json: load/data/multiple",
+            "value": 0.18067453000003297,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.006253999999999801 s\nthreads: undefined"
+          },
+          {
+            "name": "stdio: json|json: load/data/short_text",
+            "value": 0.14171637500010092,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.005751000000000256 s\nthreads: undefined"
+          },
+          {
+            "name": "stdio: json|json: select/olap/multiple",
+            "value": 0.00926955599993562,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.0002849999999999797 s\nthreads: undefined"
+          },
+          {
+            "name": "stdio: json|json: select/olap/n_workers/multiple",
+            "value": 0.008452473000033933,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.00023399999999995647 s\nthreads: undefined"
+          },
+          {
+            "name": "stdio: json|json: sharding/logical_select/filter",
+            "value": 0.3220791869999857,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.0008719999999994565 s\nthreads: undefined"
+          },
+          {
+            "name": "stdio: json|json: sharding/logical_select/n_workers/filter",
+            "value": 0.3345813399999997,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.0008790000000025722 s\nthreads: undefined"
+          },
+          {
+            "name": "stdio: json|json: wal_recover/db/auto_recovery/column/index",
+            "value": 1.0186071680000168,
+            "unit": "s/iter",
+            "extra": "iterations: 1\ncpu: 0.00020100000000000673 s\nthreads: undefined"
+          },
+          {
+            "name": "http: json|json: load/data/multiple",
+            "value": 0.1294679900000233,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.006595999999999949 s\nthreads: undefined"
+          },
+          {
+            "name": "http: json|json: load/data/short_text",
+            "value": 0.07631364200005919,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.004204000000000055 s\nthreads: undefined"
+          },
+          {
+            "name": "http: json|json: select/olap/multiple",
+            "value": 0.010740440000006402,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.001312000000000077 s\nthreads: undefined"
+          },
+          {
+            "name": "http: json|json: select/olap/n_workers/multiple",
+            "value": 0.01106587899994338,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.0022169999999999412 s\nthreads: undefined"
+          },
+          {
+            "name": "http: json|json: sharding/logical_select/filter",
+            "value": 0.32419074699998873,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.002844000000001401 s\nthreads: undefined"
+          },
+          {
+            "name": "http: json|json: sharding/logical_select/n_workers/filter",
+            "value": 0.32365330399989034,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.0028250000000004105 s\nthreads: undefined"
+          },
+          {
+            "name": "http: apache-arrow|apache-arrow: load/data/multiple",
+            "value": 0.04160950799996499,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.006733999999999879 s\nthreads: undefined"
+          },
+          {
+            "name": "http: apache-arrow|apache-arrow: load/data/short_text",
+            "value": 0.04089719099977174,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.00718399999999994 s\nthreads: undefined"
+          },
+          {
+            "name": "http: apache-arrow|apache-arrow: select/olap/multiple",
+            "value": 0.015775323999946522,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.001672000000000215 s\nthreads: undefined"
+          },
+          {
+            "name": "http: apache-arrow|apache-arrow: select/olap/n_workers/multiple",
+            "value": 0.01746652399992854,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.0025119999999994036 s\nthreads: undefined"
+          },
+          {
+            "name": "http: apache-arrow|apache-arrow: sharding/logical_select/filter",
+            "value": 0.3249817999998186,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.0026720000000031163 s\nthreads: undefined"
+          },
+          {
+            "name": "http: apache-arrow|apache-arrow: sharding/logical_select/n_workers/filter",
+            "value": 0.3495828760001132,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.002754000000003143 s\nthreads: undefined"
           }
         ]
       }
