@@ -1065,10 +1065,44 @@ grn_ja_segment_info_value(grn_ctx *ctx, uint32_t info)
   return info & ~SEG_MASK;
 }
 
+typedef enum {
+  GRN_JA_FREE_SEG_DECREASE = -1,
+  GRN_JA_FREE_SEG_NO_CHANGE = 0,
+  GRN_JA_FREE_SEG_INCREASE = 1,
+} grn_ja_free_seg_count_diff;
+
+static inline grn_ja_free_seg_count_diff
+grn_ja_free_segment_count_diff(uint32_t old_segment_info,
+                               uint32_t new_segment_info)
+{
+  if (old_segment_info == 0 && new_segment_info != 0) {
+    // free -> in use
+    return GRN_JA_FREE_SEG_DECREASE;
+  }
+  if (old_segment_info != 0 && new_segment_info == 0) {
+    // in use -> free
+    return GRN_JA_FREE_SEG_INCREASE;
+  }
+  // in use -> in use, free -> free
+  return GRN_JA_FREE_SEG_NO_CHANGE;
+}
+
 #define SEGMENT_INFO_AT(ja, seg) ((ja)->header->segment_infos[seg])
 static inline void
 grn_ja_set_segment_info(grn_ja *ja, uint32_t seg, uint32_t segment_info)
 {
+  grn_ja_free_seg_count_diff free_segment_count_diff =
+    grn_ja_free_segment_count_diff(SEGMENT_INFO_AT(ja, seg), segment_info);
+  if (free_segment_count_diff != GRN_JA_FREE_SEG_NO_CHANGE) {
+    /*
+     * TODO: Atomically update the free segment count
+     * using GRN_ATOMIC_ADD_EX.
+     *
+     * GRN_ATOMIC_ADD_EX(ja->header->n_free_segments,
+     *                   (int)free_segment_count_diff,
+     *                   n_free_segments);
+     */
+  }
   SEGMENT_INFO_AT(ja, seg) = segment_info;
 }
 #define SEGMENT_CHUNK_ON(ja, seg, width)                                       \
