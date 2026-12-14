@@ -37,6 +37,7 @@
 #include <groonga.hpp>
 
 #include <atomic>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
@@ -2099,13 +2100,22 @@ namespace {
       auto drilldowns = this;
       auto drilldown = (*drilldowns)[id];
       const auto execute_id = reinterpret_cast<uintptr_t>(drilldown);
+      // log_tag_context and query_log_tag_prefix may point to stack buffers
+      // of the caller such as Slice::execute_internal(). When a task
+      // executor is used in parallel mode, the task may be executed after
+      // the caller is already finished. So copy them to keep them alive
+      // until the task is finished.
+      std::string log_tag_context_string(log_tag_context ? log_tag_context
+                                                         : "");
+      std::string query_log_tag_prefix_string(
+        query_log_tag_prefix ? query_log_tag_prefix : "");
       auto execute = [=]() {
         return drilldown->execute(drilldowns,
                                   table,
                                   slices,
                                   condition,
-                                  log_tag_context,
-                                  query_log_tag_prefix);
+                                  log_tag_context_string.c_str(),
+                                  query_log_tag_prefix_string.c_str());
       };
       if (!executor_->task_executor()->execute(execute_id,
                                                execute,
