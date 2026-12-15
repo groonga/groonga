@@ -32,6 +32,7 @@ check --obj Memos.content
       "chunk_threshold": 16,
       "n_element_variations": 14,
       "n_using_segments": 1,
+      "n_free_segments": 2999,
       "valid": true
     }
   }
@@ -80,6 +81,7 @@ check --obj Memos.content
       "chunk_threshold": 16,
       "n_element_variations": 14,
       "n_using_segments": 2,
+      "n_free_segments": 2998,
       "valid": true
     }
   }

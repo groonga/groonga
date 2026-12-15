@@ -46,6 +46,7 @@ check --obj Memos.content
       "chunk_threshold": 16,
       "n_element_variations": 14,
       "n_using_segments": 3,
+      "n_free_segments": 65533,
       "valid": true
     }
   }
@@ -104,6 +105,7 @@ check --obj Memos.content
       "chunk_threshold": 16,
       "n_element_variations": 14,
       "n_using_segments": 4,
+      "n_free_segments": 65532,
       "valid": true
     }
   }
@@ -183,6 +185,7 @@ check --obj Memos.content
       "chunk_threshold": 16,
       "n_element_variations": 14,
       "n_using_segments": 5,
+      "n_free_segments": 65531,
       "valid": true
     }
   }
@@ -250,6 +253,7 @@ check --obj Memos.content
       "chunk_threshold": 16,
       "n_element_variations": 14,
       "n_using_segments": 3,
+      "n_free_segments": 65533,
       "valid": true
     }
   }
@@ -341,6 +345,7 @@ check --obj Memos.content
       "chunk_threshold": 16,
       "n_element_variations": 14,
       "n_using_segments": 5,
+      "n_free_segments": 65531,
       "valid": true
     }
   }
@@ -406,6 +411,7 @@ check --obj Memos.content
       "chunk_threshold": 16,
       "n_element_variations": 14,
       "n_using_segments": 3,
+      "n_free_segments": 65533,
       "valid": true
     }
   }
@@ -633,6 +639,7 @@ check --obj Memos.content
       "chunk_threshold": 16,
       "n_element_variations": 14,
       "n_using_segments": 3,
+      "n_free_segments": 65533,
       "valid": true
     }
   }
