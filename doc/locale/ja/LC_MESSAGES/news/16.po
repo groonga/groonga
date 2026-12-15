@@ -56,6 +56,30 @@ msgstr "[Linux] 結果セットのような一時的なオブジェクトでTran
 msgid "A search that finds many records may be a little slower."
 msgstr "多数のレコードがヒットする検索は、少し時間がかかる場合があります。"
 
+msgid "Added missing license notices for bundled third-party data"
+msgstr "バンドルされているサードパーティデータのライセンス表示を追加"
+
+msgid "Some Groonga source files include data derived from third-party projects. Their licenses require including the copyright and permission notice, but some notices were missing."
+msgstr "Groongaのソースファイルのうちいくつかには、サードパーティのプロジェクト由来のデータが含まれています。これらのデータのライセンスでは著作権表示と許諾表示の掲載が義務付けられていましたが、一部でそれが欠けていました。"
+
+msgid "They are included now in the affected source files (`lib/nfkc[0-9]*.c` and `lib/normalizer_html_expand_named_char_ref.c`), `README.md`, `packages/debian/copyright` and `License:` in `packages/yum/groonga.spec.in`:"
+msgstr "これらの表示を、対象となるソースファイル（`lib/nfkc[0-9]*.c`と`lib/normalizer_html_expand_named_char_ref.c`）、`README.md`、`packages/debian/copyright`、`packages/yum/groonga.spec.in`の`License:`に追加しました。"
+
+msgid "`lib/nfkc[0-9]*.c`, used by `NormalizerAuto` and `NormalizerNFKC*`, include data derived from the Unicode Character Database via ICU. They are distributed under the Unicode License v3."
+msgstr "`NormalizerAuto`と`NormalizerNFKC*`が使う`lib/nfkc[0-9]*.c`はICU経由のUnicode Character Database由来のデータを含み、Unicode License v3で配布されています。"
+
+msgid "`lib/normalizer_html_expand_named_char_ref.c`, used by `NormalizerHTML` and `ExtractorHTML`, includes data derived from the HTML Living Standard's named character references. It is distributed under the 3-clause BSD license."
+msgstr "`NormalizerHTML`と`ExtractorHTML`が使う`lib/normalizer_html_expand_named_char_ref.c`はHTML Living Standardの名前付き文字参照（named character references）由来のデータを含み、BSD-3-Clauseライセンスで配布されています。"
+
+msgid "This doesn't change Groonga's own license. It is still LGPL-2.1-or-later. Only the license metadata of Groonga packages is more accurate now."
+msgstr "Groonga自体のライセンスは変更されず、従来どおりLGPL-2.1-or-laterです。変更されたのはGroongaパッケージのライセンス情報のみで、より正確な内容になりました。"
+
+msgid "It lists all licenses of the bundled data, such as `Unicode-3.0` and `BSD-3-Clause`. This matters only when you redistribute Groonga's source code or packages."
+msgstr "ライセンス情報には`Unicode-3.0`や`BSD-3-Clause`のようにバンドルされているデータのライセンスがすべて記載されています。これはGroongaのソースコードやパッケージを再配布する場合にのみ関係するものです。"
+
+msgid "We also removed an unused BSD-3-clause license paragraph from `packages/debian/copyright`. No file used it and its text wasn't the standard 3-clause BSD license text."
+msgstr "また、`packages/debian/copyright`から使われていないBSD-3-clauseライセンスの段落を削除しました。この段落はどのファイルからも参照されておらず、その文言も標準的なBSD-3-Clauseライセンスの文言とは異なっていました。"
+
 msgid "Fixes"
 msgstr "修正"
 
