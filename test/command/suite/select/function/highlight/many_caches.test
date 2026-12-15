@@ -1,0 +1,13 @@
+table_create Memos TABLE_HASH_KEY ShortText
+
+#@disable-logging
+#@generate-series 1 40 Memos '{"_key" => "k#{i}"}'
+#@enable-logging
+
+select Memos \
+  --columns[highlighted].stage initial \
+  --columns[highlighted].type ShortText \
+  --columns[highlighted].value 'highlight(_key, _key, "<b>", "</b>")' \
+  --sort_keys -_id \
+  --limit 2 \
+  --output_columns _key,highlighted
