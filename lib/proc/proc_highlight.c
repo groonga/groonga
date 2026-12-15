@@ -48,6 +48,85 @@ highlight_validate_text_arg(grn_ctx *ctx,
   return false;
 }
 
+// Arguments may vary for each record. We don't cache highlighters
+// for all of them.
+#define MAX_N_CACHED_HIGHLIGHTERS      32
+#define N_CACHED_HIGHLIGHTERS_VAR_NAME "$n_cached_highlighters"
+
+// Returns whether a new highlighter can be cached in the expression.
+// This counts the new highlighter as a cached highlighter.
+static bool
+highlighter_reserve_cache(grn_ctx *ctx, grn_obj *expression)
+{
+  grn_obj *n_cached_highlighters =
+    grn_expr_get_or_add_var(ctx,
+                            expression,
+                            N_CACHED_HIGHLIGHTERS_VAR_NAME,
+                            strlen(N_CACHED_HIGHLIGHTERS_VAR_NAME));
+  if (!n_cached_highlighters) {
+    return false;
+  }
+  if (n_cached_highlighters->header.domain != GRN_DB_UINT32) {
+    GRN_OBJ_FIN(ctx, n_cached_highlighters);
+    GRN_UINT32_INIT(n_cached_highlighters, 0);
+    GRN_UINT32_SET(ctx, n_cached_highlighters, 0);
+  }
+  uint32_t n = GRN_UINT32_VALUE(n_cached_highlighters);
+  if (n == MAX_N_CACHED_HIGHLIGHTERS) {
+    return false;
+  }
+  GRN_UINT32_SET(ctx, n_cached_highlighters, n + 1);
+  return true;
+}
+
+// Returns the cached highlighter for the arguments. If there isn't,
+// this returns NULL and sets *highlighter_ptr to a variable to cache a
+// new highlighter. *highlighter_ptr is NULL if it can't be cached.
+static grn_highlighter *
+highlighter_get_cached(grn_ctx *ctx,
+                       grn_user_data *user_data,
+                       const char *function_name,
+                       int nargs,
+                       grn_obj **args,
+                       grn_obj **highlighter_ptr)
+{
+  *highlighter_ptr = NULL;
+
+  grn_obj *expression;
+  grn_proc_get_info(ctx, user_data, NULL, NULL, &expression);
+
+  grn_obj cache_key;
+  GRN_TEXT_INIT(&cache_key, 0);
+  grn_proc_func_generate_cache_key(ctx,
+                                   function_name,
+                                   args + 1,
+                                   nargs - 1,
+                                   &cache_key);
+  grn_highlighter *highlighter = NULL;
+  if (GRN_TEXT_LEN(&cache_key) <= GRN_TABLE_MAX_KEY_SIZE) {
+    grn_obj *ptr = grn_expr_get_var(ctx,
+                                    expression,
+                                    GRN_TEXT_VALUE(&cache_key),
+                                    (unsigned int)GRN_TEXT_LEN(&cache_key));
+    if (ptr) {
+      highlighter = (grn_highlighter *)GRN_PTR_VALUE(ptr);
+      *highlighter_ptr = ptr;
+    } else if (highlighter_reserve_cache(ctx, expression)) {
+      ptr = grn_expr_get_or_add_var(ctx,
+                                    expression,
+                                    GRN_TEXT_VALUE(&cache_key),
+                                    (unsigned int)GRN_TEXT_LEN(&cache_key));
+      if (ptr) {
+        GRN_OBJ_FIN(ctx, ptr);
+        GRN_PTR_INIT(ptr, GRN_OBJ_OWN, GRN_DB_OBJECT);
+        *highlighter_ptr = ptr;
+      }
+    }
+  }
+  GRN_OBJ_FIN(ctx, &cache_key);
+  return highlighter;
+}
+
 static grn_obj *
 func_highlight(grn_ctx *ctx,
                int nargs,
@@ -57,6 +136,8 @@ func_highlight(grn_ctx *ctx,
   const char *tag = "[highlight]";
   const char *function_name = "highlight";
   grn_obj *highlighted = NULL;
+  grn_highlighter *highlighter = NULL;
+  grn_obj *highlighter_ptr = NULL;
 
 #define N_REQUIRED_ARGS 1
   if (nargs > N_REQUIRED_ARGS) {
@@ -64,41 +145,12 @@ func_highlight(grn_ctx *ctx,
     grn_obj *end_arg = args[nargs - 1];
     int n_args_without_option = nargs;
 
-    grn_obj cache_key;
-    GRN_TEXT_INIT(&cache_key, 0);
-    grn_proc_func_generate_cache_key(ctx,
-                                     function_name,
-                                     args + 1,
-                                     nargs - 1,
-                                     &cache_key);
-
-    grn_obj *expression;
-    grn_proc_get_info(ctx, user_data, NULL, NULL, &expression);
-
-    grn_highlighter *highlighter = NULL;
-    grn_obj *highlighter_ptr = NULL;
-    if (GRN_TEXT_LEN(&cache_key) <= GRN_TABLE_MAX_KEY_SIZE) {
-      highlighter_ptr =
-        grn_expr_get_var(ctx,
-                         expression,
-                         GRN_TEXT_VALUE(&cache_key),
-                         (unsigned int)GRN_TEXT_LEN(&cache_key));
-      if (highlighter_ptr) {
-        highlighter = (grn_highlighter *)GRN_PTR_VALUE(highlighter_ptr);
-      } else {
-        highlighter_ptr =
-          grn_expr_get_or_add_var(ctx,
-                                  expression,
-                                  GRN_TEXT_VALUE(&cache_key),
-                                  (unsigned int)GRN_TEXT_LEN(&cache_key));
-        if (ctx->rc != GRN_SUCCESS) {
-          goto exit;
-        }
-        GRN_OBJ_FIN(ctx, highlighter_ptr);
-        GRN_PTR_INIT(highlighter_ptr, GRN_OBJ_OWN, GRN_DB_OBJECT);
-      }
-    }
-    GRN_OBJ_FIN(ctx, &cache_key);
+    highlighter = highlighter_get_cached(ctx,
+                                         user_data,
+                                         function_name,
+                                         nargs,
+                                         args,
+                                         &highlighter_ptr);
 
     if (!highlighter) {
       highlighter = grn_highlighter_open(ctx);
@@ -247,6 +299,9 @@ func_highlight(grn_ctx *ctx,
 #undef N_REQUIRED_ARGS
 
 exit:
+  if (highlighter && !highlighter_ptr) {
+    grn_highlighter_close(ctx, highlighter);
+  }
   if (!highlighted) {
     highlighted = grn_plugin_proc_alloc(ctx, user_data, GRN_DB_VOID, 0);
   }
@@ -276,6 +331,8 @@ func_highlight_full(grn_ctx *ctx,
 {
   const char *function_name = "highlight_full";
   grn_obj *highlighted = NULL;
+  grn_highlighter *highlighter = NULL;
+  grn_obj *highlighter_ptr = NULL;
 
 #define N_REQUIRED_ARGS  3
 #define KEYWORD_SET_SIZE 3
@@ -283,41 +340,12 @@ func_highlight_full(grn_ctx *ctx,
        (nargs - N_REQUIRED_ARGS) % KEYWORD_SET_SIZE == 0)) {
     grn_obj *string = args[0];
 
-    grn_obj cache_key;
-    GRN_TEXT_INIT(&cache_key, 0);
-    grn_proc_func_generate_cache_key(ctx,
-                                     function_name,
-                                     args + 1,
-                                     nargs - 1,
-                                     &cache_key);
-
-    grn_obj *expression;
-    grn_proc_get_info(ctx, user_data, NULL, NULL, &expression);
-
-    grn_highlighter *highlighter = NULL;
-    grn_obj *highlighter_ptr = NULL;
-    if (GRN_TEXT_LEN(&cache_key) <= GRN_TABLE_MAX_KEY_SIZE) {
-      highlighter_ptr =
-        grn_expr_get_var(ctx,
-                         expression,
-                         GRN_TEXT_VALUE(&cache_key),
-                         (unsigned int)GRN_TEXT_LEN(&cache_key));
-      if (highlighter_ptr) {
-        highlighter = (grn_highlighter *)GRN_PTR_VALUE(highlighter_ptr);
-      } else {
-        highlighter_ptr =
-          grn_expr_get_or_add_var(ctx,
-                                  expression,
-                                  GRN_TEXT_VALUE(&cache_key),
-                                  (unsigned int)GRN_TEXT_LEN(&cache_key));
-        if (ctx->rc != GRN_SUCCESS) {
-          goto exit;
-        }
-        GRN_OBJ_FIN(ctx, highlighter_ptr);
-        GRN_PTR_INIT(highlighter_ptr, GRN_OBJ_OWN, GRN_DB_OBJECT);
-      }
-    }
-    GRN_OBJ_FIN(ctx, &cache_key);
+    highlighter = highlighter_get_cached(ctx,
+                                         user_data,
+                                         function_name,
+                                         nargs,
+                                         args,
+                                         &highlighter_ptr);
 
     if (!highlighter) {
       grn_obj *normalizers = args[1];
@@ -389,6 +417,9 @@ func_highlight_full(grn_ctx *ctx,
 #undef N_REQUIRED_ARGS
 
 exit:
+  if (highlighter && !highlighter_ptr) {
+    grn_highlighter_close(ctx, highlighter);
+  }
   if (!highlighted) {
     highlighted = grn_plugin_proc_alloc(ctx, user_data, GRN_DB_VOID, 0);
   }
@@ -435,38 +466,15 @@ func_highlight_html(grn_ctx *ctx,
 
   grn_obj *string = args[0];
 
-  grn_obj cache_key;
-  GRN_TEXT_INIT(&cache_key, 0);
-  grn_proc_func_generate_cache_key(ctx,
-                                   function_name,
-                                   args + 1,
-                                   nargs - 1,
-                                   &cache_key);
+  highlighter = highlighter_get_cached(ctx,
+                                       user_data,
+                                       function_name,
+                                       nargs,
+                                       args,
+                                       &highlighter_ptr);
 
   grn_obj *expression;
   grn_proc_get_info(ctx, user_data, NULL, NULL, &expression);
-
-  if (GRN_TEXT_LEN(&cache_key) <= GRN_TABLE_MAX_KEY_SIZE) {
-    highlighter_ptr = grn_expr_get_var(ctx,
-                                       expression,
-                                       GRN_TEXT_VALUE(&cache_key),
-                                       (unsigned int)GRN_TEXT_LEN(&cache_key));
-    if (highlighter_ptr) {
-      highlighter = (grn_highlighter *)GRN_PTR_VALUE(highlighter_ptr);
-    } else {
-      highlighter_ptr =
-        grn_expr_get_or_add_var(ctx,
-                                expression,
-                                GRN_TEXT_VALUE(&cache_key),
-                                (unsigned int)GRN_TEXT_LEN(&cache_key));
-      if (ctx->rc != GRN_SUCCESS) {
-        goto exit;
-      }
-      GRN_OBJ_FIN(ctx, highlighter_ptr);
-      GRN_PTR_INIT(highlighter_ptr, GRN_OBJ_OWN, GRN_DB_OBJECT);
-    }
-  }
-  GRN_OBJ_FIN(ctx, &cache_key);
 
   if (!highlighter) {
     highlighter = grn_highlighter_open(ctx);
@@ -531,6 +539,9 @@ func_highlight_html(grn_ctx *ctx,
                             highlighted);
 
 exit:
+  if (highlighter && !highlighter_ptr) {
+    grn_highlighter_close(ctx, highlighter);
+  }
   if (!highlighted) {
     highlighted = grn_plugin_proc_alloc(ctx, user_data, GRN_DB_VOID, 0);
   }
