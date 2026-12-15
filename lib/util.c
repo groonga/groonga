@@ -346,22 +346,18 @@ grn_expr_inspect(grn_ctx *ctx, grn_obj *buffer, grn_obj *expr)
 
   GRN_TEXT_PUTS(ctx, buffer, "#<expr\n");
   {
-    int i = 0;
-    grn_obj *value;
-    const char *name;
-    uint32_t name_len;
-    unsigned int n_vars;
-    grn_hash *vars = grn_expr_get_vars(ctx, expr, &n_vars);
+    uint32_t i;
     GRN_TEXT_PUTS(ctx, buffer, "  vars:{");
-    GRN_HASH_EACH(ctx, vars, id, &name, &name_len, &value, {
-      if (i++) {
+    for (i = 0; i < e->nvars; i++) {
+      grn_expr_var *var = &(e->vars[i]);
+      if (i > 0) {
         GRN_TEXT_PUTC(ctx, buffer, ',');
       }
       GRN_TEXT_PUTS(ctx, buffer, "\n    ");
-      GRN_TEXT_PUT(ctx, buffer, name, name_len);
+      GRN_TEXT_PUT(ctx, buffer, var->name, var->name_size);
       GRN_TEXT_PUTC(ctx, buffer, ':');
-      grn_inspect_indented(ctx, buffer, value, "    ");
-    });
+      grn_inspect_indented(ctx, buffer, &(var->value), "    ");
+    }
     GRN_TEXT_PUTS(ctx, buffer, "\n  },");
   }
 

@@ -32,16 +32,13 @@ extern "C" {
 struct _grn_expr {
   grn_db_obj obj;
   grn_obj name_buf;
-  /* Variable definitions of a persistent expression. Each context
-   * creates its own variables from them by grn_expr_get_vars().
+  /* Variables. Codes refer to them. They aren't bound to any context
+   * because an expression may be used by other contexts such as child
+   * contexts.
    *
-   * A temporary expression doesn't use them. Its variables are
-   * defined only in the variables of the context that builds it and
-   * its codes refer to them. So a temporary expression must be built
-   * and evaluated in the same context. For example, a child context
-   * can't evaluate a temporary expression built by its parent
-   * context. A temporary expression built in a child context can't
-   * be evaluated after the child context is released. */
+   * For a persistent expression, they are also variable definitions.
+   * Each context creates its own variables from them by
+   * grn_expr_get_vars(). */
   grn_expr_var *vars;
   uint32_t nvars;
   /* -- compatible with grn_proc -- */
