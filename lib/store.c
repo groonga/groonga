@@ -1337,7 +1337,7 @@ grn_ja_create_partition_map_path(grn_ctx *ctx,
                                  char *partition_map_path,
                                  size_t partition_map_path_size)
 {
-  if (strlen(path) + strlen(".partitions") + 1 > PATH_MAX) {
+  if (strlen(path) + strlen(".partitions") + 1 > partition_map_path_size) {
     ERR(
       GRN_FILENAME_TOO_LONG,
       "[ja][ensure][partition-map] The path of partition map file is too long "
@@ -1355,15 +1355,17 @@ grn_ja_create_partition_map_path(grn_ctx *ctx,
 }
 
 static inline bool
-grn_ja_have_partition_map(grn_ctx *ctx, const char *path)
+grn_ja_have_partition_map(grn_ctx *ctx,
+                          const char *path,
+                          char *partition_map_path,
+                          size_t partition_map_path_size)
 {
-  char partition_map_path[PATH_MAX];
   grn_rc rc = grn_ja_create_partition_map_path(ctx,
                                                path,
                                                partition_map_path,
-                                               sizeof(partition_map_path));
+                                               partition_map_path_size);
   if (rc != GRN_SUCCESS) {
-    partition_map_path[0] = '\0';
+    return false;
   }
   return grn_io_path_exist(ctx, partition_map_path);
 }
@@ -1372,12 +1374,11 @@ static grn_rc
 grn_ja_remove_partition_map(grn_ctx *ctx, const char *path)
 {
   char partition_map_path[PATH_MAX];
-  grn_rc rc = grn_ja_create_partition_map_path(ctx,
-                                               path,
-                                               partition_map_path,
-                                               sizeof(partition_map_path));
-  if (rc != GRN_SUCCESS) {
-    return rc;
+  if (!grn_ja_have_partition_map(ctx,
+                                 path,
+                                 partition_map_path,
+                                 sizeof(partition_map_path))) {
+    return ctx->rc;
   }
   return grn_ra_remove(ctx, partition_map_path);
 }
@@ -1388,10 +1389,7 @@ grn_ja_remove(grn_ctx *ctx, const char *path)
   if (!path) {
     return GRN_INVALID_ARGUMENT;
   }
-  grn_rc ja_remove_rc = GRN_SUCCESS;
-  if (grn_ja_have_partition_map(ctx, path)) {
-    ja_remove_rc = grn_ja_remove_partition_map(ctx, path);
-  }
+  grn_rc ja_remove_rc = grn_ja_remove_partition_map(ctx, path);
   grn_rc wal_rc = grn_wal_remove(ctx, path, "[ja]");
   grn_rc io_rc = grn_io_remove(ctx, path);
 
