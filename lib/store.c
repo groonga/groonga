@@ -1378,7 +1378,7 @@ grn_ja_remove_partition_map(grn_ctx *ctx, const char *path)
                                  path,
                                  partition_map_path,
                                  sizeof(partition_map_path))) {
-    return ctx->rc;
+    return GRN_SUCCESS;
   }
   return grn_ra_remove(ctx, partition_map_path);
 }
