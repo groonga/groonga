@@ -1371,16 +1371,16 @@ grn_ja_have_partition_map(grn_ctx *ctx,
 }
 
 static grn_rc
-grn_ja_remove_child_partitions(grn_ctx *ctx,
-                               const char *path,
-                               const char *partition_map_path)
+grn_ja_remove_additional_partitions(grn_ctx *ctx,
+                                    const char *path,
+                                    const char *partition_map_path)
 {
   /*
-   * TODO: Remove all child JAs.
+   * TODO: Remove all additional partitions.
    *
-   * If we fail to remove a child JA, some child JAs may already
-   * have been removed. We need to skip missing child JAs so that
-   * we can retry the removal from the first child JA.
+   * If we fail to remove a additional JA, some additional JAs may already
+   * have been removed. We need to skip missing additional JAs so that
+   * we can retry the removal from the first additional JA.
    */
   return GRN_SUCCESS;
 }
@@ -1396,7 +1396,8 @@ grn_ja_remove_partitions(grn_ctx *ctx, const char *path)
     return GRN_SUCCESS;
   }
 
-  grn_rc rc = grn_ja_remove_child_partitions(ctx, path, partition_map_path);
+  grn_rc rc =
+    grn_ja_remove_additional_partitions(ctx, path, partition_map_path);
   if (rc != GRN_SUCCESS) {
     return rc;
   }
