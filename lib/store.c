@@ -1371,7 +1371,22 @@ grn_ja_have_partition_map(grn_ctx *ctx,
 }
 
 static grn_rc
-grn_ja_remove_partition_map(grn_ctx *ctx, const char *path)
+grn_ja_remove_child_partitions(grn_ctx *ctx,
+                               const char *path,
+                               const char *partition_map_path)
+{
+  /*
+   * TODO: Remove all child JAs.
+   *
+   * If we fail to remove a child JA, some child JAs may already
+   * have been removed. We need to skip missing child JAs so that
+   * we can retry the removal from the first child JA.
+   */
+  return GRN_SUCCESS;
+}
+
+static grn_rc
+grn_ja_remove_partitions(grn_ctx *ctx, const char *path)
 {
   char partition_map_path[PATH_MAX];
   if (!grn_ja_have_partition_map(ctx,
@@ -1379,6 +1394,11 @@ grn_ja_remove_partition_map(grn_ctx *ctx, const char *path)
                                  partition_map_path,
                                  sizeof(partition_map_path))) {
     return GRN_SUCCESS;
+  }
+
+  grn_rc rc = grn_ja_remove_child_partitions(ctx, path, partition_map_path);
+  if (rc != GRN_SUCCESS) {
+    return rc;
   }
   return grn_ra_remove(ctx, partition_map_path);
 }
@@ -1389,16 +1409,16 @@ grn_ja_remove(grn_ctx *ctx, const char *path)
   if (!path) {
     return GRN_INVALID_ARGUMENT;
   }
-  grn_rc ja_remove_rc = grn_ja_remove_partition_map(ctx, path);
+  grn_rc ja_remove_rc = grn_ja_remove_partitions(ctx, path);
+  if (ja_remove_rc != GRN_SUCCESS) {
+    return ja_remove_rc;
+  }
   grn_rc wal_rc = grn_wal_remove(ctx, path, "[ja]");
   grn_rc io_rc = grn_io_remove(ctx, path);
 
-  grn_rc rc = ja_remove_rc;
+  grn_rc rc = wal_rc;
   if (rc == GRN_SUCCESS) {
-    rc = wal_rc;
-    if (rc == GRN_SUCCESS) {
-      rc = io_rc;
-    }
+    rc = io_rc;
   }
   return rc;
 }
@@ -2778,16 +2798,103 @@ grn_ja_ensure_einfo_segment(grn_ctx *ctx, grn_ja *ja, grn_id id)
   grn_io_unlock(ctx, ja->io);
   return rc;
 }
-/*
- * Temporarily disable this function to suppress the unused-function error.
- * This function will be used for column partitioning.
- */
-// static inline bool
-// grn_ja_is_full(grn_ja *ja)
-// {
-//   uint32_t seg = grn_ja_find_free_segment(ja);
-//   return (seg == grn_ja_n_data_segments);
-// }
+
+static grn_rc
+grn_ja_open_partition_map(grn_ctx *ctx,
+                          grn_ja *ja,
+                          const char *partition_map_path)
+{
+  /* TODO: Open the existing partition map */
+  return GRN_SUCCESS;
+}
+
+static grn_rc
+grn_ja_create_partition_map(grn_ctx *ctx,
+                            grn_ja *ja,
+                            const char *partition_map_path)
+{
+  /* TODO: Create a new partition map */
+  return GRN_SUCCESS;
+}
+
+static inline bool
+grn_ja_is_full(const grn_ja *ja)
+{
+  /* TODO: Check whether the JA is full */
+  return false;
+}
+
+static grn_rc
+grn_ja_create_partition(grn_ctx *ctx, grn_ja *ja)
+{
+  /* TODO: Create a new JA partition. */
+  return GRN_SUCCESS;
+}
+
+/* The caller must hold the JA lock. */
+static grn_rc
+grn_ja_ensure_partition_map(grn_ctx *ctx, grn_ja *ja)
+{
+  if (ja->partition_mapping) {
+    return GRN_SUCCESS;
+  }
+
+  char partition_map_path[PATH_MAX];
+  bool partition_map_exists =
+    grn_ja_have_partition_map(ctx,
+                              ja->io->path,
+                              partition_map_path,
+                              sizeof(partition_map_path));
+  if (ctx->rc != GRN_SUCCESS) {
+    return ctx->rc;
+  }
+  if (partition_map_exists) {
+    return grn_ja_open_partition_map(ctx, ja, partition_map_path);
+  }
+  return grn_ja_create_partition_map(ctx, ja, partition_map_path);
+}
+
+grn_rc
+grn_ja_ensure_partition(grn_ctx *ctx, grn_ja *ja)
+{
+  if (!(ja->header->flags & GRN_OBJ_COLUMN_LARGE) ||
+      (ja->header->flags & GRN_OBJ_COLUMN_TYPE_MASK) != GRN_OBJ_COLUMN_SCALAR ||
+      ja->io->path[0] == '\0') {
+    return GRN_SUCCESS;
+  }
+
+  /*
+   * Return before acquiring the lock if there are still free segments.
+   * Check grn_ja_is_full() again after acquiring the lock because the
+   * number of free segments may change while we wait for the lock.
+   */
+  if (!grn_ja_is_full(ja)) {
+    return GRN_SUCCESS;
+  }
+  grn_rc rc = grn_io_lock(ctx, ja->io, grn_lock_timeout);
+  if (rc != GRN_SUCCESS) {
+    return rc;
+  }
+  if (grn_ja_is_full(ja)) {
+    rc = grn_ja_ensure_partition_map(ctx, ja);
+    if (rc != GRN_SUCCESS) {
+      goto exit;
+    }
+    /*
+     * For now, we only create the first child JA to show the control flow.
+     * To make this work correctly, we need to get the latest max_partition_id
+     * when we reopen the JA or another process creates a child JA.
+     * We'll implement this in subsequent PRs.
+     * We'll also add logic here to choose which JA to write to.
+     */
+    if (ja->max_partition_id == 0) {
+      rc = grn_ja_create_partition(ctx, ja);
+    }
+  }
+exit:
+  grn_io_unlock(ctx, ja->io);
+  return rc;
+}
 
 static grn_rc
 grn_ja_free_huge(grn_ctx *ctx, grn_ja_wal_add_entry_data *wal_data)

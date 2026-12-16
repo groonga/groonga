@@ -7403,6 +7403,16 @@ grn_obj_set_value_column_var_size(
   grn_obj *casted_value = grn_ja_cast_value(ctx, ja, value, &buffer, flags);
   grn_rc rc = ctx->rc;
   if (casted_value) {
+    /* Don't create a partition when clearing a value */
+    if (casted_value->header.type == GRN_BULK &&
+        GRN_BULK_VSIZE(casted_value) > 0) {
+      /* TODO: we'll return the JA to write data to. */
+      rc = grn_ja_ensure_partition(ctx, ja);
+      if (rc != GRN_SUCCESS) {
+        GRN_OBJ_FIN(ctx, &buffer);
+        return rc;
+      }
+    }
     /*
      * Ensure a new EINFO segment before call_hook() updates indexes. See
      * grn_ja_ensure_einfo_segment().
