@@ -1211,6 +1211,42 @@ grn_ja_create(grn_ctx *ctx,
   return ja;
 }
 
+static grn_rc
+grn_ja_close_additional_partitions(grn_ctx *ctx, grn_ja *ja)
+{
+  /*
+   * TODO: Close all open additional partitions and free the array.
+   *
+   * Even if we fail to close a partition, we need to close the
+   * remaining partitions to avoid resource leaks.
+   * Return the first error after closing all partitions.
+   */
+  return GRN_SUCCESS;
+}
+
+static grn_rc
+grn_ja_close_partition_map(grn_ctx *ctx, grn_ja *ja)
+{
+  /* TODO: Close the partition map and clear ja->partition_mapping. */
+  return GRN_SUCCESS;
+}
+
+static grn_rc
+grn_ja_close_partitions(grn_ctx *ctx, grn_ja *ja)
+{
+  grn_rc rc = GRN_SUCCESS;
+  if (ja->partitions) {
+    rc = grn_ja_close_additional_partitions(ctx, ja);
+  }
+  if (ja->partition_mapping) {
+    grn_rc map_rc = grn_ja_close_partition_map(ctx, ja);
+    if (rc == GRN_SUCCESS) {
+      rc = map_rc;
+    }
+  }
+  return rc;
+}
+
 /*
  * JAs created by older versions of Groonga don't have
  * n_free_segments in their headers.
@@ -1349,7 +1385,11 @@ grn_ja_close(grn_ctx *ctx, grn_ja *ja)
       GRN_CTX_GET_WAL_ROLE(ctx) == GRN_WAL_ROLE_PRIMARY) {
     grn_obj_flush(ctx, (grn_obj *)ja);
   }
-  rc = grn_io_close(ctx, ja->io);
+  rc = grn_ja_close_partitions(ctx, ja);
+  grn_rc io_rc = grn_io_close(ctx, ja->io);
+  if (rc == GRN_SUCCESS) {
+    rc = io_rc;
+  }
   if (ja->generator.value) {
     GRN_FREE((char *)(ja->generator.value));
   }
@@ -1471,6 +1511,10 @@ grn_ja_truncate(grn_ctx *ctx, grn_ja *ja)
     }
   } else {
     path = NULL;
+  }
+  rc = grn_ja_close_partitions(ctx, ja);
+  if (rc != GRN_SUCCESS) {
+    goto exit;
   }
   max_element_size = ja->header->max_element_size;
   flags = ja->header->flags;
