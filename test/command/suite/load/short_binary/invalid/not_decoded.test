@@ -1,0 +1,9 @@
+table_create Data TABLE_NO_KEY
+column_create Data content COLUMN_SCALAR ShortBinary
+
+load --table Data
+[
+{"content": "Q"}
+]
+
+select Data

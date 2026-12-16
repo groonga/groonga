@@ -1,0 +1,13 @@
+table_create Data TABLE_NO_KEY
+[[0,0.0,0.0],true]
+column_create Data content COLUMN_SCALAR ShortBinary
+[[0,0.0,0.0],true]
+load --table Data
+[
+{"content": "Q"}
+]
+[[[-22,0.0,0.0],"<Data.content>: failed to cast to <ShortBinary>: <\"Q\">"],1]
+#|e| <Data.content>: failed to cast to <ShortBinary>: <"Q">
+#|e| [table][load][Data][content] failed to set column value: <Data.content>: failed to cast to <ShortBinary>: <"Q">: id: <1>: value: <"Q">
+select Data
+[[0,0.0,0.0],[[[1],[["_id","UInt32"],["content","ShortBinary"]],[1,""]]]]
