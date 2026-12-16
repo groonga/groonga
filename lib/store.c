@@ -1335,7 +1335,7 @@ static inline grn_rc
 grn_ja_create_partition_map_path(grn_ctx *ctx,
                                  const char *path,
                                  char *partition_map_path,
-                                 size_t path_length)
+                                 size_t partition_map_path_length)
 {
   if (strlen(path) + strlen(".partitions") + 1 > PATH_MAX) {
     ERR(
@@ -1347,8 +1347,8 @@ grn_ja_create_partition_map_path(grn_ctx *ctx,
   }
 
   grn_snprintf(partition_map_path,
-               path_length,
-               path_length,
+               partition_map_path_length,
+               partition_map_path_length,
                "%s.partitions",
                path);
   return GRN_SUCCESS;
