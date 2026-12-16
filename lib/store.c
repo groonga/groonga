@@ -2864,11 +2864,6 @@ grn_ja_ensure_partition(grn_ctx *ctx, grn_ja *ja)
     return GRN_SUCCESS;
   }
 
-  /*
-   * Return before acquiring the lock if there are still free segments.
-   * Check grn_ja_is_full() again after acquiring the lock because the
-   * number of free segments may change while we wait for the lock.
-   */
   if (!grn_ja_is_full(ja)) {
     return GRN_SUCCESS;
   }
@@ -2876,6 +2871,10 @@ grn_ja_ensure_partition(grn_ctx *ctx, grn_ja *ja)
   if (rc != GRN_SUCCESS) {
     return rc;
   }
+  /*
+   * Check grn_ja_is_full() again because the number of free segments may change
+   * while we wait for the lock.
+   */
   if (grn_ja_is_full(ja)) {
     rc = grn_ja_ensure_partition_map(ctx, ja);
     if (rc != GRN_SUCCESS) {
