@@ -2882,11 +2882,10 @@ grn_ja_ensure_partition(grn_ctx *ctx, grn_ja *ja)
       goto exit;
     }
     /*
-     * For now, we only create the first child JA to show the control flow.
-     * To make this work correctly, we need to get the latest max_partition_id
-     * when we reopen the JA or another process creates a child JA.
-     * We'll implement this in subsequent PRs.
-     * We'll also add logic here to choose which JA to write to.
+     * TODO:
+     * - Get the latest max_partition_id to make this work correctly
+     *   when we reopen the JA or another process creates a new partition.
+     * - Add logic here to choose which JA to write to.
      */
     if (ja->max_partition_id == 0) {
       rc = grn_ja_create_partition(ctx, ja);
