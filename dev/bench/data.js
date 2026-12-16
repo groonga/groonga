@@ -1,110 +1,8 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797411955571,
+  "lastUpdate": 1797412782848,
   "repoUrl": "https://github.com/groonga/groonga",
   "entries": {
     "Benchmark": [
-      {
-        "commit": {
-          "author": {
-            "email": "horimoto@clear-code.com",
-            "name": "Horimoto Yasuhiro",
-            "username": "komainu8"
-          },
-          "committer": {
-            "email": "noreply@github.com",
-            "name": "GitHub",
-            "username": "web-flow"
-          },
-          "distinct": true,
-          "id": "fdf95b4aaffb47db823bd0c7e37ccbc93f09dbe7",
-          "message": "pat: use more suitable name (#2385)\n\nThis commit is part of the work to implement #2349.",
-          "timestamp": "2025-06-19T15:34:18+09:00",
-          "tree_id": "dc964cd04861b49c100a8c5bfd2e1708a10ef8f3",
-          "url": "https://github.com/groonga/groonga/commit/fdf95b4aaffb47db823bd0c7e37ccbc93f09dbe7"
-        },
-        "date": 1750317085715,
-        "tool": "googlecpp",
-        "benches": [
-          {
-            "name": "stdio: json|json: load/data/multiple",
-            "value": 0.38746851000001925,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.018844000000000125 s\nthreads: undefined"
-          },
-          {
-            "name": "stdio: json|json: load/data/short_text",
-            "value": 0.2982186389999697,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.02074100000000023 s\nthreads: undefined"
-          },
-          {
-            "name": "stdio: json|json: select/olap/multiple",
-            "value": 0.015510313000049791,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.00038499999999999646 s\nthreads: undefined"
-          },
-          {
-            "name": "stdio: json|json: select/olap/n_workers/multiple",
-            "value": 0.015491350000047532,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.00039100000000044655 s\nthreads: undefined"
-          },
-          {
-            "name": "stdio: json|json: wal_recover/db/auto_recovery/column/index",
-            "value": 1.5420886970000538,
-            "unit": "s/iter",
-            "extra": "iterations: 1\ncpu: 0.00016199999999996773 s\nthreads: undefined"
-          },
-          {
-            "name": "http: json|json: load/data/multiple",
-            "value": 0.24842444699999078,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.007010999999999906 s\nthreads: undefined"
-          },
-          {
-            "name": "http: json|json: load/data/short_text",
-            "value": 0.13707178299995348,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.007188999999999807 s\nthreads: undefined"
-          },
-          {
-            "name": "http: json|json: select/olap/multiple",
-            "value": 0.016400033000024905,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.0015410000000004587 s\nthreads: undefined"
-          },
-          {
-            "name": "http: json|json: select/olap/n_workers/multiple",
-            "value": 0.017068208000011964,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.0015829999999997235 s\nthreads: undefined"
-          },
-          {
-            "name": "http: apache-arrow|apache-arrow: load/data/multiple",
-            "value": 0.062344160000122884,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.007732000000000239 s\nthreads: undefined"
-          },
-          {
-            "name": "http: apache-arrow|apache-arrow: load/data/short_text",
-            "value": 0.06629700399992089,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.007527000000000422 s\nthreads: undefined"
-          },
-          {
-            "name": "http: apache-arrow|apache-arrow: select/olap/multiple",
-            "value": 0.017066163000095003,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.0015339999999995635 s\nthreads: undefined"
-          },
-          {
-            "name": "http: apache-arrow|apache-arrow: select/olap/n_workers/multiple",
-            "value": 0.027122451999957775,
-            "unit": "s/iter",
-            "extra": "iterations: 5\ncpu: 0.0017210000000002224 s\nthreads: undefined"
-          }
-        ]
-      },
       {
         "commit": {
           "author": {
@@ -58740,6 +58638,144 @@ window.BENCHMARK_DATA = {
             "value": 0.5355389859997786,
             "unit": "s/iter",
             "extra": "iterations: 5\ncpu: 0.0028839999999943355 s\nthreads: undefined"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "wyc610721@gmail.com",
+            "name": "吴袁超",
+            "username": "YOLOW92"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "b60b31294cd05ee053d87d9f62e2fd3350f8ddfa",
+          "message": "cast binary: reject invalid Base64 text (#3094)\n\nWhen Groonga is built with aklomp/base64 (`GRN_WITH_BASE64`),\n`grn_caster_cast_text_to_bulk_binary()` ignored the result of\n`base64_decode()`. Invalid Base64 text was loaded into\n`ShortBinary`/`Binary`/`LongBinary` columns without error, and whatever\nhad been decoded before the error was stored:\n\n```\nload --table Data\n[\n{\"content\": \"not base64!!\"},\n{\"content\": \"Q\"}\n]\n# => 2 records loaded without error; select shows \"nos=\" and \"\"\n```\n\nThe Apache Arrow code path in the same function already returns\n`GRN_INVALID_ARGUMENT` with Apache Arrow 25 or later, because\n`arrow::util::base64_decode()` returns an error for invalid input. So\nthe result depended on which library Groonga was built with. (The\nautotools build uses the Apache Arrow code path.)\n\n## Changes\n\n* `lib/cast.cpp`: Return `GRN_INVALID_ARGUMENT` when `base64_decode()`\nfails, like the Apache Arrow code path. As with other cast failures in\n`load`, the record is still added but the value isn't set, and the error\nis reported (`failed to cast to <ShortBinary>`).\n*\n`test/command/suite/load/short_binary/invalid/{not_decoded,partially_decoded}.{test,expected}`:\nAdd tests for invalid input that fails before any bytes are decoded\n(`\"Q\"`) and after some bytes are decoded (`\"not base64!!\"`). Both\nlibraries reject them, so the tests pass with both code paths.\n\nBehavior changes with aklomp/base64 builds:\n\n* Unpadded input such as `\"QQ\"` was accepted and is now rejected. This\nis the same as the Apache Arrow code path (`\"length is not a multiple of\n4\"`).\n* Input with whitespace or line breaks (such as MIME-style wrapped\nBase64) was silently truncated and is now rejected. This is also the\nsame as the Apache Arrow code path.\n\nThese types are still marked as experimental in the documentation, so I\nthink making the input stricter and consistent is acceptable. If you'd\nprefer to keep accepting unpadded input, I can do it with\n`base64_stream_decode()`, but then the aklomp/base64 and Apache Arrow\nbuilds would still differ.\n\nThe accepted shape (complete 4-character groups, correct padding only at\nthe end) is the same as the padded mode of the validator in my yolow64\n([length/padding checks in\n`decode.rs`](https://github.com/YOLOW92/yolow64/blob/cc5b20674c5a95760a413c87f763e21a014a4894/src/decode.rs#L163-L177)).\nyolow64 also rejects non-zero unused bits in the last group (`\"QR==\"`),\nbut this change doesn't check that because the Apache Arrow code path\ndoesn't either.\n\n## Verification\n\nDebian trixie container (GCC 14.2.0), Debug build with bundled simdjson\nand base64. Optional features such as Apache Arrow, mruby, Blosc, OpenZL\nand llama.cpp were disabled.\n\n```\ntest/command/run-test.sh --n-workers 4 --read-timeout=30 test/command/suite/load/short_binary test/command/suite/select/output\n```\n\n70 tests: 31 passed, 0 failed, 39 omitted (they require disabled\noptional features).\n\nI didn't build with the Apache Arrow code path locally. The new tests'\ninputs are rejected by `arrow::util::base64_decode()` in Apache Arrow 25\nor later (`\"Q\"` by the length check and `\"not base64!!\"` by the\ncharacter check), so I expect the same result there.\n\n`clang-format` 19.1.3 (the version in `.pre-commit-config.yaml`) reports\nno changes.",
+          "timestamp": "2026-12-16T17:10:14+09:00",
+          "tree_id": "9c63dc1c1f26a14b77a38cf869358ba1c1480bd1",
+          "url": "https://github.com/groonga/groonga/commit/b60b31294cd05ee053d87d9f62e2fd3350f8ddfa"
+        },
+        "date": 1797412780511,
+        "tool": "googlecpp",
+        "benches": [
+          {
+            "name": "stdio: json|json: load/data/multiple",
+            "value": 0.20637691900006416,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.007748999999999923 s\nthreads: undefined"
+          },
+          {
+            "name": "stdio: json|json: load/data/short_text",
+            "value": 0.15368028400001776,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.006577999999999862 s\nthreads: undefined"
+          },
+          {
+            "name": "stdio: json|json: select/olap/multiple",
+            "value": 0.009374511999993729,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.00025100000000011224 s\nthreads: undefined"
+          },
+          {
+            "name": "stdio: json|json: select/olap/n_workers/multiple",
+            "value": 0.00910705399999756,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.0002049999999998997 s\nthreads: undefined"
+          },
+          {
+            "name": "stdio: json|json: sharding/logical_select/filter",
+            "value": 0.31325383000000784,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.0006760000000027855 s\nthreads: undefined"
+          },
+          {
+            "name": "stdio: json|json: sharding/logical_select/n_workers/filter",
+            "value": 0.3073205300000268,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.0005749999999991595 s\nthreads: undefined"
+          },
+          {
+            "name": "stdio: json|json: wal_recover/db/auto_recovery/column/index",
+            "value": 0.7918419639999854,
+            "unit": "s/iter",
+            "extra": "iterations: 1\ncpu: 0.000183000000001321 s\nthreads: undefined"
+          },
+          {
+            "name": "http: json|json: load/data/multiple",
+            "value": 0.12113406599999621,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.0036790000000000017 s\nthreads: undefined"
+          },
+          {
+            "name": "http: json|json: load/data/short_text",
+            "value": 0.07572255599998812,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.003164000000000014 s\nthreads: undefined"
+          },
+          {
+            "name": "http: json|json: select/olap/multiple",
+            "value": 0.009397850999988577,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.0010090000000000515 s\nthreads: undefined"
+          },
+          {
+            "name": "http: json|json: select/olap/n_workers/multiple",
+            "value": 0.009915749999976242,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.001546999999999965 s\nthreads: undefined"
+          },
+          {
+            "name": "http: json|json: sharding/logical_select/filter",
+            "value": 0.2997317259999761,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.0016650000000009157 s\nthreads: undefined"
+          },
+          {
+            "name": "http: json|json: sharding/logical_select/n_workers/filter",
+            "value": 0.3071775740000362,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.0016730000000015899 s\nthreads: undefined"
+          },
+          {
+            "name": "http: apache-arrow|apache-arrow: load/data/multiple",
+            "value": 0.036213659999930314,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.005559000000000258 s\nthreads: undefined"
+          },
+          {
+            "name": "http: apache-arrow|apache-arrow: load/data/short_text",
+            "value": 0.03758917600009681,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.005494999999999792 s\nthreads: undefined"
+          },
+          {
+            "name": "http: apache-arrow|apache-arrow: select/olap/multiple",
+            "value": 0.015385398999967492,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.0012989999999996893 s\nthreads: undefined"
+          },
+          {
+            "name": "http: apache-arrow|apache-arrow: select/olap/n_workers/multiple",
+            "value": 0.014069059000064499,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.0014160000000001255 s\nthreads: undefined"
+          },
+          {
+            "name": "http: apache-arrow|apache-arrow: sharding/logical_select/filter",
+            "value": 0.30643644199994924,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.0019849999999975165 s\nthreads: undefined"
+          },
+          {
+            "name": "http: apache-arrow|apache-arrow: sharding/logical_select/n_workers/filter",
+            "value": 0.3562174130000244,
+            "unit": "s/iter",
+            "extra": "iterations: 5\ncpu: 0.0018089999999962858 s\nthreads: undefined"
           }
         ]
       }
