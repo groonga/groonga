@@ -988,6 +988,7 @@ struct grn_ja_header_v2 {
   uint8_t chunk_threshold;
   uint8_t n_element_variations;
   uint64_t wal_id;
+  uint32_t n_free_segments;
 };
 
 struct grn_ja_header {
@@ -1003,6 +1004,7 @@ struct grn_ja_header {
   uint8_t chunk_threshold;
   uint8_t n_element_variations;
   uint64_t *wal_id;
+  uint32_t *n_free_segments;
 };
 
 typedef enum {
@@ -1088,20 +1090,22 @@ grn_ja_free_segment_count_diff(uint32_t old_segment_info,
 }
 
 #define SEGMENT_INFO_AT(ja, seg) ((ja)->header->segment_infos[seg])
+
+/*
+ * Writers hold the JA lock while updating both the count and segment_infos[].
+ * Creation and WAL recovery have exclusive access to the JA.
+ */
 static inline void
 grn_ja_set_segment_info(grn_ja *ja, uint32_t seg, uint32_t segment_info)
 {
   grn_ja_free_seg_count_diff free_segment_count_diff =
     grn_ja_free_segment_count_diff(SEGMENT_INFO_AT(ja, seg), segment_info);
-  if (free_segment_count_diff != GRN_JA_FREE_SEG_NO_CHANGE) {
-    /*
-     * TODO: Atomically update the free segment count
-     * using GRN_ATOMIC_ADD_EX.
-     *
-     * GRN_ATOMIC_ADD_EX(ja->header->n_free_segments,
-     *                   (int)free_segment_count_diff,
-     *                   n_free_segments);
-     */
+  if (free_segment_count_diff != GRN_JA_FREE_SEG_NO_CHANGE &&
+      ja->header->n_free_segments) {
+    uint32_t previous_count;
+    GRN_ATOMIC_ADD_EX(ja->header->n_free_segments,
+                      (int)free_segment_count_diff,
+                      previous_count);
   }
   SEGMENT_INFO_AT(ja, seg) = segment_info;
 }
@@ -1148,6 +1152,7 @@ _grn_ja_create(grn_ctx *ctx,
   }
   header_v2->chunk_threshold = GRN_JA_W_CHUNK_THRESH_V2;
   header_v2->n_element_variations = JA_N_ELEMENT_VARIATIONS_V2;
+  header_v2->n_free_segments = io->header->max_segment;
 
   header = GRN_CALLOC(sizeof(struct grn_ja_header));
   if (!header) {
@@ -1166,6 +1171,7 @@ _grn_ja_create(grn_ctx *ctx,
   header->chunk_threshold = header_v2->chunk_threshold;
   header->n_element_variations = header_v2->n_element_variations;
   header->wal_id = &(header_v2->wal_id);
+  header->n_free_segments = &(header_v2->n_free_segments);
 
   ja->io = io;
   ja->header = header;
@@ -1203,6 +1209,27 @@ grn_ja_create(grn_ctx *ctx,
     return NULL;
   }
   return ja;
+}
+
+/*
+ * JAs created by older versions of Groonga don't have
+ * n_free_segments in their headers.
+ *
+ * When we open an existing JA, we check the header size
+ * stored in the file to see if the header includes
+ * n_free_segments.
+ *
+ * If the header doesn't have n_free_segments, we need to
+ * scan segment_infos[] to count the free segments when
+ * we need the number of free segments.
+ */
+static inline bool
+grn_ja_header_has_free_segment_counter(const grn_io *io)
+{
+  const size_t required_header_size =
+    offsetof(struct grn_ja_header_v2, n_free_segments) + sizeof(uint32_t);
+
+  return io->header->header_size >= required_header_size;
 }
 
 grn_ja *
@@ -1267,6 +1294,9 @@ grn_ja_open(grn_ctx *ctx, const char *path)
     header->element_segs = header_v2->element_segs;
   }
   header->wal_id = &(header_v2->wal_id);
+  if (grn_ja_header_has_free_segment_counter(io)) {
+    header->n_free_segments = &(header_v2->n_free_segments);
+  }
 
   ja->io = io;
   ja->header = header;
@@ -6131,7 +6161,7 @@ grn_ja_check(grn_ctx *ctx, grn_ja *ja)
   {
     struct grn_ja_header *h = ja->header;
     char buf[8];
-    GRN_OUTPUT_MAP_OPEN("summary", 8);
+    GRN_OUTPUT_MAP_OPEN("summary", 9);
     GRN_OUTPUT_CSTR("flags");
     grn_itoh(h->flags, buf, 8);
     GRN_OUTPUT_STR(buf, 8);
@@ -6147,6 +6177,12 @@ grn_ja_check(grn_ctx *ctx, grn_ja *ja)
     GRN_OUTPUT_INT64(h->n_element_variations);
     GRN_OUTPUT_CSTR("n_using_segments");
     GRN_OUTPUT_UINT32(n_using_segments);
+    GRN_OUTPUT_CSTR("n_free_segments");
+    if (h->n_free_segments) {
+      GRN_OUTPUT_UINT32(*(h->n_free_segments));
+    } else {
+      GRN_OUTPUT_NULL();
+    }
     GRN_OUTPUT_CSTR("valid");
     GRN_OUTPUT_BOOL(is_valid);
     GRN_OUTPUT_MAP_CLOSE();
