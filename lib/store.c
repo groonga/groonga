@@ -2629,6 +2629,23 @@ grn_ja_ginfo_segment_free(grn_ctx *ctx,
   }
 }
 
+static uint32_t
+grn_ja_count_free_segments(const grn_ja *ja)
+{
+  uint32_t n_segments = ja->io->header->max_segment;
+  uint32_t n_free_segments = 0;
+  uint32_t seg;
+  if (n_segments > JA_N_DATA_SEGMENTS) {
+    n_segments = JA_N_DATA_SEGMENTS;
+  }
+  for (seg = 0; seg < n_segments; seg++) {
+    if (SEGMENT_INFO_AT(ja, seg) == 0) {
+      n_free_segments++;
+    }
+  }
+  return n_free_segments;
+}
+
 static inline uint32_t
 grn_ja_find_free_segment(grn_ja *ja)
 {
@@ -6602,6 +6619,18 @@ grn_ja_wal_recover(grn_ctx *ctx, grn_ja *ja)
   }
 
   if (need_flush && ctx->rc == GRN_SUCCESS) {
+    /*
+     * JAs created by older versions of Groonga don't have a free
+     * segment counter in their headers. So we skip the recount
+     * for these JAs.
+     */
+    if (ja->header->n_free_segments) {
+      /*
+       * A crash may occur between updating the counter and updating
+       * segment_infos[]. Count the free segments again after WAL recovery.
+       */
+      *(ja->header->n_free_segments) = grn_ja_count_free_segments(ja);
+    }
     grn_obj_touch(ctx, (grn_obj *)ja, NULL);
     grn_obj_flush(ctx, (grn_obj *)ja);
   }
