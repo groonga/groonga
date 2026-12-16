@@ -1277,6 +1277,23 @@ grn_ja_can_have_partitions(const grn_ja *ja)
          (ja->io->path[0] != '\0');
 }
 
+static grn_rc
+grn_ja_open_additional_partitions(grn_ctx *ctx, grn_ja *ja)
+{
+  /* TODO: Open the additional partitions and store them in ja->partitions. */
+  return GRN_SUCCESS;
+}
+
+static grn_rc
+grn_ja_open_partitions(grn_ctx *ctx, grn_ja *ja)
+{
+  /* TODO: Open the partition map if it exists and restore max_partition_id. */
+  if (ja->max_partition_id == 0) {
+    return GRN_SUCCESS;
+  }
+  return grn_ja_open_additional_partitions(ctx, ja);
+}
+
 grn_ja *
 grn_ja_open(grn_ctx *ctx, const char *path)
 {
@@ -1347,6 +1364,16 @@ grn_ja_open(grn_ctx *ctx, const char *path)
   ja->header = header;
   GRN_RAW_STRING_INIT(ja->generator);
   ja->parsed_generator = NULL;
+
+  if (grn_ja_can_have_partitions(ja)) {
+    if (grn_ja_open_partitions(ctx, ja) != GRN_SUCCESS) {
+      grn_ja_close_partitions(ctx, ja);
+      grn_io_close(ctx, io);
+      GRN_FREE(header);
+      GRN_FREE(ja);
+      return NULL;
+    }
+  }
 
   return ja;
 }
