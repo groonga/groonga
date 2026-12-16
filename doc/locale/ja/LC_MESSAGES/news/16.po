@@ -17,8 +17,8 @@ msgstr ""
 msgid "News - 16 series"
 msgstr "お知らせ - 16系"
 
-msgid "Release 16.1.9 - 2026-12-14"
-msgstr "16.1.9リリース - 2026-12-14"
+msgid "Release 16.2.0 - 2026-12-16"
+msgstr "16.2.0リリース - 2026-12-16"
 
 msgid "Improvements"
 msgstr "改良"
@@ -136,6 +136,27 @@ msgstr "言語モデルの名称変更に失敗した際に表示される誤っ
 
 msgid "It said \"manifest\" instead of \"model\"."
 msgstr "正しくは\"model\"ですが\"manifest\"になっていたため修正しました。"
+
+msgid "[{doc}`/reference/executables/groonga`] Fixed a crash on shutdown of the HTTP server"
+msgstr "[{doc}`/reference/executables/groonga`] HTTPサーバーの終了時にクラッシュする問題を修正"
+
+msgid "The `groonga` command could crash on shutdown when it was used as an HTTP server."
+msgstr "HTTPサーバーとして動いている`groonga`が終了時にクラッシュすることがありました。"
+
+msgid "[{doc}`/reference/commands/select`] Fixed broken log tags of drilldowns in slices with `n_workers`"
+msgstr "[{doc}`/reference/commands/select`] `n_workers`を指定したときにスライス内のドリルダウンのログタグが壊れる問題を修正"
+
+msgid "When {ref}`select-n-workers` was used, the query log and error messages of drilldowns in slices might have broken tags."
+msgstr "{ref}`select-n-workers`を使ったときにスライス内のドリルダウンのクエリーログやエラーメッセージのタグが壊れることがありました。"
+
+msgid "[{doc}`/reference/functions/highlight`][{doc}`/reference/functions/highlight_full`][{doc}`/reference/functions/highlight_html`] Fixed high memory usage when arguments vary for each record"
+msgstr "[{doc}`/reference/functions/highlight`][{doc}`/reference/functions/highlight_full`][{doc}`/reference/functions/highlight_html`] レコードごとに引数が異なるとメモリーを大量に消費する問題を修正"
+
+msgid "These functions used a lot of memory when arguments varied for each record. For example, this happened when a column was used as a keyword. Reduced memory usage by limiting the number of internally cached data."
+msgstr "レコードごとに引数が異なるとメモリーを大量に消費していました。例えばキーワードとしてカラムを指定した場合に発生していました。内部でキャッシュするデータの数を制限することで、メモリー使用量を削減しました。"
+
+msgid "Fixed a memory leak when the total size of arguments was large, such as when there were many keywords."
+msgstr "また、キーワードが多い場合など、引数の合計サイズが大きいときにメモリーリークする問題を修正しました。"
 
 msgid "Thanks"
 msgstr "感謝"
