@@ -1348,7 +1348,7 @@ grn_ja_create_partition_map_path(grn_ctx *ctx,
 
   grn_snprintf(partition_map_path,
                partition_map_path_size,
-               partition_map_path_length,
+               partition_map_path_size,
                "%s.partitions",
                path);
   return GRN_SUCCESS;
