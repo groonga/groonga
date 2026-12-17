@@ -1274,6 +1274,41 @@ grn_ja_header_has_free_segment_counter(const grn_io *io)
   return io->header->header_size >= required_header_size;
 }
 
+static inline grn_rc
+grn_ja_create_partition_map_path(grn_ctx *ctx,
+                                 const char *path,
+                                 char *partition_map_path,
+                                 size_t partition_map_path_size)
+{
+  if (strlen(path) + strlen(".partitions") + 1 > partition_map_path_size) {
+    ERR(
+      GRN_FILENAME_TOO_LONG,
+      "[ja][ensure][partition-map] The path of partition map file is too long "
+      "path: %s.partitions",
+      path);
+    return ctx->rc;
+  }
+
+  grn_snprintf(partition_map_path,
+               partition_map_path_size,
+               partition_map_path_size,
+               "%s.partitions",
+               path);
+  return GRN_SUCCESS;
+}
+
+static grn_rc
+grn_ja_open_partition_map(grn_ctx *ctx,
+                          grn_ja *ja,
+                          const char *partition_map_path)
+{
+  ja->partition_mapping = grn_ra_open(ctx, partition_map_path);
+  if (!ja->partition_mapping) {
+    return ctx->rc;
+  }
+  return GRN_SUCCESS;
+}
+
 static inline bool
 grn_ja_can_have_partitions(const grn_ja *ja)
 {
@@ -1293,7 +1328,23 @@ grn_ja_open_additional_partitions(grn_ctx *ctx, grn_ja *ja)
 static grn_rc
 grn_ja_open_partitions(grn_ctx *ctx, grn_ja *ja)
 {
-  /* TODO: Open the partition map if it exists and restore max_partition_id. */
+  char partition_map_path[PATH_MAX];
+  grn_rc rc =
+    grn_ja_create_partition_map_path(ctx,
+                                     ja->io->path,
+                                     partition_map_path,
+                                     sizeof(partition_map_path));
+  if (rc != GRN_SUCCESS) {
+    return rc;
+  }
+  if (!grn_io_path_exist(ctx, partition_map_path)) {
+    return GRN_SUCCESS;
+  }
+  rc = grn_ja_open_partition_map(ctx, ja, partition_map_path);
+  if (rc != GRN_SUCCESS) {
+    return rc;
+  }
+  /* TODO: Restore max_partition_id. */
   if (ja->max_partition_id == 0) {
     return GRN_SUCCESS;
   }
@@ -1441,29 +1492,6 @@ grn_ja_close(grn_ctx *ctx, grn_ja *ja)
   GRN_FREE(ja->header);
   GRN_FREE(ja);
   return rc;
-}
-
-static inline grn_rc
-grn_ja_create_partition_map_path(grn_ctx *ctx,
-                                 const char *path,
-                                 char *partition_map_path,
-                                 size_t partition_map_path_size)
-{
-  if (strlen(path) + strlen(".partitions") + 1 > partition_map_path_size) {
-    ERR(
-      GRN_FILENAME_TOO_LONG,
-      "[ja][ensure][partition-map] The path of partition map file is too long "
-      "path: %s.partitions",
-      path);
-    return ctx->rc;
-  }
-
-  grn_snprintf(partition_map_path,
-               partition_map_path_size,
-               partition_map_path_size,
-               "%s.partitions",
-               path);
-  return GRN_SUCCESS;
 }
 
 static inline bool
@@ -2945,18 +2973,6 @@ grn_ja_ensure_einfo_segment(grn_ctx *ctx, grn_ja *ja, grn_id id)
   }
   grn_io_unlock(ctx, ja->io);
   return rc;
-}
-
-static grn_rc
-grn_ja_open_partition_map(grn_ctx *ctx,
-                          grn_ja *ja,
-                          const char *partition_map_path)
-{
-  ja->partition_mapping = grn_ra_open(ctx, partition_map_path);
-  if (!ja->partition_mapping) {
-    return ctx->rc;
-  }
-  return GRN_SUCCESS;
 }
 
 static grn_rc
