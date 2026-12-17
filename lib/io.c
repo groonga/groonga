@@ -691,7 +691,19 @@ grn_io_create(grn_ctx *ctx,
                              flags);
   }
   path_length = strlen(path);
-  if (path_length == 0 || (path_length > PATH_MAX - 4)) {
+  if (path_length == 0) {
+    ERR(GRN_INVALID_ARGUMENT, "[io][create] path is missing");
+    return NULL;
+  }
+  if (path_length > (PATH_MAX - 4)) {
+    int truncate_length = 10;
+    ERR(GRN_INVALID_ARGUMENT,
+        "[io][create] path is too long: "
+        "<%" GRN_FMT_SIZE ">(max: %" GRN_FMT_SIZE "): <%.*s...>",
+        path_length,
+        (size_t)(PATH_MAX - 4),
+        truncate_length,
+        path);
     return NULL;
   }
   grn_io_backend *backend = grn_ctx_resolve_io_backend(ctx);
