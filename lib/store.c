@@ -1268,6 +1268,15 @@ grn_ja_header_has_free_segment_counter(const grn_io *io)
   return io->header->header_size >= required_header_size;
 }
 
+static inline bool
+grn_ja_can_have_partitions(const grn_ja *ja)
+{
+  const grn_column_flags flags = ja->header->flags;
+  return (flags & GRN_OBJ_COLUMN_LARGE) &&
+         ((flags & GRN_OBJ_COLUMN_TYPE_MASK) == GRN_OBJ_COLUMN_SCALAR) &&
+         (ja->io->path[0] != '\0');
+}
+
 grn_ja *
 grn_ja_open(grn_ctx *ctx, const char *path)
 {
@@ -2949,9 +2958,7 @@ grn_ja_ensure_partition_map(grn_ctx *ctx, grn_ja *ja)
 grn_rc
 grn_ja_ensure_partition(grn_ctx *ctx, grn_ja *ja)
 {
-  if (!(ja->header->flags & GRN_OBJ_COLUMN_LARGE) ||
-      (ja->header->flags & GRN_OBJ_COLUMN_TYPE_MASK) != GRN_OBJ_COLUMN_SCALAR ||
-      ja->io->path[0] == '\0') {
+  if (!grn_ja_can_have_partitions(ja)) {
     return GRN_SUCCESS;
   }
 
