@@ -2964,7 +2964,11 @@ grn_ja_create_partition_map(grn_ctx *ctx,
                             grn_ja *ja,
                             const char *partition_map_path)
 {
-  /* TODO: Create a new partition map */
+  ja->partition_mapping =
+    grn_ra_create(ctx, partition_map_path, sizeof(uint8_t), 0);
+  if (!ja->partition_mapping) {
+    return ctx->rc;
+  }
   return GRN_SUCCESS;
 }
 
