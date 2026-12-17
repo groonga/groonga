@@ -1297,22 +1297,6 @@ grn_ja_create_partition_map_path(grn_ctx *ctx,
   return GRN_SUCCESS;
 }
 
-static inline bool
-grn_ja_have_partition_map(grn_ctx *ctx,
-                          const char *path,
-                          char *partition_map_path,
-                          size_t partition_map_path_size)
-{
-  grn_rc rc = grn_ja_create_partition_map_path(ctx,
-                                               path,
-                                               partition_map_path,
-                                               partition_map_path_size);
-  if (rc != GRN_SUCCESS) {
-    return false;
-  }
-  return grn_io_path_exist(ctx, partition_map_path);
-}
-
 static grn_rc
 grn_ja_open_partition_map(grn_ctx *ctx,
                           grn_ja *ja,
@@ -1345,13 +1329,18 @@ static grn_rc
 grn_ja_open_partitions(grn_ctx *ctx, grn_ja *ja)
 {
   char partition_map_path[PATH_MAX];
-  if (!grn_ja_have_partition_map(ctx,
-                                 ja->io->path,
-                                 partition_map_path,
-                                 sizeof(partition_map_path))) {
-    return ctx->rc;
+  grn_rc rc =
+    grn_ja_create_partition_map_path(ctx,
+                                     ja->io->path,
+                                     partition_map_path,
+                                     sizeof(partition_map_path));
+  if (rc != GRN_SUCCESS) {
+    return rc;
   }
-  grn_rc rc = grn_ja_open_partition_map(ctx, ja, partition_map_path);
+  if (!grn_io_path_exist(ctx, partition_map_path)) {
+    return GRN_SUCCESS;
+  }
+  rc = grn_ja_open_partition_map(ctx, ja, partition_map_path);
   if (rc != GRN_SUCCESS) {
     return rc;
   }
@@ -1503,6 +1492,22 @@ grn_ja_close(grn_ctx *ctx, grn_ja *ja)
   GRN_FREE(ja->header);
   GRN_FREE(ja);
   return rc;
+}
+
+static inline bool
+grn_ja_have_partition_map(grn_ctx *ctx,
+                          const char *path,
+                          char *partition_map_path,
+                          size_t partition_map_path_size)
+{
+  grn_rc rc = grn_ja_create_partition_map_path(ctx,
+                                               path,
+                                               partition_map_path,
+                                               partition_map_path_size);
+  if (rc != GRN_SUCCESS) {
+    return false;
+  }
+  return grn_io_path_exist(ctx, partition_map_path);
 }
 
 static grn_rc
