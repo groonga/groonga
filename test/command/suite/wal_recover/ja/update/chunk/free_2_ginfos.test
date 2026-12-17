@@ -7,7 +7,7 @@
 #$GROONGA_ALLOW_DATABASE_REOPEN=yes
 #$GRN_ENABLE_REFERENCE_COUNT=no
 #$GRN_WAL_ROLE=primary
-#$GRN_JA_N_GARBAGES_IN_A_SEGMENT=100
+#$GRN_JA_N_GARBAGES_IN_A_SEGMENT=20000
 
 #@disable-logging
 cache_limit --max 0
@@ -39,11 +39,11 @@ check --obj Memos.content
 #   2: huge
 #   3: chunk
 
-# We need grn_ja_n_garbages_in_a_segment(100) * 2 + JA_N_GARBAGES_TH(10) + 1
+# We need grn_ja_n_garbages_in_a_segment(20000) * 2 + JA_N_GARBAGES_TH(10) + 1
 # or more garbage to create 3 garbage segments and free 1 or 2 garbage segments.
 
 #@disable-logging
-#@generate-series 1 211 Memos '{"_key" => "chunk: 8B <= && < 64KiB: #{i}", "content" => "chunkXXX"}'
+#@generate-series 1 40011 Memos '{"_key" => "chunk: 8B <= && < 64KiB: #{i}", "content" => "chunkXXX"}'
 #@enable-logging
 
 check --obj Memos.content
@@ -89,7 +89,7 @@ check --obj Memos.content
 #   3: chunk
 
 #@disable-logging
-#@generate-series 1 211 Memos '{"_key" => "chunk: 8B <= && < 64KiB: #{i}", "content" => "chunkXXX"}'
+#@generate-series 1 40011 Memos '{"_key" => "chunk: 8B <= && < 64KiB: #{i}", "content" => "chunkXXX"}'
 #@enable-logging
 
 check --obj Memos.content
