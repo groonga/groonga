@@ -1273,8 +1273,8 @@ grn_ja_can_have_partitions(const grn_ja *ja)
 {
   const grn_column_flags flags = ja->header->flags;
   return (flags & GRN_OBJ_COLUMN_LARGE) &&
-    ((flags & GRN_OBJ_COLUMN_TYPE_MASK) == GRN_OBJ_COLUMN_SCALAR) &&
-    (ja->io->path[0] != '\0');
+         ((flags & GRN_OBJ_COLUMN_TYPE_MASK) == GRN_OBJ_COLUMN_SCALAR) &&
+         (ja->io->path[0] != '\0');
 }
 
 grn_ja *
