@@ -1227,8 +1227,14 @@ grn_ja_close_additional_partitions(grn_ctx *ctx, grn_ja *ja)
 static grn_rc
 grn_ja_close_partition_map(grn_ctx *ctx, grn_ja *ja)
 {
-  /* TODO: Close the partition map and clear ja->partition_mapping. */
-  return GRN_SUCCESS;
+  grn_rc rc = grn_ra_close(ctx, ja->partition_mapping);
+  /*
+   * grn_ra_close() frees the RA even if it fails.
+   * So we always set ja->partition_mapping to NULL regardless of
+   * whether grn_ra_close() succeeds or fails.
+   */
+  ja->partition_mapping = NULL;
+  return rc;
 }
 
 static grn_rc
