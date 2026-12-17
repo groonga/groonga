@@ -1,0 +1,76 @@
+table_create Memos TABLE_HASH_KEY ShortText
+[[0,0.0,0.0],true]
+column_create Memos content COLUMN_SCALAR Text
+[[0,0.0,0.0],true]
+check --obj Memos.content
+[
+  [
+    0,
+    0.0,
+    0.0
+  ],
+  {
+    "details": {
+      "segments": [
+        {
+          "id": 0,
+          "type": 3,
+          "type_name": "element info",
+          "element_info_index": 0,
+          "referred_segment": 0,
+          "valid": true
+        }
+      ],
+      "garbage_counts": {},
+      "free_elements": {}
+    },
+    "summary": {
+      "flags": "0000C000",
+      "curr seg": 0,
+      "curr pos": 4194304,
+      "max_element_size": 65536,
+      "chunk_threshold": 16,
+      "n_element_variations": 14,
+      "n_using_segments": 1,
+      "n_free_segments": 2063,
+      "valid": true
+    }
+  }
+]
+#|e| [ja][alloc][Memos.content][1] no space for new data segments: free:2063 required segments:2064: path:<db/db.0000101>
+#|e| [table][load][Memos][content] failed to set column value: [ja][alloc][Memos.content][1] no space for new data segments: free:2063 required segments:2064: path:<db/db.0000101>: key: <"memo">, value: <"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx...(4194307)>
+check --obj Memos.content
+[
+  [
+    0,
+    0.0,
+    0.0
+  ],
+  {
+    "details": {
+      "segments": [
+        {
+          "id": 0,
+          "type": 3,
+          "type_name": "element info",
+          "element_info_index": 0,
+          "referred_segment": 0,
+          "valid": true
+        }
+      ],
+      "garbage_counts": {},
+      "free_elements": {}
+    },
+    "summary": {
+      "flags": "0000C000",
+      "curr seg": 0,
+      "curr pos": 4194304,
+      "max_element_size": 65536,
+      "chunk_threshold": 16,
+      "n_element_variations": 14,
+      "n_using_segments": 1,
+      "n_free_segments": 2063,
+      "valid": true
+    }
+  }
+]

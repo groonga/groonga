@@ -3391,6 +3391,43 @@ typedef struct {
   grn_ja_wal_add_entry_data wal_data;
 } grn_ja_alloc_data;
 
+/* Call this with the JA lock held, only when we need new data segments. */
+static grn_rc
+grn_ja_check_free_segment_count(grn_ctx *ctx,
+                                const grn_ja_alloc_data *data,
+                                uint32_t n_new_segments)
+{
+  grn_ja *ja = data->ja;
+  if (!ja->header->n_free_segments) {
+    /*
+     * We skip this check for JAs that don't have a free segment counter.
+     * Without the counter, we would need to count free segments every
+     * time we allocate a new data segment.
+     *
+     * We allocate new data segments more often than new EINFO segments,
+     * so counting free segments each time could affect performance.
+     */
+    return GRN_SUCCESS;
+  }
+
+  uint32_t n_free_segments = *(ja->header->n_free_segments);
+  uint32_t n_required_segments =
+    grn_ja_n_reserved_ginfo_segments(ja) + n_new_segments;
+  if (n_free_segments < n_required_segments) {
+    grn_obj_set_error(ctx,
+                      (grn_obj *)ja,
+                      GRN_NOT_ENOUGH_SPACE,
+                      data->wal_data.record_id,
+                      data->tag,
+                      "no space for new data segments: "
+                      "free:%u required segments:%u",
+                      n_free_segments,
+                      n_required_segments);
+    return ctx->rc;
+  }
+  return GRN_SUCCESS;
+}
+
 static grn_rc
 grn_ja_alloc_tiny(grn_ctx *ctx, grn_ja_alloc_data *data)
 {
@@ -3711,6 +3748,12 @@ grn_ja_alloc_huge(grn_ctx *ctx, grn_ja_alloc_data *data)
   uint32_t i;
   uint32_t last_using_segment = 0;
   uint32_t n_segments = grn_ja_compute_huge_n_segments(data->element_size);
+
+  grn_rc rc = grn_ja_check_free_segment_count(ctx, data, n_segments);
+  if (rc != GRN_SUCCESS) {
+    return rc;
+  }
+
   for (i = 0; i < grn_ja_n_data_segments; i++) {
     if (SEGMENT_INFO_AT(ja, i) != 0) {
       last_using_segment = i;
