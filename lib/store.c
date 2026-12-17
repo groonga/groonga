@@ -2747,6 +2747,21 @@ grn_ja_count_free_segments(const grn_ja *ja)
   return n_free_segments;
 }
 
+/* This function is used only by the check command */
+static inline uint32_t
+grn_ja_get_n_free_segments(const grn_ja *ja)
+{
+  if (ja->header->n_free_segments) {
+    return *(ja->header->n_free_segments);
+  }
+
+  /*
+   * Opening or updating an older JA doesn't add a counter to its header.
+   * Scan segment_infos[] each time we need the free segment count.
+   */
+  return grn_ja_count_free_segments(ja);
+}
+
 static inline uint32_t
 grn_ja_find_free_segment(grn_ja *ja)
 {
@@ -2805,9 +2820,20 @@ grn_ja_n_reserved_ginfo_segments(const grn_ja *ja)
 
 /*
  * This function allocates a new EINFO segment that will include the entry of
- * "id". It uses the first free segment. It keeps
- * grn_ja_n_reserved_ginfo_segments() free segments for new GINFO segments.
- * If it can't keep them, it fails without allocating anything.
+ * "id". It uses the first free segment.
+ *
+ * We keep grn_ja_n_reserved_ginfo_segments() free segments for new GINFO
+ * segments.
+ * If we can't keep them, we fail without allocating anything.
+ *
+ * If the JA has a free segment counter, we use it to check whether
+ * we have enough free segments.
+ * Older JAs have no counter, so we count free segments while
+ * looking for the first free segment. We stop counting as soon as
+ * we find enough free segments.
+ *
+ * Each EINFO segment holds 524,288 entries (4 MiB / 8 B). We check the
+ * free segment count only when we need a new EINFO segment.
  *
  * This function must be called while holding the JA lock. The lock keeps the
  * free segment check and the allocation atomic: another writer could take a
@@ -2819,41 +2845,30 @@ grn_ja_einfo_segment_allocate(grn_ctx *ctx, grn_ja *ja, grn_id id)
   const char *tag = "[ja][einfo]";
   uint32_t n_ginfo_reserved_segments = grn_ja_n_reserved_ginfo_segments(ja);
   uint32_t n_free_segments = 0;
-  uint32_t first_free_segment = 0;
-  uint32_t segment;
-  /*
-   * The loop below may run up to 65,536 times. However, it runs only when a
-   * new EINFO segment is needed.
-   *
-   * Each entry in an EINFO segment has a fixed size of 8B, so one EINFO
-   * segment can hold 524,288 entries (4MiB / 8B).
-   *
-   * Therefore, the loop may run up to 65,536 times for roughly once every
-   * 524,288 records insertions.
-   *
-   * As the number of free segments decreases, the loop is more likely to run
-   * more times. However, as explained above, the loop runs only in limited
-   * cases. So I think it will not cause a large drop in performance.
-   *
-   * I also considered keeping track of the number of free segments to check
-   * if a free segment is available in O(1) time. However, there is a risk
-   * of bugs if we forget to increase or decrease the count.
-   *
-   * If we see a large drop in performance in edge cases, we will consider
-   * keeping track of the number of free segments.
-   */
-  for (segment = 0; segment < grn_ja_n_data_segments; segment++) {
-    if (SEGMENT_INFO_AT(ja, segment) == 0) {
-      if (n_free_segments == 0) {
-        first_free_segment = segment;
-      }
-      n_free_segments++;
-      if (n_free_segments > n_ginfo_reserved_segments) {
-        break;
+  uint32_t segment = grn_ja_n_data_segments;
+  if (ja->header->n_free_segments) {
+    n_free_segments = *(ja->header->n_free_segments);
+    if (n_free_segments > n_ginfo_reserved_segments) {
+      segment = grn_ja_find_free_segment(ja);
+    }
+  } else {
+    uint32_t first_free_segment = 0;
+    uint32_t current_segment;
+    for (current_segment = 0; current_segment < grn_ja_n_data_segments;
+         current_segment++) {
+      if (SEGMENT_INFO_AT(ja, current_segment) == 0) {
+        if (n_free_segments == 0) {
+          first_free_segment = current_segment;
+        }
+        n_free_segments++;
+        if (n_free_segments > n_ginfo_reserved_segments) {
+          segment = first_free_segment;
+          break;
+        }
       }
     }
   }
-  if (n_free_segments <= n_ginfo_reserved_segments) {
+  if (segment == grn_ja_n_data_segments) {
     grn_obj_set_error(ctx,
                       (grn_obj *)ja,
                       GRN_NOT_ENOUGH_SPACE,
@@ -2865,7 +2880,6 @@ grn_ja_einfo_segment_allocate(grn_ctx *ctx, grn_ja *ja, grn_id id)
                       (n_ginfo_reserved_segments + 1));
     return ctx->rc;
   }
-  segment = first_free_segment;
   grn_ja_wal_add_entry_data wal_data = {0};
   wal_data.ja = ja;
   wal_data.need_lock = false;
@@ -6379,11 +6393,7 @@ grn_ja_check(grn_ctx *ctx, grn_ja *ja)
     GRN_OUTPUT_CSTR("n_using_segments");
     GRN_OUTPUT_UINT32(n_using_segments);
     GRN_OUTPUT_CSTR("n_free_segments");
-    if (h->n_free_segments) {
-      GRN_OUTPUT_UINT32(*(h->n_free_segments));
-    } else {
-      GRN_OUTPUT_NULL();
-    }
+    GRN_OUTPUT_UINT32(grn_ja_get_n_free_segments(ja));
     GRN_OUTPUT_CSTR("valid");
     GRN_OUTPUT_BOOL(is_valid);
     GRN_OUTPUT_MAP_CLOSE();
