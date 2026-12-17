@@ -4371,10 +4371,62 @@ grn_ja_set_compression_type(grn_ctx *ctx,
   }
 }
 
+static grn_rc
+grn_ja_get_partition_id(grn_ctx *ctx,
+                        grn_ja *ja,
+                        grn_id id,
+                        uint8_t *partition_id)
+{
+  grn_ra *partition_map = ja->partition_mapping;
+  if (!partition_map) {
+    *partition_id = 0;
+    return GRN_SUCCESS;
+  }
+  const uint8_t *value = grn_ra_ref(ctx, partition_map, id);
+  if (!value) {
+    GRN_DEFINE_NAME(ja);
+    ERR(GRN_NO_MEMORY_AVAILABLE,
+        "[ja][get-partition-id][%.*s][%u] failed to refer partition map",
+        name_size,
+        name,
+        id);
+    return ctx->rc;
+  }
+  *partition_id = *value;
+  return grn_ra_unref(ctx, partition_map, id);
+}
+
+static grn_ja *
+grn_ja_resolve_partition(grn_ctx *ctx, grn_ja *ja, grn_id id)
+{
+  uint8_t partition_id;
+  if (grn_ja_get_partition_id(ctx, ja, id, &partition_id) != GRN_SUCCESS) {
+    return NULL;
+  }
+  if (partition_id == 0) {
+    return ja;
+  }
+
+  /* TODO: Return the additional partition. */
+  ERR(GRN_OPERATION_NOT_SUPPORTED,
+      "[ja][resolve-partition] partition %u is not open for record %u",
+      partition_id,
+      id);
+  return NULL; 
+}
+
 void *
 grn_ja_ref(
   grn_ctx *ctx, grn_ja *ja, grn_id id, grn_io_win *iw, uint32_t *value_len)
 {
+  ja = grn_ja_resolve_partition(ctx, ja, id);
+  if (!ja) {
+    iw->size = 0;
+    iw->addr = NULL;
+    iw->uncompressed_value = NULL;
+    *value_len = 0;
+    return NULL;
+  }
   grn_decompress_data data = {0};
   data.raw_value = grn_ja_ref_raw(ctx, ja, id, iw, &(data.raw_value_len));
 
