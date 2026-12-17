@@ -92,7 +92,7 @@ check --obj Memos.content
       "free_elements": {
         "0": {
           "segment": 3,
-          "position": 1688,
+          "position": 320088,
           "valid": true
         }
       }
@@ -172,7 +172,7 @@ check --obj Memos.content
       "free_elements": {
         "0": {
           "segment": 3,
-          "position": 1688,
+          "position": 320088,
           "valid": true
         }
       }
@@ -240,7 +240,7 @@ check --obj Memos.content
       "free_elements": {
         "0": {
           "segment": 3,
-          "position": 1688,
+          "position": 320088,
           "valid": true
         }
       }
@@ -285,7 +285,7 @@ check --obj Memos.content
           "variation": 0,
           "head": 0,
           "tail": 0,
-          "n_garbages": 100,
+          "n_garbages": 20000,
           "next": 2,
           "valid": true
         },
@@ -313,18 +313,18 @@ check --obj Memos.content
           "variation": 0,
           "head": 0,
           "tail": 0,
-          "n_garbages": 100,
+          "n_garbages": 20000,
           "next": 1,
           "valid": true
         }
       ],
       "garbage_counts": {
         "0": {
-          "total": 211,
+          "total": 40011,
           "details": {
-            "1": 100,
+            "1": 20000,
             "2": 11,
-            "4": 100
+            "4": 20000
           },
           "valid": true
         }
@@ -332,7 +332,7 @@ check --obj Memos.content
       "free_elements": {
         "0": {
           "segment": 3,
-          "position": 1688,
+          "position": 320088,
           "valid": true
         }
       }
@@ -398,7 +398,7 @@ check --obj Memos.content
       "free_elements": {
         "0": {
           "segment": 3,
-          "position": 1768,
+          "position": 320168,
           "valid": true
         }
       }
@@ -426,7 +426,7 @@ select Memos
   [
     [
       [
-        211
+        40011
       ],
       [
         [
@@ -509,7 +509,7 @@ select Memos
   [
     [
       [
-        211
+        40011
       ],
       [
         [
@@ -626,7 +626,7 @@ check --obj Memos.content
       "free_elements": {
         "0": {
           "segment": 3,
-          "position": 1768,
+          "position": 320168,
           "valid": true
         }
       }
