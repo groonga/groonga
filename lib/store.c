@@ -1329,11 +1329,10 @@ static grn_rc
 grn_ja_open_partitions(grn_ctx *ctx, grn_ja *ja)
 {
   char partition_map_path[PATH_MAX];
-  grn_rc rc =
-    grn_ja_create_partition_map_path(ctx,
-                                     ja->io->path,
-                                     partition_map_path,
-                                     sizeof(partition_map_path));
+  grn_rc rc = grn_ja_create_partition_map_path(ctx,
+                                               ja->io->path,
+                                               partition_map_path,
+                                               sizeof(partition_map_path));
   if (rc != GRN_SUCCESS) {
     return rc;
   }
