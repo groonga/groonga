@@ -1345,6 +1345,27 @@ grn_ja_create_partition_path(const char *path,
 }
 
 static grn_rc
+grn_ja_ensure_partition_array(grn_ctx *ctx, grn_ja *ja)
+{
+  if (ja->partitions) {
+    return GRN_SUCCESS;
+  }
+  /*
+   * Allocate space for 256 pointers to grn_ja.
+   * We allocate space for all partitions up front to avoid the cost of
+   * calling GRN_REALLOC() each time we create an additional partition.
+   * Even on a 64-bit system, this requires only 2 KiB
+   * (8 bytes * 256 = 2048 bytes).
+   * Therefore, we chose this approach.
+   */
+  ja->partitions = GRN_CALLOC(sizeof(grn_ja *) * (UINT8_MAX + 1));
+  if (!ja->partitions) {
+    return ctx->rc;
+  }
+  return GRN_SUCCESS;
+}
+
+static grn_rc
 grn_ja_open_additional_partitions(grn_ctx *ctx, grn_ja *ja)
 {
   /*
@@ -1362,19 +1383,9 @@ grn_ja_open_additional_partitions(grn_ctx *ctx, grn_ja *ja)
     if (!grn_io_path_exist(ctx, path)) {
       break;
     }
-    if (!ja->partitions) {
-      /*
-       * Allocate space for 256 pointers to grn_ja.
-       * We allocate space for all partitions up front to avoid the cost of
-       * calling GRN_REALLOC() each time we create an additional partition.
-       * Even on a 64-bit system, this requires only 2 KiB
-       * (8 bytes * 256 = 2048 bytes).
-       * Therefore, we chose this approach.
-       */
-      ja->partitions = GRN_CALLOC(sizeof(grn_ja *) * (UINT8_MAX + 1));
-      if (!ja->partitions) {
-        return ctx->rc;
-      }
+    grn_rc rc = grn_ja_ensure_partition_array(ctx, ja);
+    if (rc != GRN_SUCCESS) {
+      return rc;
     }
     grn_ja *partition = grn_ja_open(ctx, path);
     if (!partition) {
