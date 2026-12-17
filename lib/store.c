@@ -2952,7 +2952,10 @@ grn_ja_open_partition_map(grn_ctx *ctx,
                           grn_ja *ja,
                           const char *partition_map_path)
 {
-  /* TODO: Open the existing partition map */
+  ja->partition_mapping = grn_ra_open(ctx, partition_map_path);
+  if (!ja->partition_mapping) {
+    return ctx->rc;
+  }
   return GRN_SUCCESS;
 }
 
