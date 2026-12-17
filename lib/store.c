@@ -4421,6 +4421,12 @@ grn_ja_ref(
 {
   ja = grn_ja_resolve_partition(ctx, ja, id);
   if (!ja) {
+    /*
+     * The caller may call grn_ja_unref() even if grn_ja_ref() fails.
+     * Normally, grn_ja_ref_raw() initializes these iw's fields, but we return
+     * before calling it here.
+     * So we initialize them here as grn_ja_ref_raw() would.
+     */
     iw->size = 0;
     iw->addr = NULL;
     iw->uncompressed_value = NULL;
