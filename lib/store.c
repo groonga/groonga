@@ -4436,7 +4436,7 @@ grn_ja_size(grn_ctx *ctx, grn_ja *ja, grn_id id)
 }
 
 static bool
-grn_ja_has_value(grn_ctx *ctx, grn_ja *ja, grn_id id)
+grn_ja_has_value_raw(grn_ctx *ctx, grn_ja *ja, grn_id id)
 {
   grn_ja_einfo *einfo = NULL, *ei;
   uint32_t lseg, *pseg, pos, size;
@@ -4472,7 +4472,7 @@ grn_ja_is_empty(grn_ctx *ctx, grn_ja *ja, grn_id id)
    * also clears its value in an additional partition.
    */
   ja = grn_ja_resolve_partition(ctx, ja, id);
-  return !ja || !grn_ja_has_value(ctx, ja, id);
+  return !ja || !grn_ja_has_value_raw(ctx, ja, id);
 }
 
 grn_rc
