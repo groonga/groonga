@@ -1214,14 +1214,20 @@ grn_ja_create(grn_ctx *ctx,
 static grn_rc
 grn_ja_close_additional_partitions(grn_ctx *ctx, grn_ja *ja)
 {
-  /*
-   * TODO: Close all open additional partitions and free the array.
-   *
-   * Even if we fail to close a partition, we need to close the
-   * remaining partitions to avoid resource leaks.
-   * Return the first error after closing all partitions.
-   */
-  return GRN_SUCCESS;
+  grn_rc rc = GRN_SUCCESS;
+  /* Partition ID 0 is the original JA, so we don't close it here */
+  for (uint32_t partition_id = 1; partition_id <= ja->max_partition_id;
+       partition_id++) {
+    grn_rc close_rc = grn_ja_close(ctx, ja->partitions[partition_id]);
+    /* Save the first error and continue closing the remaining partitions */
+    if (rc == GRN_SUCCESS) {
+      rc = close_rc;
+    }
+  }
+  GRN_FREE(ja->partitions);
+  ja->partitions = NULL;
+  ja->max_partition_id = 0;
+  return rc;
 }
 
 static grn_rc
@@ -1318,10 +1324,69 @@ grn_ja_can_have_partitions(const grn_ja *ja)
          (ja->io->path[0] != '\0');
 }
 
+static void
+grn_ja_create_partition_path(const char *path,
+                             uint8_t partition_id,
+                             char *partition_path,
+                             size_t partition_path_size)
+{
+  /*
+   * The caller has already checked that the path with the .partitions
+   * extension fits in the buffer.
+   * Since we use a shorter extension such as .p001 here, we can build
+   * the file path without checking its length again.
+   */
+  grn_snprintf(partition_path,
+               partition_path_size,
+               partition_path_size,
+               "%s.p%03u",
+               path,
+               partition_id);
+}
+
 static grn_rc
 grn_ja_open_additional_partitions(grn_ctx *ctx, grn_ja *ja)
 {
-  /* TODO: Open the additional partitions and store them in ja->partitions. */
+  /*
+   * Additional partition IDs start at 1 and have no gaps
+   * ja->max_partition_id + 1 is the first partition ID we haven't opened yet.
+   */
+  for (uint32_t partition_id = ja->max_partition_id + 1;
+       partition_id <= UINT8_MAX;
+       partition_id++) {
+    char path[PATH_MAX];
+    grn_ja_create_partition_path(ja->io->path,
+                                 partition_id,
+                                 path,
+                                 sizeof(path));
+    if (!grn_io_path_exist(ctx, path)) {
+      break;
+    }
+    if (!ja->partitions) {
+      /*
+       * Allocate space for 256 pointers to grn_ja.
+       * We allocate space for all partitions up front to avoid the cost of
+       * calling GRN_REALLOC() each time we create an additional partition.
+       * Even on a 64-bit system, this requires only 2 KiB
+       * (8 bytes * 256 = 2048 bytes).
+       * Therefore, we chose this approach.
+       */
+      ja->partitions = GRN_CALLOC(sizeof(grn_ja *) * (UINT8_MAX + 1));
+      if (!ja->partitions) {
+        return ctx->rc;
+      }
+    }
+    grn_ja *partition = grn_ja_open(ctx, path);
+    if (!partition) {
+      return ctx->rc;
+    }
+    ja->partitions[partition_id] = partition;
+    /*
+     * We restore max_partition_id by opening additional partitions in order
+     * and updating max_partition_id each time we successfully open one.
+     */
+    ja->max_partition_id = partition_id;
+  }
   return GRN_SUCCESS;
 }
 
@@ -1342,10 +1407,6 @@ grn_ja_open_partitions(grn_ctx *ctx, grn_ja *ja)
   rc = grn_ja_open_partition_map(ctx, ja, partition_map_path);
   if (rc != GRN_SUCCESS) {
     return rc;
-  }
-  /* TODO: Restore max_partition_id. */
-  if (ja->max_partition_id == 0) {
-    return GRN_SUCCESS;
   }
   return grn_ja_open_additional_partitions(ctx, ja);
 }
@@ -3049,8 +3110,7 @@ grn_ja_ensure_partition(grn_ctx *ctx, grn_ja *ja)
     }
     /*
      * TODO:
-     * - Get the latest max_partition_id to make this work correctly
-     *   when we reopen the JA or another process creates a new partition.
+     * - Update max_partition_id when another process creates a partition.
      * - Add logic here to choose which JA to write to.
      */
     if (ja->max_partition_id == 0) {
@@ -4406,7 +4466,9 @@ grn_ja_resolve_partition(grn_ctx *ctx, grn_ja *ja, grn_id id)
     return ja;
   }
 
-  /* TODO: Return the additional partition. */
+  if (ja->partitions && partition_id <= ja->max_partition_id) {
+    return ja->partitions[partition_id];
+  }
   ERR(GRN_OPERATION_NOT_SUPPORTED,
       "[ja][resolve-partition] partition %u is not open for record %u",
       partition_id,
