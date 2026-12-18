@@ -2908,7 +2908,6 @@ grn_ja_count_free_segments(const grn_ja *ja)
   return n_free_segments;
 }
 
-/* This function is used only by the check command */
 static inline uint32_t
 grn_ja_get_n_free_segments(const grn_ja *ja)
 {
@@ -3118,14 +3117,38 @@ grn_ja_create_partition_map(grn_ctx *ctx,
 static inline bool
 grn_ja_is_full(const grn_ja *ja)
 {
-  /* TODO: Check whether the JA is full */
-  return false;
+  return grn_ja_get_n_free_segments(ja) == 0;
 }
 
+/* The caller must hold the JA lock */
 static grn_rc
 grn_ja_create_partition(grn_ctx *ctx, grn_ja *ja)
 {
-  /* TODO: Create a new JA partition. */
+  if (ja->max_partition_id == UINT8_MAX) {
+    ERR(GRN_NOT_ENOUGH_SPACE,
+        "[ja][create-partition] no more partition IDs: <%s>",
+        ja->io->path);
+    return ctx->rc;
+  }
+
+  grn_rc rc = grn_ja_ensure_partition_array(ctx, ja);
+  if (rc != GRN_SUCCESS) {
+    return rc;
+  }
+
+  uint8_t partition_id = ja->max_partition_id + 1;
+  char path[PATH_MAX];
+  grn_ja_create_partition_path(ja->io->path, partition_id, path, sizeof(path));
+  /* An additional partition can't have its own partitions. */
+  grn_column_flags flags = ja->header->flags & ~GRN_OBJ_COLUMN_LARGE;
+  grn_ja *partition =
+    grn_ja_create(ctx, path, ja->header->max_element_size, flags);
+  if (!partition) {
+    return ctx->rc;
+  }
+  partition->obj.range = ja->obj.range;
+  ja->partitions[partition_id] = partition;
+  ja->max_partition_id = partition_id;
   return GRN_SUCCESS;
 }
 
@@ -3159,7 +3182,8 @@ grn_ja_ensure_partition(grn_ctx *ctx, grn_ja *ja)
     return GRN_SUCCESS;
   }
 
-  if (!grn_ja_is_full(ja)) {
+  bool original_ja_is_full = grn_ja_is_full(ja);
+  if (!original_ja_is_full) {
     return GRN_SUCCESS;
   }
   grn_rc rc = grn_io_lock(ctx, ja->io, grn_lock_timeout);
@@ -3180,7 +3204,13 @@ grn_ja_ensure_partition(grn_ctx *ctx, grn_ja *ja)
      * - Update max_partition_id when another process creates a partition.
      * - Add logic here to choose which JA to write to.
      */
-    if (ja->max_partition_id == 0) {
+    bool has_additional_partitions = (ja->max_partition_id > 0);
+    bool last_partition_is_full = false;
+    if (has_additional_partitions) {
+      grn_ja *last_partition = ja->partitions[ja->max_partition_id];
+      last_partition_is_full = grn_ja_is_full(last_partition);
+    }
+    if (!has_additional_partitions || last_partition_is_full) {
       rc = grn_ja_create_partition(ctx, ja);
     }
   }
