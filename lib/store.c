@@ -3175,6 +3175,55 @@ grn_ja_ensure_partition_map(grn_ctx *ctx, grn_ja *ja)
   return grn_ja_create_partition_map(ctx, ja, partition_map_path);
 }
 
+static grn_rc
+grn_ja_get_partition_id(grn_ctx *ctx,
+                        grn_ja *ja,
+                        grn_id id,
+                        uint8_t *partition_id)
+{
+  grn_ra *partition_map = ja->partition_mapping;
+  if (!partition_map) {
+    *partition_id = 0;
+    return GRN_SUCCESS;
+  }
+  const uint8_t *value = grn_ra_ref(ctx, partition_map, id);
+  if (!value) {
+    GRN_DEFINE_NAME(ja);
+    ERR(GRN_NO_MEMORY_AVAILABLE,
+        "[ja][get-partition-id][%.*s][%u] failed to refer partition map",
+        name_size,
+        name,
+        id);
+    return ctx->rc;
+  }
+  *partition_id = *value;
+  return grn_ra_unref(ctx, partition_map, id);
+}
+
+static grn_ja *
+grn_ja_resolve_partition(grn_ctx *ctx, grn_ja *ja, grn_id id)
+{
+  uint8_t partition_id;
+  if (grn_ja_get_partition_id(ctx, ja, id, &partition_id) != GRN_SUCCESS) {
+    return NULL;
+  }
+  if (partition_id == 0) {
+    return ja;
+  }
+
+  if (ja->partitions && partition_id <= ja->max_partition_id) {
+    return ja->partitions[partition_id];
+  }
+  GRN_DEFINE_NAME(ja);
+  ERR(GRN_OBJECT_CORRUPT,
+      "[ja][resolve-partition][%.*s][%u] mapped partition %u is not open",
+      name_size,
+      name,
+      id,
+      partition_id);
+  return NULL;
+}
+
 grn_rc
 grn_ja_ensure_partition(grn_ctx *ctx, grn_ja *ja)
 {
@@ -4389,8 +4438,8 @@ grn_ja_size(grn_ctx *ctx, grn_ja *ja, grn_id id)
   return size;
 }
 
-bool
-grn_ja_is_empty(grn_ctx *ctx, grn_ja *ja, grn_id id)
+static bool
+grn_ja_has_value_raw(grn_ctx *ctx, grn_ja *ja, grn_id id)
 {
   grn_ja_einfo *einfo = NULL, *ei;
   uint32_t lseg, *pseg, pos, size;
@@ -4398,11 +4447,11 @@ grn_ja_is_empty(grn_ctx *ctx, grn_ja *ja, grn_id id)
   pos = id & JA_M_EINFO_IN_A_SEGMENT;
   pseg = &ja->header->element_segs[lseg];
   if (*pseg == JA_ELEMENT_SEG_VOID) {
-    return true;
+    return false;
   }
   einfo = grn_io_seg_ref(ctx, ja->io, *pseg);
   if (!einfo) {
-    return true;
+    return false;
   }
   ei = &einfo[pos];
   if (ETINY_P(ei)) {
@@ -4415,7 +4464,18 @@ grn_ja_is_empty(grn_ctx *ctx, grn_ja *ja, grn_id id)
     }
   }
   grn_io_seg_unref(ctx, ja->io, *pseg);
-  return size == 0;
+  return size > 0;
+}
+
+bool
+grn_ja_is_empty(grn_ctx *ctx, grn_ja *ja, grn_id id)
+{
+  /*
+   * Deletion skips empty values. Check the mapped JA so deleting a record
+   * also clears its value in an additional partition.
+   */
+  ja = grn_ja_resolve_partition(ctx, ja, id);
+  return !ja || !grn_ja_has_value_raw(ctx, ja, id);
 }
 
 grn_rc
@@ -4525,52 +4585,6 @@ grn_ja_set_compression_type(grn_ctx *ctx,
   default:
     return;
   }
-}
-
-static grn_rc
-grn_ja_get_partition_id(grn_ctx *ctx,
-                        grn_ja *ja,
-                        grn_id id,
-                        uint8_t *partition_id)
-{
-  grn_ra *partition_map = ja->partition_mapping;
-  if (!partition_map) {
-    *partition_id = 0;
-    return GRN_SUCCESS;
-  }
-  const uint8_t *value = grn_ra_ref(ctx, partition_map, id);
-  if (!value) {
-    GRN_DEFINE_NAME(ja);
-    ERR(GRN_NO_MEMORY_AVAILABLE,
-        "[ja][get-partition-id][%.*s][%u] failed to refer partition map",
-        name_size,
-        name,
-        id);
-    return ctx->rc;
-  }
-  *partition_id = *value;
-  return grn_ra_unref(ctx, partition_map, id);
-}
-
-static grn_ja *
-grn_ja_resolve_partition(grn_ctx *ctx, grn_ja *ja, grn_id id)
-{
-  uint8_t partition_id;
-  if (grn_ja_get_partition_id(ctx, ja, id, &partition_id) != GRN_SUCCESS) {
-    return NULL;
-  }
-  if (partition_id == 0) {
-    return ja;
-  }
-
-  if (ja->partitions && partition_id <= ja->max_partition_id) {
-    return ja->partitions[partition_id];
-  }
-  ERR(GRN_OPERATION_NOT_SUPPORTED,
-      "[ja][resolve-partition] partition %u is not open for record %u",
-      partition_id,
-      id);
-  return NULL;
 }
 
 void *
