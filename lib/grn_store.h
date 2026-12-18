@@ -184,7 +184,17 @@ grn_ja_put(grn_ctx *ctx,
 grn_rc
 grn_ja_ensure_einfo_segment(grn_ctx *ctx, grn_ja *ja, grn_id id);
 grn_rc
-grn_ja_ensure_partition(grn_ctx *ctx, grn_ja *ja);
+grn_ja_ensure_partition(grn_ctx *ctx,
+                        grn_ja *ja,
+                        grn_id id,
+                        bool has_new_value,
+                        grn_ja **write_ja,
+                        uint8_t *new_partition_id);
+grn_rc
+grn_ja_set_partition_id(grn_ctx *ctx,
+                        grn_ja *ja,
+                        grn_id id,
+                        uint8_t partition_id);
 grn_obj *
 grn_ja_cast_value(
   grn_ctx *ctx, grn_ja *ja, grn_obj *value, grn_obj *buffer, int set_flags);

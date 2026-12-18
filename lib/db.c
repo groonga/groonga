@@ -7409,21 +7409,25 @@ grn_obj_set_value_column_var_size(
   grn_obj *casted_value = grn_ja_cast_value(ctx, ja, value, &buffer, flags);
   grn_rc rc = ctx->rc;
   if (casted_value) {
-    /* Don't create a partition when clearing a value */
-    if (casted_value->header.type == GRN_BULK &&
-        GRN_BULK_VSIZE(casted_value) > 0) {
-      /* TODO: we'll return the JA to write data to. */
-      rc = grn_ja_ensure_partition(ctx, ja);
-      if (rc != GRN_SUCCESS) {
-        GRN_OBJ_FIN(ctx, &buffer);
-        return rc;
-      }
+    bool has_new_value =
+      casted_value->header.type == GRN_BULK && GRN_BULK_VSIZE(casted_value) > 0;
+    grn_ja *write_ja;
+    uint8_t new_partition_id;
+    rc = grn_ja_ensure_partition(ctx,
+                                 ja,
+                                 id,
+                                 has_new_value,
+                                 &write_ja,
+                                 &new_partition_id);
+    if (rc != GRN_SUCCESS) {
+      GRN_OBJ_FIN(ctx, &buffer);
+      return rc;
     }
     /*
-     * Ensure a new EINFO segment before call_hook() updates indexes. See
-     * grn_ja_ensure_einfo_segment().
+     * Reserve EINFO in the destination JA before running the hooks.
+     * If allocation fails, the indexes still refer to the old value.
      */
-    rc = grn_ja_ensure_einfo_segment(ctx, ja, id);
+    rc = grn_ja_ensure_einfo_segment(ctx, write_ja, id);
     if (rc != GRN_SUCCESS) {
       GRN_OBJ_FIN(ctx, &buffer);
       return rc;
@@ -7431,7 +7435,7 @@ grn_obj_set_value_column_var_size(
     if (call_hook(ctx, column, id, casted_value, flags)) {
       switch (casted_value->header.type) {
       case GRN_VOID:
-        rc = grn_ja_put(ctx, ja, id, NULL, 0, flags, NULL);
+        rc = grn_ja_put(ctx, write_ja, id, NULL, 0, flags, NULL);
         break;
       case GRN_VECTOR:
         rc = grn_ja_putv(ctx, ja, id, casted_value, flags);
@@ -7444,7 +7448,7 @@ grn_obj_set_value_column_var_size(
           }
           if (pack_rc == GRN_SUCCESS) {
             rc = grn_ja_put(ctx,
-                            ja,
+                            write_ja,
                             id,
                             GRN_BULK_HEAD(casted_value),
                             (uint32_t)GRN_BULK_VSIZE(casted_value),
@@ -7455,6 +7459,27 @@ grn_obj_set_value_column_var_size(
           }
         }
         break;
+      }
+      /*
+       * Save a newly assigned partition ID only after the write succeeds.
+       * Otherwise, if the write fails, subsequent reads would look for
+       * the value in a partition where it wasn't stored.
+       *
+       * When GRN_OBJ_SET clears a value in an additional partition,
+       * reset the partition ID to 0. This allows us to choose a new
+       * destination JA the next time we write a value for this record
+       * ID, even if the record is deleted and its ID is reused.
+       *
+       * GRN_OBJ_APPEND and GRN_OBJ_PREPEND with an empty value leave
+       * the existing value unchanged. If we reset the partition ID to 0
+       * in these cases, subsequent reads would look for the value in
+       * the original JA and could no longer find the existing value
+       * in the additional partition.
+       */
+      bool reset_partition_id = write_ja != ja && !has_new_value &&
+                                (flags & GRN_OBJ_SET_MASK) == GRN_OBJ_SET;
+      if (rc == GRN_SUCCESS && (new_partition_id != 0 || reset_partition_id)) {
+        rc = grn_ja_set_partition_id(ctx, ja, id, new_partition_id);
       }
     } else {
       if (ctx->rc != GRN_SUCCESS) {
