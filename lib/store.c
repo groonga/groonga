@@ -1581,18 +1581,58 @@ grn_ja_have_partition_map(grn_ctx *ctx,
   return grn_io_path_exist(ctx, partition_map_path);
 }
 
+/* Additional partition IDs start at 1 and have no gaps. */
 static grn_rc
-grn_ja_remove_additional_partitions(grn_ctx *ctx,
-                                    const char *path,
-                                    const char *partition_map_path)
+grn_ja_get_max_partition_id(grn_ctx *ctx,
+                            const char *ja_path,
+                            uint8_t *max_partition_id)
 {
-  /*
-   * TODO: Remove all additional partitions.
-   *
-   * If we fail to remove a additional JA, some additional JAs may already
-   * have been removed. We need to skip missing additional JAs so that
-   * we can retry the removal from the first additional JA.
-   */
+  char path[PATH_MAX];
+  uint32_t partition_id;
+  for (partition_id = 1; partition_id <= UINT8_MAX; partition_id++) {
+    grn_ja_create_partition_path(ja_path, partition_id, path, sizeof(path));
+    if (!grn_io_path_exist(ctx, path)) {
+      break;
+    }
+    if (grn_io_detect_type(ctx, path) != GRN_COLUMN_VAR_SIZE) {
+      if (ctx->rc == GRN_SUCCESS) {
+        ERR(GRN_INVALID_FORMAT,
+            "[ja][get-max-partition-id] not a JA: <%s>",
+            path);
+      }
+      return ctx->rc;
+    }
+  }
+  *max_partition_id = (uint8_t)(partition_id - 1);
+  return GRN_SUCCESS;
+}
+
+static grn_rc
+grn_ja_remove_additional_partitions(grn_ctx *ctx, const char *ja_path)
+{
+  uint8_t max_partition_id;
+  grn_rc rc = grn_ja_get_max_partition_id(ctx, ja_path, &max_partition_id);
+  if (rc != GRN_SUCCESS) {
+    return rc;
+  }
+
+  /* Remove the last partition first so a retry won't encounter a gap */
+  for (uint32_t partition_id = max_partition_id; partition_id > 0;
+       partition_id--) {
+    char partition_path[PATH_MAX];
+    grn_ja_create_partition_path(ja_path,
+                                 partition_id,
+                                 partition_path,
+                                 sizeof(partition_path));
+    rc = grn_wal_remove(ctx, partition_path, "[ja]");
+    if (rc != GRN_SUCCESS) {
+      return rc;
+    }
+    rc = grn_io_remove(ctx, partition_path);
+    if (rc != GRN_SUCCESS) {
+      return rc;
+    }
+  }
   return GRN_SUCCESS;
 }
 
@@ -1607,8 +1647,7 @@ grn_ja_remove_partitions(grn_ctx *ctx, const char *path)
     return GRN_SUCCESS;
   }
 
-  grn_rc rc =
-    grn_ja_remove_additional_partitions(ctx, path, partition_map_path);
+  grn_rc rc = grn_ja_remove_additional_partitions(ctx, path);
   if (rc != GRN_SUCCESS) {
     return rc;
   }
