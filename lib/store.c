@@ -3246,6 +3246,35 @@ grn_ja_resolve_partition(grn_ctx *ctx, grn_ja *ja, grn_id id)
   return NULL;
 }
 
+static bool
+grn_ja_has_value_raw(grn_ctx *ctx, grn_ja *ja, grn_id id)
+{
+  grn_ja_einfo *einfo = NULL, *ei;
+  uint32_t lseg, *pseg, pos, size;
+  lseg = id >> JA_W_EINFO_IN_A_SEGMENT;
+  pos = id & JA_M_EINFO_IN_A_SEGMENT;
+  pseg = &ja->header->element_segs[lseg];
+  if (*pseg == JA_ELEMENT_SEG_VOID) {
+    return false;
+  }
+  einfo = grn_io_seg_ref(ctx, ja->io, *pseg);
+  if (!einfo) {
+    return false;
+  }
+  ei = &einfo[pos];
+  if (ETINY_P(ei)) {
+    ETINY_DEC(ei, size);
+  } else {
+    if (EHUGE_P(ei)) {
+      size = ei->u.h.size;
+    } else {
+      size = (ei->u.n.c2 << 16) + ei->u.n.size;
+    }
+  }
+  grn_io_seg_unref(ctx, ja->io, *pseg);
+  return size > 0;
+}
+
 grn_rc
 grn_ja_ensure_partition(grn_ctx *ctx,
                         grn_ja *ja,
@@ -3300,15 +3329,25 @@ grn_ja_ensure_partition(grn_ctx *ctx,
    * while we wait for the lock.
    */
   if (grn_ja_is_full(ja)) {
+    /*
+     * Partition ID 0 can mean that the value is in the original JA or
+     * that this record has no value yet. Check the original JA so we
+     * keep updates there and only write new values to another partition.
+     */
+    bool has_existing_value = grn_ja_has_value_raw(ctx, ja, id);
+    if (ctx->rc != GRN_SUCCESS) {
+      rc = ctx->rc;
+      goto exit;
+    }
+    if (has_existing_value) {
+      goto exit;
+    }
+
     rc = grn_ja_ensure_partition_map(ctx, ja);
     if (rc != GRN_SUCCESS) {
       goto exit;
     }
-    /*
-     * TODO:
-     * - Update max_partition_id when another process creates a partition.
-     * - Add logic here to choose which JA to write to.
-     */
+    /* TODO: Refresh max_partition_id when another process adds a partition. */
     bool has_additional_partitions = (ja->max_partition_id > 0);
     bool last_partition_is_full = false;
     if (has_additional_partitions) {
@@ -3317,7 +3356,18 @@ grn_ja_ensure_partition(grn_ctx *ctx,
     }
     if (!has_additional_partitions || last_partition_is_full) {
       rc = grn_ja_create_partition(ctx, ja);
+      if (rc != GRN_SUCCESS) {
+        goto exit;
+      }
     }
+
+    /*
+     * Another writer may add a partition after we release the lock.
+     * Return the JA and its ID together so the caller saves the ID
+     * of the partition it actually writes to.
+     */
+    *new_partition_id = ja->max_partition_id;
+    *write_ja = ja->partitions[*new_partition_id];
   }
 exit:
   grn_io_unlock(ctx, ja->io);
@@ -4492,35 +4542,6 @@ grn_ja_size(grn_ctx *ctx, grn_ja *ja, grn_id id)
   }
   grn_io_seg_unref(ctx, ja->io, *pseg);
   return size;
-}
-
-static bool
-grn_ja_has_value_raw(grn_ctx *ctx, grn_ja *ja, grn_id id)
-{
-  grn_ja_einfo *einfo = NULL, *ei;
-  uint32_t lseg, *pseg, pos, size;
-  lseg = id >> JA_W_EINFO_IN_A_SEGMENT;
-  pos = id & JA_M_EINFO_IN_A_SEGMENT;
-  pseg = &ja->header->element_segs[lseg];
-  if (*pseg == JA_ELEMENT_SEG_VOID) {
-    return false;
-  }
-  einfo = grn_io_seg_ref(ctx, ja->io, *pseg);
-  if (!einfo) {
-    return false;
-  }
-  ei = &einfo[pos];
-  if (ETINY_P(ei)) {
-    ETINY_DEC(ei, size);
-  } else {
-    if (EHUGE_P(ei)) {
-      size = ei->u.h.size;
-    } else {
-      size = (ei->u.n.c2 << 16) + ei->u.n.size;
-    }
-  }
-  grn_io_seg_unref(ctx, ja->io, *pseg);
-  return size > 0;
 }
 
 bool
