@@ -3214,10 +3214,13 @@ grn_ja_resolve_partition(grn_ctx *ctx, grn_ja *ja, grn_id id)
   if (ja->partitions && partition_id <= ja->max_partition_id) {
     return ja->partitions[partition_id];
   }
-  ERR(GRN_OPERATION_NOT_SUPPORTED,
-      "[ja][resolve-partition] partition %u is not open for record %u",
-      partition_id,
-      id);
+  GRN_DEFINE_NAME(ja);
+  ERR(GRN_OBJECT_CORRUPT,
+      "[ja][resolve-partition][%.*s][%u] mapped partition %u is not open",
+      name_size,
+      name,
+      id,
+      partition_id);
   return NULL;
 }
 
