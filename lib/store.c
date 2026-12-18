@@ -3207,6 +3207,21 @@ grn_ja_get_partition_id(grn_ctx *ctx,
   return grn_ra_unref(ctx, partition_map, id);
 }
 
+grn_rc
+grn_ja_set_partition_id(grn_ctx *ctx,
+                        grn_ja *ja,
+                        grn_id id,
+                        uint8_t partition_id)
+{
+  grn_obj value;
+  GRN_UINT8_INIT(&value, 0);
+  GRN_UINT8_SET(ctx, &value, partition_id);
+  grn_rc rc =
+    grn_ra_set_value(ctx, ja->partition_mapping, id, &value, GRN_OBJ_SET);
+  GRN_OBJ_FIN(ctx, &value);
+  return rc;
+}
+
 static grn_ja *
 grn_ja_resolve_partition(grn_ctx *ctx, grn_ja *ja, grn_id id)
 {
@@ -3232,9 +3247,43 @@ grn_ja_resolve_partition(grn_ctx *ctx, grn_ja *ja, grn_id id)
 }
 
 grn_rc
-grn_ja_ensure_partition(grn_ctx *ctx, grn_ja *ja)
+grn_ja_ensure_partition(grn_ctx *ctx,
+                        grn_ja *ja,
+                        grn_id id,
+                        bool has_new_value,
+                        grn_ja **write_ja,
+                        uint8_t *new_partition_id)
 {
+  *write_ja = ja;
+  *new_partition_id = 0;
   if (!grn_ja_can_have_partitions(ja)) {
+    return GRN_SUCCESS;
+  }
+
+  *write_ja = grn_ja_resolve_partition(ctx, ja, id);
+  if (!*write_ja) {
+    return ctx->rc;
+  }
+  /*
+   * When clearing a value, we need to clear it in the JA where
+   * it is stored. We don't need to create a new partition even
+   * if the current JA is full.
+   */
+  if (!has_new_value) {
+    return GRN_SUCCESS;
+  }
+  /*
+   * The existing value is stored in an additional partition.
+   * GRN_OBJ_APPEND and GRN_OBJ_PREPEND read the existing value
+   * from the destination JA. If we write to a new partition,
+   * we can't read the existing value and would store only the
+   * value being appended or prepended.
+   *
+   * For now, we use the same partition for all updates because
+   * moving existing values between partitions isn't implemented yet.
+   */
+  bool write_ja_is_additional_partition = (*write_ja != ja);
+  if (write_ja_is_additional_partition) {
     return GRN_SUCCESS;
   }
 
