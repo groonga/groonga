@@ -3122,8 +3122,7 @@ grn_ja_is_full(const grn_ja *ja)
    * reserved for GINFO, we can no longer allocate a new EINFO segment
    * in this JA.
    * We treat this JA as full so that we can allocate a new EINFO
-   * segment in an additional partition. If no additional partition
-   * exists or the last one is also full, we create a new partition.
+   * segment in an additional partition.
    */
   return grn_ja_get_n_free_segments(ja) <= grn_ja_n_reserved_ginfo_segments(ja);
 }
