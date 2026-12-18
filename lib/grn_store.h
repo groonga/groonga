@@ -161,6 +161,8 @@ grn_ja_create(grn_ctx *ctx,
               uint32_t flags);
 grn_ja *
 grn_ja_open(grn_ctx *ctx, const char *path);
+void
+grn_ja_set_additional_partition_range(grn_ctx *ctx, grn_ja *ja, grn_id range);
 grn_rc
 grn_ja_info(grn_ctx *ctx, grn_ja *ja, unsigned int *max_element_size);
 grn_column_flags

@@ -5987,7 +5987,13 @@ grn_column_open(grn_ctx *ctx,
     }
     switch (dbtype) {
     case GRN_COLUMN_VAR_SIZE:
-      res = (grn_obj *)grn_ja_open(ctx, path);
+      {
+        grn_ja *ja = grn_ja_open(ctx, path);
+        if (ja) {
+          grn_ja_set_additional_partition_range(ctx, ja, DB_OBJ(type)->id);
+          res = (grn_obj *)ja;
+        }
+      }
       break;
     case GRN_COLUMN_FIX_SIZE:
       res = (grn_obj *)grn_ra_open(ctx, path);
@@ -12560,7 +12566,14 @@ grn_ctx_at(grn_ctx *ctx, grn_id id)
                 break;
               case GRN_COLUMN_VAR_SIZE:
                 grn_obj_spec_get_path(ctx, spec, id, buffer, s, &decoded_spec);
-                vp->ptr = (grn_obj *)grn_ja_open(ctx, buffer);
+                {
+                  grn_ja *ja = grn_ja_open(ctx, buffer);
+                  if (!ja) {
+                    break;
+                  }
+                  grn_ja_set_additional_partition_range(ctx, ja, spec->range);
+                  vp->ptr = (grn_obj *)ja;
+                }
                 UNPACK_INFO(spec, &decoded_spec);
                 {
                   grn_raw_string generator = grn_generator_unpack(

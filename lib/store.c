@@ -1506,6 +1506,23 @@ grn_ja_open(grn_ctx *ctx, const char *path)
   return ja;
 }
 
+void
+grn_ja_set_additional_partition_range(grn_ctx *ctx, grn_ja *ja, grn_id range)
+{
+  if (ja->max_partition_id == 0) {
+    return;
+  }
+
+  /*
+   * Additional partitions don't have their own database specs.
+   * Copy the column's range so compression uses the same type after reopening.
+   */
+  for (uint32_t partition_id = 1; partition_id <= ja->max_partition_id;
+       partition_id++) {
+    ja->partitions[partition_id]->obj.range = range;
+  }
+}
+
 grn_rc
 grn_ja_info(grn_ctx *ctx, grn_ja *ja, unsigned int *max_element_size)
 {
