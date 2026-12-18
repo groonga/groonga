@@ -3246,8 +3246,8 @@ grn_ja_resolve_partition(grn_ctx *ctx, grn_ja *ja, grn_id id)
   return NULL;
 }
 
-static bool
-grn_ja_has_value_raw(grn_ctx *ctx, grn_ja *ja, grn_id id)
+static grn_rc
+grn_ja_has_value_raw(grn_ctx *ctx, grn_ja *ja, grn_id id, bool *has_value)
 {
   grn_ja_einfo *einfo = NULL, *ei;
   uint32_t lseg, *pseg, pos, size;
@@ -3255,11 +3255,13 @@ grn_ja_has_value_raw(grn_ctx *ctx, grn_ja *ja, grn_id id)
   pos = id & JA_M_EINFO_IN_A_SEGMENT;
   pseg = &ja->header->element_segs[lseg];
   if (*pseg == JA_ELEMENT_SEG_VOID) {
-    return false;
+    *has_value = false;
+    return GRN_SUCCESS;
   }
   einfo = grn_io_seg_ref(ctx, ja->io, *pseg);
   if (!einfo) {
-    return false;
+    *has_value = false;
+    return ctx->rc;
   }
   ei = &einfo[pos];
   if (ETINY_P(ei)) {
@@ -3272,7 +3274,8 @@ grn_ja_has_value_raw(grn_ctx *ctx, grn_ja *ja, grn_id id)
     }
   }
   grn_io_seg_unref(ctx, ja->io, *pseg);
-  return size > 0;
+  *has_value = (size > 0);
+  return GRN_SUCCESS;
 }
 
 grn_rc
@@ -3334,12 +3337,9 @@ grn_ja_ensure_partition(grn_ctx *ctx,
      * that this record has no value yet. Check the original JA so we
      * keep updates there and only write new values to another partition.
      */
-    bool has_existing_value = grn_ja_has_value_raw(ctx, ja, id);
-    if (ctx->rc != GRN_SUCCESS) {
-      rc = ctx->rc;
-      goto exit;
-    }
-    if (has_existing_value) {
+    bool has_existing_value = false;
+    rc = grn_ja_has_value_raw(ctx, ja, id, &has_existing_value);
+    if (rc != GRN_SUCCESS || has_existing_value) {
       goto exit;
     }
 
@@ -4552,7 +4552,12 @@ grn_ja_is_empty(grn_ctx *ctx, grn_ja *ja, grn_id id)
    * also clears its value in an additional partition.
    */
   ja = grn_ja_resolve_partition(ctx, ja, id);
-  return !ja || !grn_ja_has_value_raw(ctx, ja, id);
+  if (!ja) {
+    return true;
+  }
+  bool has_value = false;
+  grn_rc rc = grn_ja_has_value_raw(ctx, ja, id, &has_value);
+  return rc != GRN_SUCCESS || !has_value;
 }
 
 grn_rc
