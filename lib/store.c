@@ -1368,7 +1368,7 @@ grn_ja_open_additional_partitions(grn_ctx *ctx, grn_ja *ja)
        * We allocate space for all partitions up front to avoid the cost of
        * calling GRN_REALLOC() each time we create an additional partition.
        * Even on a 64-bit system, this requires only 2 KiB
-       * (8 bytes × 256 = 2048 bytes).
+       * (8 bytes * 256 = 2048 bytes).
        * Therefore, we chose this approach.
        */
       ja->partitions = GRN_CALLOC(sizeof(grn_ja *) * (UINT8_MAX + 1));
