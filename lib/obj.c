@@ -1708,6 +1708,23 @@ grn_obj_get_disk_usage(grn_ctx *ctx, grn_obj *obj)
   GRN_API_RETURN(usage);
 }
 
+/*
+ * A temporary column has GRN_OBJ_TMP_COLUMN (0x40000000) in its ID but
+ * grn_ja accepts only IDs up to GRN_ID_MAX (0x3fffffff). A larger ID
+ * refers out of bounds of grn_ja_header::element_segs. Use IDs from
+ * GRN_ID_MAX downward for temporary columns so that they don't conflict
+ * with other temporary objects in the same grn_options.
+ */
+static grn_id
+grn_obj_temporary_options_id(grn_id id)
+{
+  if (id & GRN_OBJ_TMP_COLUMN) {
+    return GRN_ID_MAX - (id & ~(GRN_OBJ_TMP_OBJECT | GRN_OBJ_TMP_COLUMN));
+  } else {
+    return id & ~GRN_OBJ_TMP_OBJECT;
+  }
+}
+
 grn_rc
 grn_obj_set_option_values(grn_ctx *ctx,
                           grn_obj *obj,
@@ -1723,7 +1740,7 @@ grn_obj_set_option_values(grn_ctx *ctx,
   if (id & GRN_OBJ_TMP_OBJECT) {
     grn_options_set(ctx,
                     ctx->impl->temporary_options,
-                    id & ~GRN_OBJ_TMP_OBJECT,
+                    grn_obj_temporary_options_id(id),
                     name,
                     name_length,
                     values);
@@ -1756,7 +1773,7 @@ grn_obj_get_option_values(grn_ctx *ctx,
   if (id & GRN_OBJ_TMP_OBJECT) {
     returned_revision = grn_options_get(ctx,
                                         ctx->impl->temporary_options,
-                                        id & ~GRN_OBJ_TMP_OBJECT,
+                                        grn_obj_temporary_options_id(id),
                                         name,
                                         name_length,
                                         revision,
@@ -1786,7 +1803,7 @@ grn_obj_clear_option_values(grn_ctx *ctx, grn_obj *obj)
   if (id & GRN_OBJ_TMP_OBJECT) {
     rc = grn_options_clear(ctx,
                            ctx->impl->temporary_options,
-                           id & ~GRN_OBJ_TMP_OBJECT);
+                           grn_obj_temporary_options_id(id));
   } else {
     rc = grn_db_clear_option_values(ctx, grn_ctx_db(ctx), id);
   }
