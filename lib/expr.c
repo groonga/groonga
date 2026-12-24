@@ -8270,6 +8270,30 @@ grn_expr_copy_options(grn_ctx *ctx, grn_obj *expr, grn_obj *options)
   return (grn_obj *)copied;
 }
 
+static grn_obj *
+grn_expr_copy_array_literal(grn_ctx *ctx, grn_obj *array_literal)
+{
+  grn_obj *copied = grn_obj_open(ctx,
+                                 array_literal->header.type,
+                                 0,
+                                 array_literal->header.domain);
+  if (!copied) {
+    ERR(GRN_NO_MEMORY_AVAILABLE,
+        "[expr][copy-array-literal] failed to create vector");
+    return NULL;
+  }
+  if (array_literal->header.type == GRN_VECTOR) {
+    grn_vector_copy(ctx, array_literal, copied);
+  } else {
+    grn_bulk_copy(ctx, array_literal, copied);
+  }
+  if (ctx->rc != GRN_SUCCESS) {
+    grn_obj_close(ctx, copied);
+    return NULL;
+  }
+  return copied;
+}
+
 grn_obj *
 grn_expr_slice(grn_ctx *ctx,
                grn_obj *expr,
@@ -8324,6 +8348,14 @@ grn_expr_slice(grn_ctx *ctx,
           value = grn_accessor_copy(ctx, value);
         } else if (grn_expr_is_options(ctx, value)) {
           value = grn_expr_copy_options(ctx, sliced_expr, value);
+          if (!value) {
+            grn_expr_close(ctx, sliced_expr);
+            GRN_API_RETURN(NULL);
+          }
+        } else if (value->header.type == GRN_VECTOR ||
+                   value->header.type == GRN_UVECTOR) {
+          /* Array literal. This is owned by the original expression. */
+          value = grn_expr_copy_array_literal(ctx, value);
           if (!value) {
             grn_expr_close(ctx, sliced_expr);
             GRN_API_RETURN(NULL);
