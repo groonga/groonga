@@ -1,0 +1,153 @@
+plugin_register functions/string
+[[0,0.0,0.0],true]
+table_create Memos TABLE_HASH_KEY UInt32
+[[0,0.0,0.0],true]
+column_create Memos content COLUMN_SCALAR LongText
+[[0,0.0,0.0],true]
+delete Memos --filter '_key % 3 != 0'
+[[0,0.0,0.0],true]
+check Memos.content
+[
+  [
+    0,
+    0.0,
+    0.0
+  ],
+  {
+    "details": {
+      "segments": [
+        {
+          "id": 0,
+          "type": 3,
+          "type_name": "element info",
+          "element_info_index": 0,
+          "referred_segment": 0,
+          "valid": true
+        },
+        {
+          "id": 1,
+          "type": 1,
+          "type_name": "sequential",
+          "value": 1200024,
+          "n_elements": 6,
+          "s_elements": 1200024,
+          "n_del_elements": 12,
+          "s_del_elements": 2400000
+        },
+        {
+          "id": 2,
+          "type": 1,
+          "type_name": "sequential",
+          "value": 1400028,
+          "n_elements": 7,
+          "s_elements": 1400028,
+          "n_del_elements": 12,
+          "s_del_elements": 2400000
+        },
+        {
+          "id": 3,
+          "type": 1,
+          "type_name": "sequential",
+          "value": 1400028,
+          "n_elements": 7,
+          "s_elements": 1400028,
+          "n_del_elements": 13,
+          "s_del_elements": 2600000
+        }
+      ],
+      "garbage_counts": {},
+      "free_elements": {}
+    },
+    "summary": {
+      "flags": "0000C000",
+      "curr seg": 3,
+      "curr pos": 4000080,
+      "max_element_size": 2147483648,
+      "chunk_threshold": 16,
+      "n_element_variations": 14,
+      "n_using_segments": 4,
+      "n_free_segments": 65532,
+      "valid": true
+    }
+  }
+]
+defrag Memos.content
+[[0,0.0,0.0],true]
+check Memos.content
+[
+  [
+    0,
+    0.0,
+    0.0
+  ],
+  {
+    "details": {
+      "segments": [
+        {
+          "id": 0,
+          "type": 3,
+          "type_name": "element info",
+          "element_info_index": 0,
+          "referred_segment": 0,
+          "valid": true
+        },
+        {
+          "id": 4,
+          "type": 1,
+          "type_name": "sequential",
+          "value": 4000080,
+          "n_elements": 20,
+          "s_elements": 4000080,
+          "n_del_elements": 0,
+          "s_del_elements": 0
+        }
+      ],
+      "garbage_counts": {},
+      "free_elements": {}
+    },
+    "summary": {
+      "flags": "0000C000",
+      "curr seg": 4,
+      "curr pos": 4000080,
+      "max_element_size": 2147483648,
+      "chunk_threshold": 16,
+      "n_element_variations": 14,
+      "n_using_segments": 2,
+      "n_free_segments": 65534,
+      "valid": true
+    }
+  }
+]
+select Memos   --filter 'string_length(content) == 200000'   --output_columns '_key, string_length(content)'   --limit 2
+[
+  [
+    0,
+    0.0,
+    0.0
+  ],
+  [
+    [
+      [
+        20
+      ],
+      [
+        [
+          "_key",
+          "UInt32"
+        ],
+        [
+          "string_length",
+          null
+        ]
+      ],
+      [
+        3,
+        200000
+      ],
+      [
+        6,
+        200000
+      ]
+    ]
+  ]
+]
