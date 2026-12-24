@@ -56,6 +56,11 @@ typedef struct {
   int key_size;
 } mesh_entry;
 
+/* See also the comment in grn_geo_get_meshes_for_circle(). */
+#define GRN_GEO_N_BASE_MESHES 4
+#define GRN_GEO_N_SUB_MESHES  84
+#define GRN_GEO_MAX_N_MESHES  (GRN_GEO_N_BASE_MESHES + GRN_GEO_N_SUB_MESHES)
+
 typedef struct {
   grn_obj *pat;
   grn_obj top_left_point_buffer;
@@ -577,7 +582,7 @@ grn_geo_table_sort_collect_points(grn_ctx *ctx,
                                   uint8_t diff_bit)
 {
   int n_meshes;
-  mesh_entry meshes[86];
+  mesh_entry meshes[GRN_GEO_MAX_N_MESHES];
   geo_entry *ep, *p;
 
   n_meshes = grn_geo_get_meshes_for_circle(ctx,
@@ -995,6 +1000,55 @@ grn_geo_resolve_distance_raw_func(grn_ctx *ctx,
   return distance_raw_func;
 }
 
+/*
+ * Computes the ranges of latitude and longitude that cover all points in the
+ * circle. They are differences from the center point in milliseconds.
+ *
+ * Returns false if the circle includes a pole or crosses the 180th meridian.
+ * The circle can't be represented by simple ranges in the cases.
+ */
+static bool
+grn_geo_compute_circle_range(const grn_geo_point *center,
+                             double distance,
+                             double *latitude_range,
+                             double *longitude_range)
+{
+  /* The radius of the earth depends on approximate type and latitude. This
+   * margin is for absorbing the difference. */
+  const double margin = 1.01;
+  double angle = distance / GRN_GEO_RADIUS * margin;
+  double max_latitude = fabs(GRN_GEO_MSEC2RADIAN(center->latitude)) + angle;
+  /* Use "!(... < ...)" for NaN. */
+  if (!(max_latitude < GRN_GEO_M_PI / 2)) {
+    return false;
+  }
+  *latitude_range = angle * (180 / GRN_GEO_M_PI) * GRN_GEO_RESOLUTION;
+  /* The nearer to a pole, the shorter a degree of longitude. */
+  *longitude_range = *latitude_range / cos(max_latitude);
+  return fabs((double)(center->longitude)) + *longitude_range <
+         GRN_GEO_MAX_LONGITUDE;
+}
+
+/*
+ * Computes the number of bits of the smallest base mesh for
+ * grn_geo_get_meshes_for_circle() that can cover the range.
+ */
+static uint8_t
+grn_geo_compute_mesh_bit(double range)
+{
+  /* The size of a mesh is 2 ** (32 - n_bits / 2) milliseconds. The size of 6
+   * bits mesh is about 149 degrees. It's enough for all ranges. */
+  uint8_t n_bits = 6;
+  double mesh_size = (double)(1 << 29);
+  /* There are at least 3 sub meshes outside of the base mesh that has the
+   * center point. The size of a sub mesh is the half of a base mesh. */
+  while (n_bits < 62 && mesh_size / 2 * 1.5 >= range) {
+    n_bits += 2;
+    mesh_size /= 2;
+  }
+  return n_bits;
+}
+
 grn_rc
 grn_geo_select_in_circle(grn_ctx *ctx,
                          grn_obj *index,
@@ -1077,39 +1131,21 @@ grn_geo_select_in_circle(grn_ctx *ctx,
   switch (distance->header.domain) {
   case GRN_DB_INT32:
     d = GRN_INT32_VALUE(distance);
-    on_circle.latitude =
-      center->latitude + GRN_GEO_RADIAN2MSEC(d / (double)GRN_GEO_RADIUS);
-    on_circle.longitude = center->longitude;
     break;
   case GRN_DB_UINT32:
     d = GRN_UINT32_VALUE(distance);
-    on_circle.latitude =
-      center->latitude + GRN_GEO_RADIAN2MSEC(d / (double)GRN_GEO_RADIUS);
-    on_circle.longitude = center->longitude;
     break;
   case GRN_DB_INT64:
     d = (double)GRN_INT64_VALUE(distance);
-    on_circle.latitude =
-      center->latitude + GRN_GEO_RADIAN2MSEC(d / (double)GRN_GEO_RADIUS);
-    on_circle.longitude = center->longitude;
     break;
   case GRN_DB_UINT64:
     d = (double)GRN_UINT64_VALUE(distance);
-    on_circle.latitude =
-      center->latitude + GRN_GEO_RADIAN2MSEC(d / (double)GRN_GEO_RADIUS);
-    on_circle.longitude = center->longitude;
     break;
   case GRN_DB_FLOAT32:
     d = GRN_FLOAT32_VALUE(distance);
-    on_circle.latitude =
-      center->latitude + GRN_GEO_RADIAN2MSEC(d / (double)GRN_GEO_RADIUS);
-    on_circle.longitude = center->longitude;
     break;
   case GRN_DB_FLOAT:
     d = GRN_FLOAT_VALUE(distance);
-    on_circle.latitude =
-      center->latitude + GRN_GEO_RADIAN2MSEC(d / (double)GRN_GEO_RADIUS);
-    on_circle.longitude = center->longitude;
     break;
   case GRN_DB_SHORT_TEXT:
   case GRN_DB_TEXT:
@@ -1146,30 +1182,39 @@ grn_geo_select_in_circle(grn_ctx *ctx,
                 grn_selector_data_have_tags_column(ctx, data)));
 
     int n_meshes;
-    uint8_t diff_bit;
-    double d_far;
-    mesh_entry meshes[87];
-    uint8_t geo_key1[sizeof(grn_geo_point)];
-    uint8_t geo_key2[sizeof(grn_geo_point)];
+    double latitude_range;
+    double longitude_range;
+    mesh_entry meshes[GRN_GEO_MAX_N_MESHES];
 
-    d_far = grn_geo_distance_rectangle_raw(ctx, center, &on_circle);
-    grn_gton(geo_key1, center, sizeof(grn_geo_point));
-    grn_gton(geo_key2, &on_circle, sizeof(grn_geo_point));
-    diff_bit = compute_diff_bit(geo_key1, geo_key2);
-#ifdef GEO_DEBUG
-    printf("center point: ");
-    grn_p_geo_point(ctx, center);
-    printf("point on circle: ");
-    grn_p_geo_point(ctx, &on_circle);
-    printf("diff:   %d\n", diff_bit);
-#endif
-    if ((diff_bit % 2) == 1) {
-      diff_bit--;
+    if (grn_geo_compute_circle_range(center,
+                                     d,
+                                     &latitude_range,
+                                     &longitude_range)) {
+      n_meshes = grn_geo_get_meshes_for_circle(
+        ctx,
+        center,
+        HUGE_VAL,
+        grn_geo_compute_mesh_bit(MAX(latitude_range, longitude_range)),
+        true,
+        meshes);
+    } else {
+      /* Meshes can't cover the circle. We need to check all points. */
+      meshes[0].key = *center;
+      meshes[0].key_size = 0;
+      n_meshes = 1;
     }
-    n_meshes =
-      grn_geo_get_meshes_for_circle(ctx, center, d_far, diff_bit, true, meshes);
     while (n_meshes--) {
       grn_table_cursor *tc;
+      if (n_meshes >= GRN_GEO_N_BASE_MESHES) {
+        /* The key of a sub mesh is the nearest point from the center point. */
+        grn_geo_point *nearest = &(meshes[n_meshes].key);
+        if (fabs((double)nearest->latitude - center->latitude) >
+              latitude_range ||
+            fabs((double)nearest->longitude - center->longitude) >
+              longitude_range) {
+          continue;
+        }
+      }
       tc = grn_table_cursor_open(ctx,
                                  pat,
                                  &(meshes[n_meshes].key),

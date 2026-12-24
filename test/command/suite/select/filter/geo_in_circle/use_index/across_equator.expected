@@ -1,0 +1,47 @@
+table_create Shops TABLE_HASH_KEY ShortText
+[[0,0.0,0.0],true]
+column_create Shops location COLUMN_SCALAR WGS84GeoPoint
+[[0,0.0,0.0],true]
+table_create Locations TABLE_PAT_KEY WGS84GeoPoint
+[[0,0.0,0.0],true]
+column_create Locations shops_location COLUMN_INDEX Shops location
+[[0,0.0,0.0],true]
+load --table Shops
+[
+{"_key": "center", "location": "-0.18x-78.47"},
+{"_key": "north in", "location": "0.20x-78.47"},
+{"_key": "north out", "location": "0.40x-78.47"},
+{"_key": "south in", "location": "-0.60x-78.47"},
+{"_key": "south out", "location": "-0.80x-78.47"}
+]
+[[0,0.0,0.0],5]
+select Shops   --filter 'geo_in_circle(location, "-0.18x-78.47", 50000)'   --output_columns _key   --sort_keys _key
+[
+  [
+    0,
+    0.0,
+    0.0
+  ],
+  [
+    [
+      [
+        3
+      ],
+      [
+        [
+          "_key",
+          "ShortText"
+        ]
+      ],
+      [
+        "center"
+      ],
+      [
+        "north in"
+      ],
+      [
+        "south in"
+      ]
+    ]
+  ]
+]
