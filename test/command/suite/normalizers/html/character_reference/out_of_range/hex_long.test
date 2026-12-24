@@ -1,0 +1,4 @@
+# 0x1000000041 must not wrap around to 0x41 ("A")
+normalize \
+  'NormalizerHTML' \
+  "&#x1000000041;"

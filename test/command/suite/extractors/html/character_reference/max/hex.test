@@ -1,0 +1,3 @@
+extract \
+  --extractors 'ExtractorHTML' \
+  --value "&#x10FFFF;"

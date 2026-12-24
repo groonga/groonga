@@ -1,0 +1,3 @@
+extract \
+  --extractors 'ExtractorHTML' \
+  --value "&#99999999999999999999;"

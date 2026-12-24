@@ -1,0 +1,2 @@
+extract   --extractors 'ExtractorHTML'   --value "&#x110000;"
+[[0,0.0,0.0],{"extracted":"�"}]

@@ -6139,28 +6139,17 @@ html_normalize(grn_ctx *ctx, grn_string *string, html_options *options)
           bool valid = false;
           size_t normalized_length_before = GRN_TEXT_LEN(normalized);
           if (start_char_ref[1] == '#') {
-            long code_point = -1;
-            if (start_char_ref[2] == 'x' || start_char_ref[2] == 'X') {
-              /* "&#xH...;" */
-              const char *code_point_end = NULL;
-              code_point =
-                grn_htoui(start_char_ref + 3, current, &code_point_end);
-              if (code_point_end != current) {
-                code_point = -1;
-              }
-            } else {
-              /* "&#D...;" */
-              const char *code_point_end = NULL;
-              code_point =
-                grn_atoll(start_char_ref + 2, current, &code_point_end);
-              if (code_point_end != current) {
-                code_point = -1;
-              }
-            }
-            if (code_point >= 0) {
-              valid = grn_html_expand_numeric_char_ref(ctx,
-                                                       normalized,
-                                                       (uint32_t)code_point);
+            /* "&#D...;" or "&#xH...;" */
+            const bool is_hex =
+              (start_char_ref[2] == 'x' || start_char_ref[2] == 'X');
+            const char *digits = start_char_ref + (is_hex ? 3 : 2);
+            uint32_t code_point;
+            if (grn_html_parse_numeric_char_ref(digits,
+                                                current,
+                                                is_hex,
+                                                &code_point)) {
+              valid =
+                grn_html_expand_numeric_char_ref(ctx, normalized, code_point);
             }
           } else {
             /* "&NAME;" */
