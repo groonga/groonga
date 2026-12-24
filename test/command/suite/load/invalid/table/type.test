@@ -1,0 +1,1 @@
+load --table ShortText --values '[{"_key": "Groonga"}]'
