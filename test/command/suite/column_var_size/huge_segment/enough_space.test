@@ -1,0 +1,14 @@
+#$GRN_JA_N_DATA_SEGMENTS=2065
+
+table_create Memos TABLE_HASH_KEY ShortText
+column_create Memos content COLUMN_SCALAR Text
+
+check --obj Memos.content
+
+#@timeout 100
+#@disable-logging
+#@generate-series 1 1 Memos '{"_key" => "memo", "content" => "x" * (4 * 1024 * 1024 + 1)}'
+#@enable-logging
+#@timeout default
+
+check --obj Memos.content
