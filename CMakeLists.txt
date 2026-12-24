@@ -522,6 +522,10 @@ if(GRN_C_COMPILER_GNU_LIKE)
   set(_GNU_SOURCE TRUE)
 endif()
 
+if(CMAKE_C_BYTE_ORDER STREQUAL "BIG_ENDIAN")
+  set(WORDS_BIGENDIAN TRUE)
+endif()
+
 macro(ac_check_headers header)
   string(REGEX REPLACE "[/.]" "_" output_variable_name ${header})
   string(TOUPPER "${output_variable_name}" output_variable_name)
