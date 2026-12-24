@@ -7220,30 +7220,62 @@ grn_obj_size(grn_ctx *ctx, grn_obj *obj)
 }
 
 static inline bool
+is_same_vector(grn_ctx *ctx, grn_obj *vector1, grn_obj *vector2)
+{
+  uint32_t n_elements = grn_vector_size(ctx, vector1);
+  if (n_elements != grn_vector_size(ctx, vector2)) {
+    return false;
+  }
+  uint32_t i;
+  for (i = 0; i < n_elements; i++) {
+    const char *element1;
+    float weight1;
+    grn_id domain1;
+    uint32_t length1 = grn_vector_get_element_float(ctx,
+                                                    vector1,
+                                                    i,
+                                                    &element1,
+                                                    &weight1,
+                                                    &domain1);
+    const char *element2;
+    float weight2;
+    grn_id domain2;
+    uint32_t length2 = grn_vector_get_element_float(ctx,
+                                                    vector2,
+                                                    i,
+                                                    &element2,
+                                                    &weight2,
+                                                    &domain2);
+    if (length1 != length2 || weight1 != weight2 || domain1 != domain2) {
+      return false;
+    }
+    if (length1 > 0 && memcmp(element1, element2, length1) != 0) {
+      return false;
+    }
+  }
+  return true;
+}
+
+static inline bool
 is_same_value(grn_ctx *ctx, grn_obj *value1, grn_obj *value2)
 {
-  void *v1 = GRN_BULK_HEAD(value1);
+  bool is_vector1 = (value1 && value1->header.type == GRN_VECTOR);
+  bool is_vector2 = (value2 && value2->header.type == GRN_VECTOR);
+  if (is_vector1 && is_vector2) {
+    return is_same_vector(ctx, value1, value2);
+  }
   uint32_t size1 = grn_obj_size(ctx, value1);
-  void *v2 = GRN_BULK_HEAD(value2);
   uint32_t size2 = grn_obj_size(ctx, value2);
   if (size1 != size2) {
     return false;
   }
-  if (memcmp(v1, v2, size1) != 0) {
-    return false;
+  if (is_vector1 || is_vector2) {
+    /* Empty vector and empty value are the same. */
+    return size1 == 0 &&
+           grn_vector_size(ctx, is_vector1 ? value1 : value2) == 0;
   }
-  uint32_t n_elements1 = 0;
-  if (value1 && value1->header.type == GRN_VECTOR) {
-    n_elements1 = grn_vector_size(ctx, value1);
-  }
-  uint32_t n_elements2 = 0;
-  if (value2 && value2->header.type == GRN_VECTOR) {
-    n_elements2 = grn_vector_size(ctx, value2);
-  }
-  if (n_elements1 != n_elements2) {
-    return false;
-  }
-  return true;
+  return size1 == 0 ||
+         memcmp(GRN_BULK_HEAD(value1), GRN_BULK_HEAD(value2), size1) == 0;
 }
 
 static inline bool
