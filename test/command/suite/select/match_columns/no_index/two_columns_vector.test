@@ -1,0 +1,12 @@
+table_create Memos TABLE_NO_KEY
+column_create Memos title COLUMN_SCALAR ShortText
+column_create Memos tags COLUMN_VECTOR ShortText
+
+load --table Memos
+[
+{"title": "Groonga", "tags": ["C", "search"]},
+{"title": "Rroonga", "tags": ["Ruby", "Groonga"]},
+{"title": "Ruby", "tags": ["language"]}
+]
+
+select Memos --match_columns title||tags --query Groonga

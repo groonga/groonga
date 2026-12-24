@@ -1555,6 +1555,64 @@ namespace {
     grn_obj_set_value(ctx, column, rid, result, GRN_OBJ_SET);
     return true;
   }
+
+  inline void
+  match_columns_set(grn_ctx *ctx,
+                    grn_obj *target,
+                    grn_obj *match_columns,
+                    grn_id record_id)
+  {
+    grn_obj_reinit(ctx, target, GRN_DB_VOID, 0);
+    target->header.type = GRN_PTR;
+    target->header.domain = GRN_ID_NIL;
+    GRN_PTR_SET(ctx, target, match_columns);
+    GRN_UINT32_PUT(ctx, target, record_id);
+  }
+
+  inline bool
+  is_match_columns(grn_ctx *ctx, grn_obj *target)
+  {
+    return target->header.type == GRN_PTR &&
+           GRN_BULK_VSIZE(target) == (sizeof(grn_obj *) + sizeof(grn_id)) &&
+           grn_obj_is_expr(ctx, GRN_PTR_VALUE(target));
+  }
+
+  // Matches if at least one of the match columns matches.
+  inline bool
+  exec_text_match(grn_ctx *ctx,
+                  grn_obj *target,
+                  grn_obj *query,
+                  bool (*exec)(grn_ctx *ctx, grn_obj *target, grn_obj *query))
+  {
+    if (!is_match_columns(ctx, target)) {
+      return exec(ctx, target, query);
+    }
+
+    auto match_columns = reinterpret_cast<grn_expr *>(GRN_PTR_VALUE(target));
+    auto record_id =
+      *reinterpret_cast<grn_id *>(GRN_BULK_HEAD(target) + sizeof(grn_obj *));
+    grn_obj value;
+    GRN_VOID_INIT(&value);
+    bool matched = false;
+    for (uint32_t i = 0; i < match_columns->codes_curr && !matched; i++) {
+      auto code = &(match_columns->codes[i]);
+      if (code->op != GRN_OP_GET_VALUE || !code->value) {
+        continue;
+      }
+      if (!(grn_obj_is_accessor(ctx, code->value) ||
+            grn_obj_is_data_column(ctx, code->value))) {
+        continue;
+      }
+      grn_obj_reinit_for(ctx, &value, code->value);
+      grn_obj_get_value(ctx, code->value, record_id, &value);
+      if (ctx->rc != GRN_SUCCESS) {
+        break;
+      }
+      matched = exec(ctx, &value, query);
+    }
+    GRN_OBJ_FIN(ctx, &value);
+    return matched;
+  }
 }; // namespace
 
 static inline void
@@ -2001,8 +2059,14 @@ expr_exec_internal(grn_ctx *ctx, grn_obj *expr)
             ERR(GRN_INVALID_ARGUMENT, "col resolve failed");
             return false;
           }
-          grn_obj_reinit_for(ctx, data.res, col);
-          grn_obj_get_value(ctx, col, GRN_RECORD_VALUE(rec), data.res);
+          if (grn_obj_is_expr(ctx, col)) {
+            // Match columns such as "title || content". Values are
+            // read by exec_text_match().
+            match_columns_set(ctx, data.res, col, GRN_RECORD_VALUE(rec));
+          } else {
+            grn_obj_reinit_for(ctx, data.res, col);
+            grn_obj_get_value(ctx, col, GRN_RECORD_VALUE(rec), data.res);
+          }
           data.code++;
         } while (data.code < data.ce && data.code->op == GRN_OP_GET_VALUE);
       }
@@ -2264,7 +2328,7 @@ expr_exec_internal(grn_ctx *ctx, grn_obj *expr)
         CHECK(pop1(ctx, data, y));
         CHECK(pop1(ctx, data, x));
         with_spsave(ctx, data, [&]() {
-          matched = grn_operator_exec_match(ctx, x, y);
+          matched = exec_text_match(ctx, x, y, grn_operator_exec_match);
         });
         CHECK(alloc1(ctx, data, data.res));
         grn_obj_reinit(ctx, data.res, GRN_DB_BOOL, 0);
@@ -2302,7 +2366,7 @@ expr_exec_internal(grn_ctx *ctx, grn_obj *expr)
         CHECK(pop1(ctx, data, y));
         CHECK(pop1(ctx, data, x));
         with_spsave(ctx, data, [&]() {
-          matched = grn_operator_exec_prefix(ctx, x, y);
+          matched = exec_text_match(ctx, x, y, grn_operator_exec_prefix);
         });
         CHECK(alloc1(ctx, data, data.res));
         grn_obj_reinit(ctx, data.res, GRN_DB_BOOL, 0);

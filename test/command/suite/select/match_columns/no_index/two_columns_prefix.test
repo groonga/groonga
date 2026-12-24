@@ -1,0 +1,13 @@
+table_create Memos TABLE_NO_KEY
+column_create Memos title COLUMN_SCALAR ShortText
+column_create Memos content COLUMN_SCALAR ShortText
+
+load --table Memos
+[
+{"title": "Groonga", "content": "Fast full text search"},
+{"title": "Mroonga", "content": "MySQL storage engine based on Groonga"},
+{"title": "PGroonga", "content": "PostgreSQL extension"},
+{"title": "Rroonga", "content": "Ruby bindings"}
+]
+
+select Memos --match_columns title||content --query 'post*'
