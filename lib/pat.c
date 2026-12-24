@@ -4763,7 +4763,11 @@ bitcmp(const void *s1, const void *s2, int offset, int length)
     a += bl;
     b += bl;
   }
-  mask = 0xff << (8 - (rest & 7));
+  rest &= 7;
+  if (rest == 0) {
+    return 0;
+  }
+  mask = 0xff << (8 - rest);
   return (*a & mask) - (*b & mask);
 }
 
