@@ -4646,6 +4646,19 @@ grn_pat_cursor_push(grn_ctx *ctx,
   }
 }
 
+/*
+ * Returns true if there are deleted records in [1, curr_rec].
+ *
+ * We can't use grn_pat_header::n_garbages for this. Because it's the number
+ * of reusable records and defrag clears it. Deleted records still exist after
+ * defrag.
+ */
+static inline bool
+grn_pat_have_deleted_record(grn_pat *pat)
+{
+  return pat->header->n_entries != pat->header->curr_rec;
+}
+
 static grn_id
 grn_pat_cursor_next_by_id(grn_ctx *ctx, grn_pat_cursor *c)
 {
@@ -4653,7 +4666,7 @@ grn_pat_cursor_next_by_id(grn_ctx *ctx, grn_pat_cursor *c)
   int dir = (c->obj.header.flags & GRN_CURSOR_DESCENDING) ? -1 : 1;
   while (c->curr_rec != c->tail) {
     c->curr_rec += dir;
-    if (pat->header->n_garbages) {
+    if (grn_pat_have_deleted_record(pat)) {
       uint32_t key_size;
       const void *key = _grn_pat_key(ctx, pat, c->curr_rec, &key_size);
       if (_grn_pat_get(ctx, pat, key, key_size, NULL) != c->curr_rec) {
@@ -5213,7 +5226,7 @@ grn_pat_cursor_open_by_id(grn_ctx *ctx,
       c->tail = c->curr_rec;
     }
   }
-  if (pat->header->n_garbages) {
+  if (grn_pat_have_deleted_record(pat)) {
     while (offset && c->curr_rec != c->tail) {
       uint32_t key_size;
       const void *key;
