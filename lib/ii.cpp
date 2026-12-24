@@ -5412,6 +5412,8 @@ buffer_merge_internal(grn_ctx *ctx,
     uint32_t nvchunks = 0;
     chunk_info *cinfo = NULL;
     grn_id crid = GRN_ID_NIL;
+    /* Record ID gaps of empty chunks that will be removed. */
+    grn_id dgap_keep = GRN_ID_NIL;
 
     if (!bt->tid) {
       nterms_void++;
@@ -5516,7 +5518,6 @@ buffer_merge_internal(grn_ctx *ctx,
           GRN_OBJ_FIN(ctx, &term);
           goto exit;
         }
-        grn_id dgap_keep = GRN_ID_NIL;
         for (i = 0; i < nchunks; i++) {
           GRN_B_DEC(cinfo[i].segno, chunk_data->data);
           GRN_B_DEC(cinfo[i].size, chunk_data->data);
@@ -5827,7 +5828,8 @@ buffer_merge_internal(grn_ctx *ctx,
               (cinfo || (cinfo = GRN_MALLOCN(chunk_info, nchunks + 1))) &&
               !chunk_flush(ctx, ii, &cinfo[nchunks], dcp, encsize)) {
             uint32_t i;
-            cinfo[nchunks].dgap = data.last_id.rid - crid;
+            /* We must include gaps of removed empty chunks too. */
+            cinfo[nchunks].dgap = dgap_keep + data.last_id.rid - crid;
             nvchunks++;
             dcp = dc + dc_offset;
             GRN_B_ENC(nvchunks, dcp);
@@ -8577,6 +8579,7 @@ grn_ii_cursor_open(grn_ctx *ctx,
             crid += c->cinfo[i].dgap;
             if (crid < min) {
               c->pc.rid = crid;
+              c->prev_chunk_rid = crid - c->cinfo[i].dgap;
               c->curr_chunk = i + 1;
             }
           }
@@ -8972,7 +8975,12 @@ grn_ii_cursor_next_internal(grn_ctx *ctx,
                   c->cpp = c->rdv[j].data;
                 }
               }
-              c->prev_chunk_rid = c->pc.rid;
+              if (c->curr_chunk > 0) {
+                /* We can't use c->pc.rid here. Because it may be smaller than
+                 * the max record ID computed from chunk_info::dgap when the
+                 * last postings in the chunk were deleted. */
+                c->prev_chunk_rid += c->cinfo[c->curr_chunk - 1].dgap;
+              }
               c->pc.rid = GRN_ID_NIL;
               c->pc.sid = 0;
               c->pc.rest = 0;
