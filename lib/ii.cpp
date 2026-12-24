@@ -15697,7 +15697,12 @@ grn_ii_sel(grn_ctx *ctx,
                                   "ii.select.exact.n_hits",
                                   GRN_HASH_SIZE(s));
     grn_ctx_trace_log_pop(ctx);
-    if (op == GRN_OP_OR || ctx->impl->force_match_escalation) {
+    /* Unsplit search and partial search process a query as text. So they
+     * match unrelated keys when keys of the lexicon aren't text. */
+    bool can_escalate =
+      grn_type_id_is_text_family(ctx, ii->lexicon->header.domain);
+    if (can_escalate &&
+        (op == GRN_OP_OR || ctx->impl->force_match_escalation)) {
       grn_id min = GRN_ID_NIL;
       if (((int64_t)GRN_HASH_SIZE(s) <= ctx->impl->match_escalation_threshold ||
            ctx->impl->force_match_escalation) &&
