@@ -7246,7 +7246,8 @@ is_same_vector(grn_ctx *ctx, grn_obj *vector1, grn_obj *vector2)
                                                     &element2,
                                                     &weight2,
                                                     &domain2);
-    if (length1 != length2 || weight1 != weight2 || domain1 != domain2) {
+    if (length1 != length2 || domain1 != domain2 ||
+        memcmp(&weight1, &weight2, sizeof(float)) != 0) {
       return false;
     }
     if (length1 > 0 && memcmp(element1, element2, length1) != 0) {
