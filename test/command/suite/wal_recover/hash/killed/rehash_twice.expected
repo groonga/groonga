@@ -1,0 +1,73 @@
+table_create Data TABLE_HASH_KEY UInt32
+[[0,0.0,0.0],true]
+io_flush
+[[0,0.0,0.0],true]
+delete Data --key 200
+[[0,0.0,0.0],true]
+_database_close
+[[0,0.0,0.0],true]
+_database_reopen
+[[0,0.0,0.0],true]
+select Data --filter '_key == 0 || _key == 100 || _key == 200 || _key == 15000'
+[
+  [
+    0,
+    0.0,
+    0.0
+  ],
+  [
+    [
+      [
+        3
+      ],
+      [
+        [
+          "_id",
+          "UInt32"
+        ],
+        [
+          "_key",
+          "UInt32"
+        ]
+      ],
+      [
+        1,
+        0
+      ],
+      [
+        2,
+        100
+      ],
+      [
+        151,
+        15000
+      ]
+    ]
+  ]
+]
+check --obj Data
+[
+  [
+    0,
+    0.0,
+    0.0
+  ],
+  [
+    {
+      "flags": "00008000",
+      "key_size": 4,
+      "value_size": 0,
+      "tokenizer": 0,
+      "normalizer": 0,
+      "curr_rec": 151,
+      "curr_key_normal": 0,
+      "curr_key_large": 0,
+      "idx_offset": 536870912,
+      "entry_size": 4,
+      "max_offset": 511,
+      "n_entries": 150,
+      "n_garbages": 0,
+      "lock": 0
+    }
+  ]
+]
