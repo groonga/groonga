@@ -1,0 +1,14 @@
+table_create Items TABLE_NO_KEY
+column_create Items a COLUMN_SCALAR UInt32
+column_create Items b COLUMN_SCALAR UInt32
+
+load --table Items
+[
+{"a": 1, "b": 1},
+{"a": 1, "b": 2},
+{"a": 2, "b": 1},
+{"a": 2, "b": 2},
+{"a": 3, "b": 3}
+]
+
+select Items --filter '!(a < 2 && b < 2)'

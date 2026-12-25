@@ -349,10 +349,15 @@ module Groonga
     end
 
     def build_not(context, code, i)
+      # The operand isn't in @data_list yet when it's a constant.
+      return false unless context.status == :start
+
       last_data = @data_list.last
       return false if last_data.nil?
 
-      case last_data.op
+      # "!(A && B)": We must not negate only B.
+      is_compound = LOGICAL_OPERATORS.include?(context.codes[i - 1].op)
+      case is_compound ? nil : last_data.op
       when Operator::LESS
         last_data.op = Operator::GREATER_EQUAL
         last_data.end += 1
@@ -383,17 +388,27 @@ module Groonga
             @data_list.unshift(create_all_match_data)
           end
         else
-          next_code = context.code
-          return false if next_code.nil?
+          operand_index = find_last_operand_index
+          unless context.have_next?
+            # One sequential scan is faster than set operations with
+            # sequential scans.
+            have_index = @data_list[operand_index..-1].all? do |data|
+              (data.flags & ScanInfo::Flags::POP) != 0 or
+                not data.search_indexes.empty?
+            end
+            return false unless have_index
+            put_not_all_records(operand_index, i)
+            return true
+          end
 
+          next_code = context.code
           case next_code.op
           when Operator::AND
             context.code_op = Operator::AND_NOT
           when Operator::AND_NOT
             context.code_op = Operator::AND
           when Operator::OR
-            @data_list[-1, 0] = create_all_match_data
-            put_logical_op(Operator::AND_NOT, i, 1)
+            put_not_all_records(operand_index, i)
           else
             return false
           end
@@ -401,6 +416,31 @@ module Groonga
       end
 
       true
+    end
+
+    # Put "all_records() &! OPERAND" for "!OPERAND".
+    def put_not_all_records(operand_index, start)
+      @data_list.insert(operand_index, create_all_match_data)
+      put_logical_op(Operator::AND_NOT, start, 1)
+    end
+
+    # Find the index of the first data of the last operand. The last
+    # operand has multiple data when it's a compound condition such as
+    # "(A && B)".
+    def find_last_operand_index
+      n_operands = 1
+      i = @data_list.size - 1
+      while i > 0
+        flags = @data_list[i].flags
+        if (flags & ScanInfo::Flags::POP) != 0
+          n_operands += 1
+        elsif (flags & ScanInfo::Flags::PUSH) != 0
+          n_operands -= 1
+          break if n_operands == 0
+        end
+        i -= 1
+      end
+      i
     end
 
     def optimize

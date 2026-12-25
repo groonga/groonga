@@ -3096,6 +3096,50 @@ scan_info_build_match(grn_ctx *ctx,
   }
 }
 
+/* Find the first scan_info of the last operand. The last operand has
+ * multiple scan_infos when it's a compound condition such as "(A && B)". */
+static int
+grn_scan_info_find_last_operand(grn_ctx *ctx, scan_info **sis, int n_sis)
+{
+  int n_operands = 1;
+  int i;
+  for (i = n_sis - 1; i > 0; i--) {
+    scan_info *si = sis[i];
+    if (si->flags & SCAN_POP) {
+      n_operands++;
+    } else if (si->flags & SCAN_PUSH) {
+      n_operands--;
+      if (n_operands == 0) {
+        break;
+      }
+    }
+  }
+  return i;
+}
+
+/* Build "all_records() &! OPERAND" for "!OPERAND". */
+static bool
+grn_scan_info_build_full_not_all_records(
+  grn_ctx *ctx, scan_info **sis, int *n_sis, int operand_i, int start)
+{
+  scan_info *all_records_si = NULL;
+  SI_ALLOC_RAW(all_records_si, 0);
+  if (!all_records_si) {
+    return false;
+  }
+  all_records_si->op = GRN_OP_CALL;
+  grn_scan_info_push_arg(ctx,
+                         all_records_si,
+                         grn_ctx_get(ctx, "all_records", -1));
+  grn_memmove(&sis[operand_i + 1],
+              &sis[operand_i],
+              sizeof(scan_info *) * (*n_sis - operand_i));
+  sis[operand_i] = all_records_si;
+  (*n_sis)++;
+  put_logical_op(ctx, sis, n_sis, GRN_OP_AND_NOT, start, 1.0);
+  return true;
+}
+
 static bool
 grn_scan_info_build_full_not(grn_ctx *ctx,
                              scan_info **sis,
@@ -3106,13 +3150,25 @@ grn_scan_info_build_full_not(grn_ctx *ctx,
                              grn_operator *next_code_op)
 {
   scan_info *last_si;
+  bool is_compound = false;
 
   if (*i == 0) {
     return true;
   }
 
   last_si = sis[*i - 1];
-  switch (last_si->op) {
+  switch ((code - 1)->op) {
+  case GRN_OP_AND:
+  case GRN_OP_OR:
+  case GRN_OP_AND_NOT:
+  case GRN_OP_ADJUST:
+    /* "!(A && B)": We must not negate only B. */
+    is_compound = true;
+    break;
+  default:
+    break;
+  }
+  switch (is_compound ? GRN_OP_NOP : last_si->op) {
   case GRN_OP_LESS:
     last_si->op = GRN_OP_GREATER_EQUAL;
     last_si->end++;
@@ -3160,9 +3216,23 @@ grn_scan_info_build_full_not(grn_ctx *ctx,
       }
     } else {
       grn_expr_code *next_code = code + 1;
+      int operand_i = grn_scan_info_find_last_operand(ctx, sis, *i);
 
       if (next_code >= code_end) {
-        return false;
+        int j;
+        for (j = operand_i; j < *i; j++) {
+          if (!(sis[j]->flags & SCAN_POP) &&
+              GRN_BULK_VSIZE(&(sis[j]->index)) == 0) {
+            /* One sequential scan is faster than set operations with
+             * sequential scans. */
+            return false;
+          }
+        }
+        return grn_scan_info_build_full_not_all_records(ctx,
+                                                        sis,
+                                                        i,
+                                                        operand_i,
+                                                        code - codes);
       }
 
       switch (next_code->op) {
@@ -3173,22 +3243,11 @@ grn_scan_info_build_full_not(grn_ctx *ctx,
         *next_code_op = GRN_OP_AND;
         break;
       case GRN_OP_OR:
-        {
-          scan_info *all_records_si = NULL;
-          SI_ALLOC_RAW(all_records_si, 0);
-          if (!all_records_si) {
-            return false;
-          }
-          all_records_si->op = GRN_OP_CALL;
-          grn_scan_info_push_arg(ctx,
-                                 all_records_si,
-                                 grn_ctx_get(ctx, "all_records", -1));
-          sis[*i] = sis[*i - 1];
-          sis[*i - 1] = all_records_si;
-          (*i)++;
-          put_logical_op(ctx, sis, i, GRN_OP_AND_NOT, code - codes, 1.0);
-        }
-        break;
+        return grn_scan_info_build_full_not_all_records(ctx,
+                                                        sis,
+                                                        i,
+                                                        operand_i,
+                                                        code - codes);
       default:
         return false;
         break;
@@ -3659,15 +3718,22 @@ grn_scan_info_build_full(
       break;
     case GRN_OP_NOT:
       {
-        bool valid = grn_scan_info_build_full_not(ctx,
-                                                  sis,
-                                                  &i,
-                                                  e->codes,
-                                                  c,
-                                                  ce,
-                                                  &next_code_op);
+        /* The operand isn't in sis yet when it's a constant. */
+        bool valid = (stat == SCAN_START);
+        if (valid) {
+          valid = grn_scan_info_build_full_not(ctx,
+                                               sis,
+                                               &i,
+                                               e->codes,
+                                               c,
+                                               ce,
+                                               &next_code_op);
+        }
         if (!valid) {
           int j;
+          if (si) {
+            SI_FREE(si);
+          }
           for (j = 0; j < i; j++) {
             SI_FREE(sis[j]);
           }
