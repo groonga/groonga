@@ -1,3 +1,6 @@
+# This uses large data. HTTP is slow for it.
+#@require-interface stdio
+
 # "Terms.memos_content" has chunks because it's built by offline index
 # construction. The last postings in the chunks are removed by updates.
 #
