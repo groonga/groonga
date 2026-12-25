@@ -73,6 +73,15 @@ grn_request_canceler_register(grn_ctx *ctx,
     if (id) {
       grn_request_canceler_entry *entry = value;
       entry->ctx = ctx;
+    } else {
+      /* This context is shared by all requests. We must not keep the error.
+       * Otherwise, all requests can't be canceled after this. */
+      GRN_LOG(ctx,
+              GRN_LOG_WARNING,
+              "[request-canceler] failed to register a request: size:<%u>: %s",
+              size,
+              grn_the_request_canceler_ctx.errbuf);
+      ERRCLR(&grn_the_request_canceler_ctx);
     }
   }
   MUTEX_UNLOCK(grn_the_request_canceler->mutex);
