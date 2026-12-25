@@ -1,3 +1,6 @@
+# This uses large data. HTTP is slow for it.
+#@require-interface stdio
+
 #@require-feature lz4
 plugin_register functions/string
 
