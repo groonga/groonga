@@ -1,0 +1,35 @@
+# This uses large data. HTTP is slow for it.
+#@require-interface stdio
+
+# "Terms.memos_content" has chunks because it's built by offline index
+# construction. The last postings in the chunks are removed by updates.
+#
+# All 50 records must be matched: the last 10 records of the initial records and
+# 40 added records.
+
+table_create Memos TABLE_HASH_KEY UInt32
+column_create Memos content COLUMN_SCALAR LongText
+
+#@disable-logging
+#@generate-series 1 50 Memos '{"_key" => i, "content" => Random.new(i).then {|r| Array.new(10_000) {"w#{r.rand(5)}"}.join(" ")}}'
+#@enable-logging
+
+table_create Terms TABLE_PAT_KEY ShortText --default_tokenizer TokenDelimit
+column_create Terms memos_content COLUMN_INDEX|WITH_POSITION Memos content
+
+# Make old records short and add new records alternately.
+#@disable-logging
+#@generate-series 1 80 Memos 'i.odd? ? {"_key" => (i + 1) / 2, "content" => "w#{Random.new((i + 1) / 2 + 1200).rand(5)}"} : {"_key" => 50 + i / 2, "content" => Random.new(50 + i / 2).then {|r| Array.new(10_000) {"w#{r.rand(5)}"}.join(" ")}}'
+#@enable-logging
+
+select Memos \
+  --match_columns content \
+  --query '"w1 w2"' \
+  --output_columns _key \
+  --limit 0
+
+select Memos \
+  --match_columns content \
+  --query '"w2 w1"' \
+  --output_columns _key \
+  --limit 0
