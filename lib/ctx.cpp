@@ -1873,6 +1873,41 @@ command_proc_p(grn_obj *expr)
           ((grn_proc *)expr)->type == GRN_PROC_COMMAND);
 }
 
+static bool
+grn_ctx_register_request(grn_ctx *ctx,
+                         grn_obj *request_id,
+                         double request_timeout)
+{
+  if (request_timeout > 0 && GRN_TEXT_LEN(request_id) == 0) {
+    grn_text_printf(ctx, request_id, "%p", ctx);
+  }
+  if (GRN_TEXT_LEN(request_id) == 0) {
+    return true;
+  }
+  if (GRN_TEXT_LEN(request_id) > GRN_TABLE_MAX_KEY_SIZE) {
+    ERR(GRN_INVALID_ARGUMENT,
+        "[ctx][request-id] too long request ID: max:<%d> size:<%" GRN_FMT_SIZE
+        ">",
+        GRN_TABLE_MAX_KEY_SIZE,
+        GRN_TEXT_LEN(request_id));
+    return false;
+  }
+  GRN_TEXT_SET(ctx,
+               &ctx->impl->current_request_id,
+               GRN_TEXT_VALUE(request_id),
+               GRN_TEXT_LEN(request_id));
+  grn_request_canceler_register(ctx,
+                                GRN_TEXT_VALUE(request_id),
+                                (unsigned int)GRN_TEXT_LEN(request_id));
+  if (request_timeout > 0.0) {
+    ctx->impl->current_request_timer_id =
+      grn_request_timer_register(GRN_TEXT_VALUE(request_id),
+                                 (unsigned int)GRN_TEXT_LEN(request_id),
+                                 request_timeout);
+  }
+  return true;
+}
+
 grn_obj *
 grn_ctx_qe_exec_uri(grn_ctx *ctx, const char *path, uint32_t path_len)
 {
@@ -1961,23 +1996,10 @@ grn_ctx_qe_exec_uri(grn_ctx *ctx, const char *path, uint32_t path_len)
           p = grn_text_cgidec(ctx, val, p, e, HTTP_QUERY_PAIRS_DELIMITERS);
         }
       }
-      if (request_timeout > 0 && GRN_TEXT_LEN(&request_id) == 0) {
-        grn_text_printf(ctx, &request_id, "%p", ctx);
-      }
-      if (GRN_TEXT_LEN(&request_id) > 0) {
-        GRN_TEXT_SET(ctx,
-                     &ctx->impl->current_request_id,
-                     GRN_TEXT_VALUE(&request_id),
-                     GRN_TEXT_LEN(&request_id));
-        grn_request_canceler_register(ctx,
-                                      GRN_TEXT_VALUE(&request_id),
-                                      (unsigned int)GRN_TEXT_LEN(&request_id));
-        if (request_timeout > 0.0) {
-          ctx->impl->current_request_timer_id =
-            grn_request_timer_register(GRN_TEXT_VALUE(&request_id),
-                                       (unsigned int)GRN_TEXT_LEN(&request_id),
-                                       request_timeout);
-        }
+      if (!grn_ctx_register_request(ctx, &request_id, request_timeout)) {
+        expr = NULL;
+        ctx->impl->curr_expr = NULL;
+        goto exit;
       }
       ctx->impl->curr_expr = expr;
       grn_expr_exec(ctx, expr, 0);
@@ -2101,23 +2123,10 @@ grn_ctx_qe_exec(grn_ctx *ctx, const char *str, uint32_t str_len)
       break;
     }
   }
-  if (request_timeout > 0 && GRN_TEXT_LEN(&request_id) == 0) {
-    grn_text_printf(ctx, &request_id, "%p", ctx);
-  }
-  if (GRN_TEXT_LEN(&request_id) > 0) {
-    GRN_TEXT_SET(ctx,
-                 &ctx->impl->current_request_id,
-                 GRN_TEXT_VALUE(&request_id),
-                 GRN_TEXT_LEN(&request_id));
-    grn_request_canceler_register(ctx,
-                                  GRN_TEXT_VALUE(&request_id),
-                                  (unsigned int)GRN_TEXT_LEN(&request_id));
-    if (request_timeout > 0.0) {
-      ctx->impl->current_request_timer_id =
-        grn_request_timer_register(GRN_TEXT_VALUE(&request_id),
-                                   (unsigned int)GRN_TEXT_LEN(&request_id),
-                                   request_timeout);
-    }
+  if (!grn_ctx_register_request(ctx, &request_id, request_timeout)) {
+    expr = NULL;
+    ctx->impl->curr_expr = NULL;
+    goto exit;
   }
   ctx->impl->curr_expr = expr;
   if (expr && command_proc_p(expr)) {
