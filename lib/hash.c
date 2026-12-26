@@ -2933,16 +2933,11 @@ grn_hash_calculate_step(uint32_t hash_value)
   return (hash_value >> 2) | 0x1010101;
 }
 
-static grn_rc
-grn_hash_rehash(grn_ctx *ctx, grn_hash *hash, uint32_t expected_n_entries)
+/* Returns 0 when expected_n_entries is too large. */
+static uint32_t
+grn_hash_calculate_index_size(uint32_t n_entries, uint32_t expected_n_entries)
 {
-  grn_id *new_index = NULL;
-  uint32_t new_index_size = INITIAL_INDEX_SIZE;
-  grn_id *src_ptr = NULL, *dest_ptr = NULL;
-  uint32_t src_offset = 0, dest_offset = 0;
-  const uint32_t n_entries = *hash->n_entries;
-  const uint32_t max_offset = *hash->max_offset;
-
+  uint32_t index_size = INITIAL_INDEX_SIZE;
   if (expected_n_entries == 0) {
     expected_n_entries = n_entries * 2;
     if (expected_n_entries >= grn_hash_max_index_size) {
@@ -2950,10 +2945,48 @@ grn_hash_rehash(grn_ctx *ctx, grn_hash *hash, uint32_t expected_n_entries)
     }
   }
   if (expected_n_entries >= grn_hash_max_index_size) {
-    return GRN_NO_MEMORY_AVAILABLE;
+    return 0;
   }
-  while (new_index_size <= expected_n_entries) {
-    new_index_size *= 2;
+  while (index_size <= expected_n_entries) {
+    index_size *= 2;
+  }
+  return index_size;
+}
+
+static grn_rc
+grn_io_hash_clear_index(grn_ctx *ctx,
+                        grn_hash *hash,
+                        uint32_t offset,
+                        uint32_t index_size)
+{
+  uint32_t i;
+  for (i = 0; i < index_size; i += (IDX_MASK_IN_A_SEGMENT + 1)) {
+    /*
+     * The following grn_io_hash_idx_at() allocates memory for a new segment
+     * and returns a pointer to the new segment. It's actually bad manners
+     * but faster than calling grn_io_hash_idx_at() for each element.
+     */
+    grn_id *index = grn_io_hash_idx_at(ctx, hash, i + offset);
+    if (!index) {
+      return GRN_NO_MEMORY_AVAILABLE;
+    }
+    memset(index, 0, GRN_HASH_SEGMENT_SIZE);
+  }
+  return GRN_SUCCESS;
+}
+
+static grn_rc
+grn_hash_rehash(grn_ctx *ctx, grn_hash *hash, uint32_t expected_n_entries)
+{
+  grn_id *new_index = NULL;
+  grn_id *src_ptr = NULL, *dest_ptr = NULL;
+  uint32_t src_offset = 0, dest_offset = 0;
+  const uint32_t n_entries = *hash->n_entries;
+  const uint32_t max_offset = *hash->max_offset;
+  const uint32_t new_index_size =
+    grn_hash_calculate_index_size(n_entries, expected_n_entries);
+  if (new_index_size == 0) {
+    return GRN_NO_MEMORY_AVAILABLE;
   }
 
   {
@@ -3045,20 +3078,11 @@ grn_hash_rehash(grn_ctx *ctx, grn_hash *hash, uint32_t expected_n_entries)
    */
   if (grn_hash_is_io_hash(hash)) {
     /* 1. Prepare new large space: Clear an unused space. */
-    uint32_t i;
     src_offset = hash->header.common->idx_offset;
     dest_offset = grn_hash_max_index_size - src_offset;
-    for (i = 0; i < new_index_size; i += (IDX_MASK_IN_A_SEGMENT + 1)) {
-      /*
-       * The following grn_io_hash_idx_at() allocates memory for a new segment
-       * and returns a pointer to the new segment. It's actually bad manners
-       * but faster than calling grn_io_hash_idx_at() for each element.
-       */
-      dest_ptr = grn_io_hash_idx_at(ctx, hash, i + dest_offset);
-      if (!dest_ptr) {
-        return GRN_NO_MEMORY_AVAILABLE;
-      }
-      memset(dest_ptr, 0, GRN_HASH_SEGMENT_SIZE);
+    grn_rc rc = grn_io_hash_clear_index(ctx, hash, dest_offset, new_index_size);
+    if (rc != GRN_SUCCESS) {
+      return rc;
     }
   } else {
     /* 1. Prepare new large space: Allocate a new space. */
@@ -5646,6 +5670,72 @@ grn_hash_max_total_key_size(grn_ctx *ctx, grn_hash *hash)
   }
 }
 
+/*
+ * Build the index from entries without using the current index.
+ *
+ * We can't replay a rehash in recovery. If only the process was killed,
+ * all changes by the process are kept because we use shared memory
+ * mapping. So the current index may be an index after the rehash and the
+ * old index may be already overwritten by the next rehash. We can't know
+ * which state the current index is in. But we can always build the index
+ * from entries because other events in WAL restore entries.
+ */
+static grn_rc
+grn_io_hash_rebuild_index(grn_ctx *ctx,
+                          grn_hash *hash,
+                          uint32_t index_size,
+                          grn_id partial_record_id)
+{
+  const uint32_t dest_offset =
+    grn_hash_max_index_size - hash->header.common->idx_offset;
+  while (index_size <= *(hash->n_entries) &&
+         index_size < grn_hash_max_index_size) {
+    index_size *= 2;
+  }
+  grn_rc rc = grn_io_hash_clear_index(ctx, hash, dest_offset, index_size);
+  if (rc != GRN_SUCCESS) {
+    return rc;
+  }
+
+  const uint32_t max_offset = index_size - 1;
+  const grn_id max_id = hash->header.common->curr_rec;
+  uint32_t n_entries = 0;
+  grn_id id;
+  for (id = 1; id <= max_id; id++) {
+    /* The partial record is needed because it's deleted by the caller. */
+    if (id != partial_record_id && !grn_hash_bitmap_at(ctx, hash, id)) {
+      continue;
+    }
+    if (n_entries == max_offset) {
+      return GRN_FILE_CORRUPT;
+    }
+    grn_hash_entry *entry = grn_io_hash_entry_at(ctx, hash, id, GRN_TABLE_ADD);
+    if (!entry) {
+      return GRN_NO_MEMORY_AVAILABLE;
+    }
+    uint32_t i = entry->hash_value;
+    const uint32_t step = grn_hash_calculate_step(i);
+    while (true) {
+      grn_id *index =
+        grn_io_hash_idx_at(ctx, hash, (i & max_offset) + dest_offset);
+      if (!index) {
+        return GRN_NO_MEMORY_AVAILABLE;
+      }
+      if (*index == GRN_ID_NIL) {
+        *index = id;
+        break;
+      }
+      i += step;
+    }
+    n_entries++;
+  }
+  *(hash->n_entries) = n_entries;
+  *(hash->n_garbages) = 0;
+  *(hash->max_offset) = max_offset;
+  hash->header.common->idx_offset = dest_offset;
+  return GRN_SUCCESS;
+}
+
 grn_rc
 grn_hash_wal_recover(grn_ctx *ctx, grn_hash *hash)
 {
@@ -5668,6 +5758,7 @@ grn_hash_wal_recover(grn_ctx *ctx, grn_hash *hash)
 
   if (reader) {
     grn_id partial_record_id = GRN_ID_NIL;
+    uint32_t rebuild_index_size = 0;
     while (true) {
       grn_wal_reader_entry entry = {0};
       grn_rc rc = grn_wal_reader_read_entry(ctx, reader, &entry);
@@ -5688,7 +5779,14 @@ grn_hash_wal_recover(grn_ctx *ctx, grn_hash *hash)
             break;
           }
           *(hash->n_entries) = entry.n_entries;
-          if (grn_io_hash_add_entry(ctx, hash, entry.record_id, index, tag)) {
+          grn_hash_entry *hash_entry =
+            grn_io_hash_add_entry(ctx, hash, entry.record_id, index, tag);
+          if (hash_entry) {
+            /* The entry may already have a key when only the process was
+             * killed. If we don't clear it, the key is processed as a
+             * reused key and the current key offset isn't advanced. Then
+             * the next new key overwrites the key. */
+            memset(hash_entry, 0, hash->header.common->entry_size);
             partial_record_id = entry.record_id;
           }
         }
@@ -5818,9 +5916,10 @@ grn_hash_wal_recover(grn_ctx *ctx, grn_hash *hash)
         }
         break;
       case GRN_WAL_EVENT_REHASH:
-        *(hash->n_entries) = entry.n_entries;
-        *(hash->max_offset) = entry.max_offset;
-        grn_hash_rehash(ctx, hash, entry.expected_n_entries);
+        /* The index is rebuilt after all events are processed. */
+        rebuild_index_size =
+          grn_hash_calculate_index_size(entry.n_entries,
+                                        entry.expected_n_entries);
         break;
       case GRN_WAL_EVENT_SET_VALUE:
         {
@@ -5868,6 +5967,21 @@ grn_hash_wal_recover(grn_ctx *ctx, grn_hash *hash)
       need_flush = true;
     }
     grn_wal_reader_close(ctx, reader);
+
+    if (rebuild_index_size > 0 && ctx->rc == GRN_SUCCESS) {
+      grn_rc rc = grn_io_hash_rebuild_index(ctx,
+                                            hash,
+                                            rebuild_index_size,
+                                            partial_record_id);
+      if (rc != GRN_SUCCESS) {
+        grn_obj_set_error(ctx,
+                          (grn_obj *)hash,
+                          rc,
+                          GRN_ID_NIL,
+                          tag,
+                          "failed to rebuild index");
+      }
+    }
 
     if (partial_record_id != GRN_ID_NIL) {
       grn_obj_log(ctx,
