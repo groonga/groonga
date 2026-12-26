@@ -1,0 +1,20 @@
+table_create Users TABLE_HASH_KEY ShortText
+column_create Users name COLUMN_SCALAR ShortText
+
+table_create Memos TABLE_HASH_KEY ShortText
+column_create Memos user COLUMN_SCALAR Users
+
+load --table Users
+[
+{"_key": "alice", "name": "Alice Groonga"},
+{"_key": "bob", "name": "Bob"}
+]
+
+load --table Memos
+[
+{"_key": "Groonga", "user": "bob"},
+{"_key": "Mroonga", "user": "alice"},
+{"_key": "Rroonga", "user": "bob"}
+]
+
+select Memos --match_columns _key||user.name --query Groonga
