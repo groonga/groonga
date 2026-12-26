@@ -415,7 +415,8 @@ module Groonga
           optimized_data_list << data
           next
         end
-        if range_operations?(data, next_data)
+        if mergeable?(data, optimized_data_list.empty?) and
+            range_operations?(data, next_data)
           between_data = create_between_data(data, next_data)
           optimized_data_list << between_data
           i += 1
@@ -465,6 +466,18 @@ module Groonga
       end
       sorted_data_list.first.logical_op = start_logical_op
       data_list[range] = sorted_data_list
+    end
+
+    # Whether data and its next AND data can be merged to one data or not.
+    #
+    # Data are evaluated from left to right. So "(X || A) && B" is
+    # processed as "X", "|| A" and "&& B". If we merge "A" and "B" in the
+    # case, it's processed as "X || (A && B)". We can merge them only when
+    # data is the first data of a group or is also an AND data.
+    def mergeable?(data, is_first)
+      return true if is_first
+      return true if (data.flags & ScanInfo::Flags::PUSH) != 0
+      data.logical_op == Operator::AND
     end
 
     def range_operations?(data, next_data)

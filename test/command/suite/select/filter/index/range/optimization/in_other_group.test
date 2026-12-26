@@ -1,0 +1,24 @@
+table_create Items TABLE_HASH_KEY ShortText
+column_create Items category COLUMN_SCALAR ShortText
+column_create Items price COLUMN_SCALAR UInt32
+
+table_create Prices TABLE_PAT_KEY UInt32
+column_create Prices items_price COLUMN_INDEX Items price
+
+load --table Items
+[
+{"_key": "Old book", "category": "book", "price": 50},
+{"_key": "New book", "category": "book", "price": 2000},
+{"_key": "Old pen", "category": "pen", "price": 50},
+{"_key": "New pen", "category": "pen", "price": 300},
+{"_key": "Gold pen", "category": "pen", "price": 9000}
+]
+
+select Items \
+  --filter '(category == "book" || price <= 500) && price >= 100'
+
+select Items \
+  --filter 'price >= 100 && (category == "book" || price <= 500)'
+
+select Items \
+  --filter '(category == "pen" &! price <= 100) && price >= 40'
