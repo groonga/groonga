@@ -1894,6 +1894,16 @@ grn_load_internal(grn_ctx *ctx, grn_load_input *input)
       loader->stat = GRN_LOADER_END;
       return;
     }
+    if (!grn_obj_is_table(ctx, loader->table)) {
+      ERR(GRN_INVALID_ARGUMENT,
+          "not a table: <%.*s>",
+          (int)(input->table.length),
+          input->table.value);
+      grn_obj_unref(ctx, loader->table);
+      loader->table = NULL;
+      loader->stat = GRN_LOADER_END;
+      return;
+    }
     if (input->columns.length > 0) {
       grn_rc rc =
         grn_loader_parse_columns(ctx,

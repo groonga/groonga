@@ -1,0 +1,3 @@
+load --table select --values '[{"_key": "Groonga"}]'
+[[[-22,0.0,0.0],"not a table: <select>"],0]
+#|e| not a table: <select>
