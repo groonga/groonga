@@ -1,0 +1,21 @@
+# This uses large data. HTTP is slow for it.
+#@require-interface stdio
+
+#@require-feature lz4
+plugin_register functions/string
+
+table_create Memos TABLE_HASH_KEY UInt32
+column_create Memos content COLUMN_SCALAR|COMPRESS_LZ4 LongText
+
+# Each compressed content must be larger than 64KiB to use sequential segments.
+#@disable-logging
+#@generate-series 1 60 Memos '{"_key" => i, "content" => Random.new(i).bytes(100_000).unpack1("H*")}'
+#@enable-logging
+delete Memos --filter '_key % 3 != 0'
+
+defrag Memos.content
+
+select Memos \
+  --filter 'string_length(content) == 200000' \
+  --output_columns '_key, string_length(content)' \
+  --limit 2

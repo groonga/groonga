@@ -28,9 +28,63 @@ check Users
     }
   ]
 ]
+check Users.secret
+[
+  [
+    0,
+    0.0,
+    0.0
+  ],
+  {
+    "details": {
+      "segments": [
+        {
+          "id": 0,
+          "type": 3,
+          "type_name": "element info",
+          "element_info_index": 0,
+          "referred_segment": 0,
+          "valid": true
+        },
+        {
+          "id": 1,
+          "type": 1,
+          "type_name": "sequential",
+          "value": 2097160,
+          "n_elements": 2,
+          "s_elements": 2097160,
+          "n_del_elements": 1,
+          "s_del_elements": 1048576
+        },
+        {
+          "id": 2,
+          "type": 1,
+          "type_name": "sequential",
+          "value": 1048580,
+          "n_elements": 1,
+          "s_elements": 1048580,
+          "n_del_elements": 0,
+          "s_del_elements": 0
+        }
+      ],
+      "garbage_counts": {},
+      "free_elements": {}
+    },
+    "summary": {
+      "flags": "0000C000",
+      "curr seg": 2,
+      "curr pos": 1048580,
+      "max_element_size": 4096,
+      "chunk_threshold": 16,
+      "n_element_variations": 14,
+      "n_using_segments": 3,
+      "n_free_segments": 65533,
+      "valid": true
+    }
+  }
+]
 defrag Users
 [[0,0.0,0.0],true]
-#|w| segment_infos[1] = 2097160 after defrag
 check Users
 [
   [
@@ -54,4 +108,49 @@ check Users
       "n_garbages": 0
     }
   ]
+]
+check Users.secret
+[
+  [
+    0,
+    0.0,
+    0.0
+  ],
+  {
+    "details": {
+      "segments": [
+        {
+          "id": 0,
+          "type": 3,
+          "type_name": "element info",
+          "element_info_index": 0,
+          "referred_segment": 0,
+          "valid": true
+        },
+        {
+          "id": 2,
+          "type": 1,
+          "type_name": "sequential",
+          "value": 3145740,
+          "n_elements": 3,
+          "s_elements": 3145740,
+          "n_del_elements": 0,
+          "s_del_elements": 0
+        }
+      ],
+      "garbage_counts": {},
+      "free_elements": {}
+    },
+    "summary": {
+      "flags": "0000C000",
+      "curr seg": 2,
+      "curr pos": 3145740,
+      "max_element_size": 4096,
+      "chunk_threshold": 16,
+      "n_element_variations": 14,
+      "n_using_segments": 2,
+      "n_free_segments": 65534,
+      "valid": true
+    }
+  }
 ]
