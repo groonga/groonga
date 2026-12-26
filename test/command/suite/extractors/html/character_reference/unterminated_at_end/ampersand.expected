@@ -1,0 +1,2 @@
+extract   --extractors 'ExtractorHTML'   --value "Tom &"
+[[0,0.0,0.0],{"extracted":"Tom &"}]
