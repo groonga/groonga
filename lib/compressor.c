@@ -480,6 +480,23 @@ grn_compressor_compress_zstd(grn_ctx *ctx, grn_compress_data *data)
     data->compressed_value_len =
       (uint32_t)COMPRESSED_VALUE_LEN(zstd_value_len_real);
   } else {
+    /* Tell zstd the total input size. Without it, zstd can't adjust its
+     * parameters to the input size and allocates and initializes tables for
+     * an unknown size (about 3.5 MiB with the default level) for each value,
+     * even for a 256-byte value. */
+    size_t zstd_pledge_result =
+      ZSTD_CCtx_setPledgedSrcSize(zstd_cctx, input_len);
+    if (ZSTD_isError(zstd_pledge_result)) {
+      ERR(GRN_ZSTD_ERROR,
+          "%s set pledged source size: %s",
+          tag,
+          ZSTD_getErrorName(zstd_pledge_result));
+      ZSTD_freeCCtx(zstd_cctx);
+      GRN_FREE(data->compressed_value);
+      data->compressed_value = NULL;
+      return ctx->rc;
+    }
+
     ZSTD_outBuffer zstd_output = {0};
     zstd_output.dst = zstd_value;
     zstd_output.size = zstd_value_len_max;
