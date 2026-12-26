@@ -17,11 +17,134 @@ msgstr ""
 msgid "News - 16 series"
 msgstr "お知らせ - 16系"
 
-msgid "Release 16.2.0 - 2026-12-16"
-msgstr "16.2.0リリース - 2026-12-16"
+msgid "Release 16.2.1 - 2026-12-29"
+msgstr "16.2.1リリース - 2026-12-29"
+
+msgid "Upgrade notes"
+msgstr "アップグレード時の注意"
+
+msgid "This release includes a fix that isn't backward compatible on big-endian systems."
+msgstr "今回のリリースにはビッグエンディアン環境で後方互換性のない修正が含まれています。"
+
+msgid "Affected environment"
+msgstr "影響を受ける環境"
+
+msgid "Groonga built with CMake on a big-endian system."
+msgstr "ビッグエンディアン環境でCMakeを使ってビルドしたGroonga。"
+
+msgid "What you need to do"
+msgstr "必要な対応"
+
+msgid "Dump your database with the old version of Groonga before upgrading and restore it into a new database after upgrading."
+msgstr "アップグレード前に古いバージョンのGroongaでデータベースをダンプし、アップグレード後に新しいデータベースへリストアしてください。"
+
+msgid "Little-endian systems and Groonga built with Autotools aren't affected."
+msgstr "リトルエンディアン環境やAutotoolsでビルドしたGroongaは影響がないので対応の必要はありません。"
+
+msgid "See {ref}`release-16-2-1-big-endian-pat-key` for details."
+msgstr "詳細は{ref}`release-16-2-1-big-endian-pat-key`を確認してください。"
 
 msgid "Improvements"
 msgstr "改良"
+
+msgid "[{doc}`/reference/commands/check`] Added `n_free_segments` to the output for a variable size column"
+msgstr "[{doc}`/reference/commands/check`] 可変長カラムの出力に`n_free_segments`を追加"
+
+msgid "`check` reports the number of free segments of a variable size column as `n_free_segments` now."
+msgstr "`check`は可変長カラムの空きセグメント数を`n_free_segments`として出力するようになりました。"
+
+msgid "[{doc}`/install/cmake`] Added support for `GRN_WITH_UBSAN` with GCC"
+msgstr "[{doc}`/install/cmake`] GCCでの`GRN_WITH_UBSAN`をサポート"
+
+msgid "`GRN_WITH_UBSAN=ON` was available only with Clang."
+msgstr "`GRN_WITH_UBSAN=ON`はClangでしか使えませんでした。"
+
+msgid "Patch by YOLOW92."
+msgstr "YOLOW92さんのパッチ。"
+
+msgid "[GH-3097](https://github.com/groonga/groonga/pull/3097)"
+msgstr ""
+
+msgid "Fixes"
+msgstr "修正"
+
+msgid "[CMake] Fixed a bug that range searches against fixed size keys of a `TABLE_PAT_KEY` table returned wrong records on big-endian systems"
+msgstr "[CMake] ビッグエンディアン環境で`TABLE_PAT_KEY`テーブルの固定長キーに対する範囲検索が誤ったレコードを返す問題を修正"
+
+msgid "This happened only with Groonga built with CMake on a big-endian system. Little-endian systems and Groonga built with Autotools aren't affected."
+msgstr "この問題はビッグエンディアン環境でCMakeを使ってビルドしたGroongaでのみ発生していました。リトルエンディアン環境やAutotoolsでビルドしたGroongaでは発生しません。"
+
+msgid "Fixed size keys were stored in reversed byte order. So the key order was wrong and range searches might return wrong records."
+msgstr "固定長キーが逆のバイトオーダーで格納されていました。そのためキーの並びが正しくなく、範囲検索の結果、誤ったレコードを返す場合がありました。"
+
+msgid "`TABLE_PAT_KEY` tables with the following key types are affected:"
+msgstr "`TABLE_PAT_KEY`テーブルでキーの型が次の場合に影響を受けます。"
+
+msgid "`Int16`, `Int32` and `Int64`"
+msgstr "`Int16`、`Int32`、`Int64`"
+
+msgid "`UInt16`, `UInt32` and `UInt64`"
+msgstr "`UInt16`、`UInt32`、`UInt64`"
+
+msgid "`Float32` and `Float`"
+msgstr "`Float32`、`Float`"
+
+msgid "`Time`"
+msgstr ""
+
+msgid "`TokyoGeoPoint` and `WGS84GeoPoint`"
+msgstr "`TokyoGeoPoint`、`WGS84GeoPoint`"
+
+msgid "Reference types (references to other tables)"
+msgstr "参照型（他のテーブルへの参照）"
+
+msgid "Indexes that use these tables as their lexicons are also affected."
+msgstr "これに該当するテーブルを語彙表として使っているインデックスも影響を受けます。"
+
+msgid "If you have an affected database, you need to recreate it. Keys in an existing database are still stored in reversed byte order and Groonga 16.2.1 or later doesn't read them correctly. Exact match searches may return wrong records, and updates or deletions by key may change unintended records."
+msgstr "影響を受けるデータベースは作り直す必要があります。既存のデータベースのキーは逆のバイトオーダーで格納されたままなので、Groonga 16.2.1以降では正しく読めません。完全一致検索が誤ったレコードを返したり、キーを指定した更新や削除が意図しないレコードを変更したりする可能性があります。"
+
+msgid "Dump the database by {doc}`/reference/commands/dump` with the old version of Groonga before upgrading and restore it into a new database after upgrading. {doc}`/reference/commands/reindex` doesn't fix keys of existing tables."
+msgstr "アップグレード前に古いバージョンのGroongaで{doc}`/reference/commands/dump`を使ってデータベースをダンプし、アップグレード後に新しいデータベースへリストアしてください。{doc}`/reference/commands/reindex`では既存のテーブルのキーは修正されません。"
+
+msgid "Patch by Piotr Kubaj."
+msgstr "Piotr Kubajさんのパッチ。"
+
+msgid "[GH-3214](https://github.com/groonga/groonga/pull/3214)"
+msgstr ""
+
+msgid "[{doc}`/reference/extractors/extractor_html`][{doc}`/reference/normalizers`][{doc}`/reference/functions/html_extract`] Fixed a bug that some too large numeric character references weren't converted to U+FFFD"
+msgstr "[{doc}`/reference/extractors/extractor_html`][{doc}`/reference/normalizers`][{doc}`/reference/functions/html_extract`] 大きすぎる数値文字参照の一部がU+FFFDに変換されない問題を修正"
+
+msgid "`ExtractorHTML`, `NormalizerHTML` and `html_extract()` might convert a too large numeric character reference to an unrelated character or output it as is. For example, `&#4294967361;` was converted to `A`. All numeric character references larger than U+10FFFF are converted to U+FFFD now as the HTML standard says."
+msgstr "`ExtractorHTML`、`NormalizerHTML`、`html_extract()`は大きすぎる数値文字参照を無関係な文字に変換したり、そのまま出力したりすることがありました。例えば`&#4294967361;`は`A`に変換されていました。HTMLの仕様どおりU+10FFFFより大きい数値文字参照はすべてU+FFFDに変換するように修正しました。"
+
+msgid "[GH-3091](https://github.com/groonga/groonga/pull/3091)"
+msgstr ""
+
+msgid "[{doc}`/reference/commands/load`] Fixed a bug that an invalid Base64 text was stored into a `ShortBinary`/`Binary`/`LongBinary` column without any error"
+msgstr "[{doc}`/reference/commands/load`] 不正なBase64テキストがエラーにならずに`ShortBinary`/`Binary`/`LongBinary`カラムへ格納される問題を修正"
+
+msgid "This happened with Groonga built with aklomp/base64. The CMake build uses it by default."
+msgstr "この問題はaklomp/base64を使ってビルドしたGroongaで発生していました。CMakeでのビルドではデフォルトでこれを使います。"
+
+msgid "An invalid Base64 text is an error now. For example, a Base64 text without padding such as `\"QQ\"` and a Base64 text with whitespace or line breaks are invalid."
+msgstr "現在は不正なBase64テキストはエラーになります。例えば`\"QQ\"`のようにパディングのないBase64テキストや、空白文字または改行を含むBase64テキストの場合はエラーになります。"
+
+msgid "[GH-3094](https://github.com/groonga/groonga/pull/3094)"
+msgstr ""
+
+msgid "Thanks"
+msgstr "感謝"
+
+msgid "YOLOW92"
+msgstr "YOLOW92さん"
+
+msgid "Piotr Kubaj"
+msgstr "Piotr Kubajさん"
+
+msgid "Release 16.2.0 - 2026-12-16"
+msgstr "16.2.0リリース - 2026-12-16"
 
 msgid "[{doc}`/reference/executables/groonga`] Added support for named tables and columns in an in-memory database"
 msgstr "[{doc}`/reference/executables/groonga`] インメモリデータベースで名前付きのテーブルおよびカラムをサポート"
@@ -80,9 +203,6 @@ msgstr "ライセンス情報には`Unicode-3.0`や`BSD-3-Clause`のようにバ
 msgid "We also removed an unused BSD-3-clause license paragraph from `packages/debian/copyright`. No file used it and its text wasn't the standard 3-clause BSD license text."
 msgstr "また、`packages/debian/copyright`から使われていないBSD-3-clauseライセンスの段落を削除しました。この段落はどのファイルからも参照されておらず、その文言も標準的なBSD-3-Clauseライセンスの文言とは異なっていました。"
 
-msgid "Fixes"
-msgstr "修正"
-
 msgid "[{doc}`/reference/commands/column_create`] Fixed some problems in parallel offline index construction"
 msgstr "[{doc}`/reference/commands/column_create`] 並列静的インデックス構築におけるいくつかの問題を修正"
 
@@ -122,9 +242,6 @@ msgstr "タグの開始ではない`<`に続くテキストを次の`>`まで削
 msgid "`NormalizerHTML` duplicated a character after an unterminated character reference. For example, `AT&T rocks` was normalized to `AT&T  rocks`."
 msgstr "`NormalizerHTML`で終端のない文字参照の後に文字が重複して現れていました。例えば`AT&T rocks`が`AT&T  rocks`のように正規化されていました。"
 
-msgid "Patch by YOLOW92."
-msgstr "YOLOW92さんのパッチ。"
-
 msgid "[{doc}`/reference/functions/snippet`][{doc}`/reference/functions/snippet_html`] Fixed undefined behavior"
 msgstr "[{doc}`/reference/functions/snippet`][{doc}`/reference/functions/snippet_html`] 未定義の動作を修正"
 
@@ -158,14 +275,8 @@ msgstr "レコードごとに引数が異なるとメモリーを大量に消費
 msgid "Fixed a memory leak when the total size of arguments was large, such as when there were many keywords."
 msgstr "また、キーワードが多い場合など、引数の合計サイズが大きいときにメモリーリークする問題を修正しました。"
 
-msgid "Thanks"
-msgstr "感謝"
-
 msgid "Kuniharu AKAHANE"
 msgstr "Kuniharu AKAHANEさん"
-
-msgid "YOLOW92"
-msgstr "YOLOW92さん"
 
 msgid "Release 16.1.8 - 2026-11-30"
 msgstr "16.1.8リリース - 2026-11-30"
