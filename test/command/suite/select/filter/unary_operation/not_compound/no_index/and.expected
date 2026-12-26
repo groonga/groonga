@@ -1,0 +1,64 @@
+table_create Items TABLE_NO_KEY
+[[0,0.0,0.0],true]
+column_create Items a COLUMN_SCALAR UInt32
+[[0,0.0,0.0],true]
+column_create Items b COLUMN_SCALAR UInt32
+[[0,0.0,0.0],true]
+load --table Items
+[
+{"a": 1, "b": 1},
+{"a": 1, "b": 2},
+{"a": 2, "b": 1},
+{"a": 2, "b": 2},
+{"a": 3, "b": 3}
+]
+[[0,0.0,0.0],5]
+select Items --filter '!(a < 2 && b < 2)'
+[
+  [
+    0,
+    0.0,
+    0.0
+  ],
+  [
+    [
+      [
+        4
+      ],
+      [
+        [
+          "_id",
+          "UInt32"
+        ],
+        [
+          "a",
+          "UInt32"
+        ],
+        [
+          "b",
+          "UInt32"
+        ]
+      ],
+      [
+        2,
+        1,
+        2
+      ],
+      [
+        3,
+        2,
+        1
+      ],
+      [
+        4,
+        2,
+        2
+      ],
+      [
+        5,
+        3,
+        3
+      ]
+    ]
+  ]
+]
