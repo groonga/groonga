@@ -1,0 +1,44 @@
+table_create Tags TABLE_PAT_KEY ShortText
+[[0,0.0,0.0],true]
+io_flush
+[[0,0.0,0.0],true]
+select Tags --limit 0
+[[0,0.0,0.0],[[[533],[["_id","UInt32"],["_key","ShortText"]]]]]
+select Tags --filter '_key @^ "tag"' --limit 0
+[[0,0.0,0.0],[[[200],[["_id","UInt32"],["_key","ShortText"]]]]]
+select Tags --filter '_key @^ "new"' --limit 0
+[[0,0.0,0.0],[[[333],[["_id","UInt32"],["_key","ShortText"]]]]]
+_database_close
+[[0,0.0,0.0],true]
+_database_reopen
+[[0,0.0,0.0],true]
+select Tags --limit 0
+[[0,0.0,0.0],[[[533],[["_id","UInt32"],["_key","ShortText"]]]]]
+select Tags --filter '_key @^ "tag"' --limit 0
+[[0,0.0,0.0],[[[200],[["_id","UInt32"],["_key","ShortText"]]]]]
+select Tags --filter '_key @^ "new"' --limit 0
+[[0,0.0,0.0],[[[333],[["_id","UInt32"],["_key","ShortText"]]]]]
+check --obj Tags
+[
+  [
+    0,
+    0.0,
+    0.0
+  ],
+  [
+    {
+      "flags": "0000C001",
+      "key size": 4096,
+      "value_size": 0,
+      "tokenizer": 0,
+      "normalizer": 0,
+      "n_entries": 533,
+      "curr_rec": 804,
+      "curr_key": 4534,
+      "curr_del": 211,
+      "curr_del2": 83,
+      "curr_del3": 212,
+      "n_garbages": 271
+    }
+  ]
+]

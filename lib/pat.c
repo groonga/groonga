@@ -377,6 +377,9 @@ typedef struct {
   uint32_t delete_info_phase2_index;
   uint32_t delete_info_phase3_index;
   grn_id previous_record_id;
+  uint32_t record_delete_info_index;
+  uint32_t parent_delete_info_index;
+  grn_id parent_delete_info_record_id;
 } grn_pat_wal_add_entry_data;
 
 typedef struct {
@@ -404,7 +407,18 @@ typedef struct {
   bool delete_info_phase2_index;
   bool delete_info_phase3_index;
   bool previous_record_id;
+  bool record_delete_info_index;
+  bool parent_delete_info_index;
+  bool parent_delete_info_record_id;
 } grn_pat_wal_add_entry_used;
+
+/*
+ * record_delete_info_index and parent_delete_info_index in
+ * GRN_WAL_EVENT_DELETE_ENTRY are the index in grn_pat_header::delinfos + 1.
+ * This is used when there is no related delinfo. 0 means that WAL doesn't
+ * have the information because the WAL was created by old Groonga.
+ */
+#define GRN_PAT_WAL_DELETE_INFO_INDEX_NONE (GRN_PAT_NDELINFOS + 1)
 
 static grn_rc
 grn_pat_wal_add_entry_add_entry(grn_ctx *ctx,
@@ -715,10 +729,14 @@ grn_pat_wal_add_entry_delete_info_phase2(grn_ctx *ctx,
   used->key_size = true;
   used->check = true;
   used->parent_record_id = true;
+  used->parent_record_direction = true;
+  used->grandparent_record_id = true;
   used->left_record_id = true;
   used->right_record_id = true;
   used->delete_info_phase2_index = true;
+  used->previous_record_id = true;
   uint32_t check = data->check;
+  uint32_t parent_record_direction = data->parent_record_direction;
   return grn_wal_add_entry(ctx,
                            (grn_obj *)(data->pat),
                            false,
@@ -757,6 +775,18 @@ grn_pat_wal_add_entry_delete_info_phase2(grn_ctx *ctx,
                            GRN_WAL_VALUE_UINT32,
                            data->delete_info_phase2_index,
 
+                           GRN_WAL_KEY_PARENT_RECORD_DIRECTION,
+                           GRN_WAL_VALUE_UINT32,
+                           parent_record_direction,
+
+                           GRN_WAL_KEY_GRANDPARENT_RECORD_ID,
+                           GRN_WAL_VALUE_RECORD_ID,
+                           data->grandparent_record_id,
+
+                           GRN_WAL_KEY_PREVIOUS_RECORD_ID,
+                           GRN_WAL_VALUE_RECORD_ID,
+                           data->previous_record_id,
+
                            GRN_WAL_KEY_END);
 }
 
@@ -766,6 +796,7 @@ grn_pat_wal_add_entry_delete_info_phase3(grn_ctx *ctx,
                                          grn_pat_wal_add_entry_used *used)
 {
   used->record_id = true;
+  used->key_size = true;
   used->is_shared = true;
   used->check = true;
   used->next_garbage_record_id = true;
@@ -797,6 +828,10 @@ grn_pat_wal_add_entry_delete_info_phase3(grn_ctx *ctx,
                            GRN_WAL_VALUE_UINT32,
                            data->delete_info_phase3_index,
 
+                           GRN_WAL_KEY_KEY_SIZE,
+                           GRN_WAL_VALUE_UINT32,
+                           data->key_size,
+
                            GRN_WAL_KEY_END);
 }
 
@@ -821,6 +856,9 @@ grn_pat_wal_add_entry_delete_entry(grn_ctx *ctx,
   used->delete_info_index = true;
   used->delete_info_phase1_index = true;
   used->delete_info_phase2_index = true;
+  used->record_delete_info_index = true;
+  used->parent_delete_info_index = true;
+  used->parent_delete_info_record_id = true;
   uint32_t check = data->check;
   uint32_t parent_check = data->parent_check;
   uint32_t otherside_check = data->otherside_check;
@@ -897,6 +935,18 @@ grn_pat_wal_add_entry_delete_entry(grn_ctx *ctx,
                            GRN_WAL_KEY_DELETE_INFO_PHASE2_INDEX,
                            GRN_WAL_VALUE_UINT32,
                            data->delete_info_phase2_index,
+
+                           GRN_WAL_KEY_RECORD_DELETE_INFO_INDEX,
+                           GRN_WAL_VALUE_UINT32,
+                           data->record_delete_info_index,
+
+                           GRN_WAL_KEY_PARENT_DELETE_INFO_INDEX,
+                           GRN_WAL_VALUE_UINT32,
+                           data->parent_delete_info_index,
+
+                           GRN_WAL_KEY_PARENT_DELETE_INFO_RECORD_ID,
+                           GRN_WAL_VALUE_RECORD_ID,
+                           data->parent_delete_info_record_id,
 
                            GRN_WAL_KEY_END);
 }
@@ -1111,6 +1161,24 @@ grn_pat_wal_add_entry_format_details(grn_ctx *ctx,
                     details,
                     "previous-record-id:%u ",
                     data->previous_record_id);
+  }
+  if (used->record_delete_info_index) {
+    grn_text_printf(ctx,
+                    details,
+                    "record-delete-info-index:%u ",
+                    data->record_delete_info_index);
+  }
+  if (used->parent_delete_info_index) {
+    grn_text_printf(ctx,
+                    details,
+                    "parent-delete-info-index:%u ",
+                    data->parent_delete_info_index);
+  }
+  if (used->parent_delete_info_record_id) {
+    grn_text_printf(ctx,
+                    details,
+                    "parent-delete-info-record-id:%u ",
+                    data->parent_delete_info_record_id);
   }
 }
 
@@ -1532,85 +1600,78 @@ delinfo_turn_1_post(grn_ctx *ctx, grn_pat *pat, uint32_t next_delete_info_index)
   pat->header->curr_del = next_delete_info_index;
 }
 
-static inline grn_rc
+/* Find the location in the tree that refers to di->d. */
+static inline grn_id *
+delinfo_turn_2_find_location(grn_ctx *ctx,
+                             grn_pat *pat,
+                             grn_pat_delinfo *di,
+                             pat_node_common *dn,
+                             grn_id *parent_id,
+                             pat_node_direction *direction)
+{
+  grn_id d = di->d;
+  grn_id id = GRN_ID_NIL;
+  int32_t c0 = -1, c;
+  int32_t check_max =
+    PAT_CHECK_PACK(pat_node_get_key_length(pat, dn), 0, false);
+  const uint8_t *key = pat_node_get_key(ctx, pat, dn);
+  if (!key) {
+    return NULL;
+  }
+  pat_node_common *rn;
+  PAT_AT(pat, id, rn);
+  if (!rn) {
+    return NULL;
+  }
+  grn_id *p0 = pat_node_get_right_address(pat, rn);
+  for (;;) {
+    grn_id r = *p0;
+    if (!r) {
+      break;
+    }
+    if (r == d) {
+      *parent_id = id;
+      if (p0 == pat_node_get_right_address(pat, rn)) {
+        *direction = DIRECTION_RIGHT;
+      } else {
+        *direction = DIRECTION_LEFT;
+      }
+      return p0;
+    }
+    id = r;
+    PAT_AT(pat, id, rn);
+    if (!rn) {
+      return NULL;
+    }
+    c = pat_node_get_check(pat, rn);
+    if (c <= c0 || check_max <= c) {
+      break;
+    }
+    p0 = grn_pat_next_location(ctx, pat, rn, key, c, check_max);
+    c0 = c;
+  }
+  return NULL;
+}
+
+static inline void
 delinfo_turn_2_internal(grn_ctx *ctx,
                         grn_pat *pat,
                         grn_pat_delinfo *di,
                         pat_node_common *ln,
-                        pat_node_common *dn)
+                        pat_node_common *dn,
+                        grn_id *p)
 {
-  grn_id d = di->d;
-  grn_id *p = NULL;
   pat_node_set_deleting_off(pat, ln);
   pat_node_set_deleting_off(pat, dn);
-  {
-    grn_id *p0;
-    pat_node_common *rn;
-    int32_t c0 = -1, c;
-    int32_t check_max =
-      PAT_CHECK_PACK(pat_node_get_key_length(pat, dn), 0, false);
-    const uint8_t *key = pat_node_get_key(ctx, pat, dn);
-    if (!key) {
-      return GRN_INVALID_ARGUMENT;
-    }
-    PAT_AT(pat, 0, rn);
-    p0 = pat_node_get_right_address(pat, rn);
-    for (;;) {
-      grn_id r = *p0;
-      if (!r) {
-        break;
-      }
-      if (r == d) {
-        p = p0;
-        break;
-      }
-      PAT_AT(pat, r, rn);
-      if (!rn) {
-        return GRN_FILE_CORRUPT;
-      }
-      c = pat_node_get_check(pat, rn);
-      if (c <= c0 || check_max <= c) {
-        break;
-      }
-      p0 = grn_pat_next_location(ctx, pat, rn, key, c, check_max);
-      c0 = c;
-    }
-  }
   if (p) {
     pat_node_set_check(pat, ln, pat_node_get_check(pat, dn));
     pat_node_set_right(pat, ln, pat_node_get_right(pat, dn));
     pat_node_set_left(pat, ln, pat_node_get_left(pat, dn));
     *p = di->ld;
   } else {
-    /* debug */
-    uint32_t j;
-    grn_id dd;
-    grn_pat_delinfo *ddi;
-    GRN_LOG(ctx, GRN_LOG_DEBUG, "failed to find d=%d", d);
-    for (j = (pat->header->curr_del2 + 1) & GRN_PAT_MDELINFOS;
-         j != pat->header->curr_del;
-         j = (j + 1) & GRN_PAT_MDELINFOS) {
-      ddi = &pat->header->delinfos[j];
-      if (ddi->stat != DL_PHASE1) {
-        continue;
-      }
-      PAT_AT(pat, ddi->ld, ln);
-      if (!ln) {
-        continue;
-      }
-      if (!(dd = ddi->d)) {
-        continue;
-      }
-      if (d == ddi->ld) {
-        GRN_LOG(ctx, GRN_LOG_DEBUG, "found!!!, d(%d) become ld of (%d)", d, dd);
-      }
-    }
-    /* debug */
+    GRN_LOG(ctx, GRN_LOG_DEBUG, "failed to find d=%d", di->d);
   }
   di->stat = DL_PHASE2;
-  di->d = d;
-  // grn_log("delinfo_turn_2< di->d=%d di->ld=%d", di->d, di->ld);
-  return GRN_SUCCESS;
 }
 
 static inline grn_rc
@@ -1647,14 +1708,24 @@ delinfo_turn_2(grn_ctx *ctx,
   wal_data.left_record_id = pat_node_get_left(pat, dn);
   wal_data.right_record_id = pat_node_get_right(pat, dn);
   wal_data.delete_info_phase2_index = di_index;
+  wal_data.grandparent_record_id = GRN_ID_NIL;
+  wal_data.parent_record_direction = DIRECTION_RIGHT;
+  wal_data.previous_record_id = GRN_ID_NIL;
+  grn_id *p = delinfo_turn_2_find_location(ctx,
+                                           pat,
+                                           di,
+                                           dn,
+                                           &(wal_data.grandparent_record_id),
+                                           &(wal_data.parent_record_direction));
+  if (p) {
+    wal_data.previous_record_id = d;
+  }
   if (grn_pat_wal_add_entry(ctx, &wal_data) != GRN_SUCCESS) {
     return ctx->rc;
   }
-  grn_rc rc = delinfo_turn_2_internal(ctx, pat, di, ln, dn);
-  if (rc == GRN_SUCCESS) {
-    pat->header->wal_id = wal_data.wal_id;
-  }
-  return rc;
+  delinfo_turn_2_internal(ctx, pat, di, ln, dn, p);
+  pat->header->wal_id = wal_data.wal_id;
+  return GRN_SUCCESS;
 }
 
 static inline void
@@ -1684,14 +1755,14 @@ static inline grn_rc
 delinfo_turn_3_internal(grn_ctx *ctx,
                         grn_pat *pat,
                         grn_pat_delinfo *di,
-                        pat_node_common *dn)
+                        pat_node_common *dn,
+                        uint32_t size)
 {
   if (di->shared) {
     pat_node_set_key_immediate_on(pat, dn);
   }
   di->stat = DL_EMPTY;
   //  dn->lr[1] = GRN_PAT_DELETED;
-  uint32_t size = delinfo_compute_storage_size(ctx, pat, di, dn);
   pat_node_set_left(pat, dn, pat->header->garbages[size]);
   pat->header->garbages[size] = di->d;
   return GRN_SUCCESS;
@@ -1716,13 +1787,14 @@ delinfo_turn_3(grn_ctx *ctx,
   grn_pat_wal_add_entry_data wal_data = *base_wal_data;
   wal_data.event = GRN_WAL_EVENT_DELETE_INFO_PHASE3;
   wal_data.record_id = di->d;
+  wal_data.key_size = size;
   wal_data.is_shared = di->shared;
   wal_data.next_garbage_record_id = pat->header->garbages[size];
   wal_data.delete_info_phase3_index = di_index;
   if (grn_pat_wal_add_entry(ctx, &wal_data) != GRN_SUCCESS) {
     return ctx->rc;
   }
-  grn_rc rc = delinfo_turn_3_internal(ctx, pat, di, dn);
+  grn_rc rc = delinfo_turn_3_internal(ctx, pat, di, dn, size);
   if (rc == GRN_SUCCESS) {
     pat->header->wal_id = wal_data.wal_id;
   }
@@ -3702,7 +3774,34 @@ typedef struct {
   grn_id *p0;
   uint32_t n_garbages;
   uint32_t n_entries;
+  /* The ID of node_previous. */
+  grn_id id_previous;
+  /* The related delinfos of node and node_previous. They must be collected
+   * before this deletion. We can't collect them in recovery because the
+   * current delinfos may already be changed by this or later operations. */
+  grn_pat_delinfo *ldi;
+  grn_pat_delinfo *ddi;
+  grn_id ddi_ld;
+  bool in_recovery;
 } grn_pat_del_data;
+
+static inline void
+grn_pat_del_data_collect_delinfos(grn_pat *pat, grn_pat_del_data *data)
+{
+  if (data->node == data->node_previous) {
+    /* The related delinfos aren't used in this case. */
+    return;
+  }
+  if (pat_node_is_deleting(pat, data->node)) {
+    data->ldi = delinfo_search(pat, data->id, NULL);
+  }
+  if (pat_node_is_deleting(pat, data->node_previous)) {
+    data->ddi = delinfo_search(pat, data->id_previous, NULL);
+  }
+  if (data->ddi) {
+    data->ddi_ld = data->ddi->ld;
+  }
+}
 
 static inline grn_rc
 grn_pat_del_internal(grn_ctx *ctx, grn_pat *pat, grn_pat_del_data *data)
@@ -3727,7 +3826,7 @@ grn_pat_del_internal(grn_ctx *ctx, grn_pat *pat, grn_pat_del_data *data)
       if (check0 < node_otherside_check && node_otherside_check <= check) {
         /* To keep node_otherside as an output node, its check is set to
          * zero. */
-        if (!delinfo_search(pat, otherside, NULL)) {
+        if (!data->in_recovery && !delinfo_search(pat, otherside, NULL)) {
           GRN_LOG(ctx, GRN_LOG_DEBUG, "no delinfo found %d", otherside);
         }
         pat_node_set_check(pat, node_otherside, 0);
@@ -3755,13 +3854,9 @@ grn_pat_del_internal(grn_ctx *ctx, grn_pat *pat, grn_pat_del_data *data)
     *p = GRN_ID_NIL;
   } else {
     /* The last transition (p) is not a self-loop. */
-    grn_pat_delinfo *ldi = NULL, *ddi = NULL;
-    if (pat_node_is_deleting(pat, node)) {
-      ldi = delinfo_search(pat, id, NULL);
-    }
-    if (pat_node_is_deleting(pat, node_previous)) {
-      ddi = delinfo_search(pat, *p0, NULL);
-    }
+    grn_pat_delinfo *ldi = data->ldi;
+    grn_pat_delinfo *ddi = data->ddi;
+    const grn_id id_previous = data->id_previous;
     if (ldi) {
       pat_node_set_deleting_off(pat, node);
       di->stat = DL_PHASE2;
@@ -3769,38 +3864,46 @@ grn_pat_del_internal(grn_ctx *ctx, grn_pat *pat, grn_pat_del_data *data)
         pat_node_set_deleting_off(pat, node_previous);
         ddi->stat = DL_PHASE2;
         if (ddi == ldi) {
-          if (id != ddi->ld) {
-            GRN_LOG(ctx, GRN_LOG_ERROR, "id(%u) != ddi->ld(%u)", id, ddi->ld);
+          if (id != data->ddi_ld) {
+            GRN_LOG(ctx,
+                    GRN_LOG_ERROR,
+                    "id(%u) != ddi->ld(%u)",
+                    id,
+                    data->ddi_ld);
           }
           di->d = id;
         } else {
-          ldi->ld = ddi->ld;
+          ldi->ld = data->ddi_ld;
           di->d = id;
         }
       } else {
         pat_node_set_deleting_on(pat, node_previous);
-        ldi->ld = *p0;
+        ldi->ld = id_previous;
         di->d = id;
       }
     } else {
       pat_node_set_deleting_on(pat, node);
       if (ddi) {
-        if (ddi->d != *p0) {
-          GRN_LOG(ctx, GRN_LOG_ERROR, "ddi->d(%d) != *p0(%d)", ddi->d, *p0);
+        if (!data->in_recovery && ddi->d != id_previous) {
+          GRN_LOG(ctx,
+                  GRN_LOG_ERROR,
+                  "ddi->d(%d) != *p0(%d)",
+                  ddi->d,
+                  id_previous);
         }
         pat_node_set_deleting_off(pat, node_previous);
         ddi->stat = DL_PHASE2;
         di->stat = DL_PHASE1;
-        di->ld = ddi->ld;
+        di->ld = data->ddi_ld;
         di->d = id;
       } else {
         pat_node_set_deleting_on(pat, node_previous);
         di->stat = DL_PHASE1;
-        di->ld = *p0;
+        di->ld = id_previous;
         di->d = id;
       }
     }
-    if (*p0 == otherside) {
+    if (id_previous == otherside) {
       /* The previous node (*p0) has a self-loop (node_previous ==
        * node_otherside). */
       pat_node_set_check(pat, node_otherside, 0);
@@ -3821,7 +3924,7 @@ grn_pat_del_internal(grn_ctx *ctx, grn_pat *pat, grn_pat_del_data *data)
         if (check0 < node_otherside_check && node_otherside_check <= check) {
           /* To keep node_otherside as an output node, its check is set to
            * zero. */
-          if (!delinfo_search(pat, otherside, NULL)) {
+          if (!data->in_recovery && !delinfo_search(pat, otherside, NULL)) {
             GRN_LOG(ctx, GRN_LOG_ERROR, "no delinfo found %d", otherside);
           }
           pat_node_set_check(pat, node_otherside, 0);
@@ -3965,24 +4068,6 @@ _grn_pat_del(grn_ctx *ctx,
     }
   }
 
-  wal_data.event = GRN_WAL_EVENT_DELETE_ENTRY;
-  wal_data.record_id = id;
-  wal_data.check = node_check;
-  wal_data.parent_check = node_previous_check;
-  wal_data.otherside_record_id = otherside;
-  if (node_otherside) {
-    wal_data.otherside_check = pat_node_get_check(pat, node_otherside);
-  }
-  wal_data.left_record_id = pat_node_get_left(pat, node);
-  wal_data.right_record_id = pat_node_get_right(pat, node);
-  wal_data.n_garbages = pat->header->n_garbages + 1;
-  wal_data.n_entries = pat->header->n_entries - 1;
-  wal_data.delete_info_phase1_index = pat->header->curr_del;
-  wal_data.delete_info_phase2_index = pat->header->curr_del2;
-  if (grn_pat_wal_add_entry(ctx, &wal_data) != GRN_SUCCESS) {
-    return ctx->rc;
-  }
-
   grn_pat_del_data data = {0};
   data.di = di;
   data.id = id;
@@ -3995,8 +4080,42 @@ _grn_pat_del(grn_ctx *ctx,
   data.proot = proot;
   data.p = p;
   data.p0 = p0;
-  data.n_garbages = wal_data.n_garbages;
-  data.n_entries = wal_data.n_entries;
+  data.n_garbages = pat->header->n_garbages + 1;
+  data.n_entries = pat->header->n_entries - 1;
+  data.id_previous = id0;
+  grn_pat_del_data_collect_delinfos(pat, &data);
+
+  wal_data.event = GRN_WAL_EVENT_DELETE_ENTRY;
+  wal_data.record_id = id;
+  wal_data.check = node_check;
+  wal_data.parent_check = node_previous_check;
+  wal_data.otherside_record_id = otherside;
+  if (node_otherside) {
+    wal_data.otherside_check = pat_node_get_check(pat, node_otherside);
+  }
+  wal_data.left_record_id = pat_node_get_left(pat, node);
+  wal_data.right_record_id = pat_node_get_right(pat, node);
+  wal_data.n_garbages = data.n_garbages;
+  wal_data.n_entries = data.n_entries;
+  wal_data.delete_info_phase1_index = pat->header->curr_del;
+  wal_data.delete_info_phase2_index = pat->header->curr_del2;
+  if (data.ldi) {
+    wal_data.record_delete_info_index =
+      (uint32_t)(data.ldi - pat->header->delinfos) + 1;
+  } else {
+    wal_data.record_delete_info_index = GRN_PAT_WAL_DELETE_INFO_INDEX_NONE;
+  }
+  if (data.ddi) {
+    wal_data.parent_delete_info_index =
+      (uint32_t)(data.ddi - pat->header->delinfos) + 1;
+  } else {
+    wal_data.parent_delete_info_index = GRN_PAT_WAL_DELETE_INFO_INDEX_NONE;
+  }
+  wal_data.parent_delete_info_record_id = data.ddi_ld;
+  if (grn_pat_wal_add_entry(ctx, &wal_data) != GRN_SUCCESS) {
+    return ctx->rc;
+  }
+
   grn_rc rc = grn_pat_del_internal(ctx, pat, &data);
   if (rc == GRN_SUCCESS) {
     pat->header->wal_id = wal_data.wal_id;
@@ -6641,6 +6760,11 @@ grn_pat_wal_recover_reuse_entry(grn_ctx *ctx,
     pat_node_get_child_address(pat, parent_node, entry->record_direction);
   *id_location = entry->previous_record_id;
   int32_t check_max = PAT_CHECK_PACK(entry->key.content.binary.size, 0, false);
+  /* The node may already be reused by this or later operations. */
+  pat_node_set_left(pat, node, entry->next_garbage_record_id);
+  if (pat_key_storage_size(pat, entry->key.content.binary.size) == 0) {
+    pat_node_set_key_immediate_on(pat, node);
+  }
   grn_pat_reuse_node(ctx,
                      pat,
                      node,
@@ -6708,6 +6832,7 @@ grn_pat_wal_recover_delete_info_phase1(grn_ctx *ctx,
   pat->header->curr_del = entry->delete_info_phase1_index;
   grn_pat_delinfo *di;
   uint32_t next_delete_info_index = delinfo_turn_1_pre(ctx, pat, &di);
+  di->stat = DL_EMPTY;
   di->shared = entry->is_shared;
   delinfo_turn_1_post(ctx, pat, next_delete_info_index);
 }
@@ -6749,7 +6874,33 @@ grn_pat_wal_recover_delete_info_phase2(grn_ctx *ctx,
   pat_node_set_check(pat, node, entry->check);
   pat_node_set_left(pat, node, entry->left_record_id);
   pat_node_set_right(pat, node, entry->right_record_id);
-  delinfo_turn_2_internal(ctx, pat, di, parent_node, node);
+  grn_id *location = NULL;
+  if (entry->previous_record_id == GRN_ID_NIL) {
+    grn_id grandparent_id;
+    pat_node_direction direction;
+    location = delinfo_turn_2_find_location(ctx,
+                                            pat,
+                                            di,
+                                            node,
+                                            &grandparent_id,
+                                            &direction);
+  } else {
+    pat_node_common *grandparent_node;
+    PAT_AT(pat, entry->grandparent_record_id, grandparent_node);
+    if (!grandparent_node) {
+      grn_wal_set_recover_error(ctx,
+                                GRN_NO_MEMORY_AVAILABLE,
+                                (grn_obj *)pat,
+                                entry,
+                                wal_error_tag,
+                                "failed to refer grandparent node");
+      return;
+    }
+    location = pat_node_get_child_address(pat,
+                                          grandparent_node,
+                                          entry->parent_record_direction);
+  }
+  delinfo_turn_2_internal(ctx, pat, di, parent_node, node, location);
   delinfo_turn_2_post(ctx, pat);
 }
 
@@ -6775,9 +6926,14 @@ grn_pat_wal_recover_delete_info_phase3(grn_ctx *ctx,
     return;
   }
   di->shared = entry->is_shared;
-  uint32_t size = delinfo_compute_storage_size(ctx, pat, di, node);
+  uint32_t size;
+  if (entry->key.type == GRN_WAL_READER_DATA_UINT64) {
+    size = (uint32_t)(entry->key.content.uint64);
+  } else {
+    size = delinfo_compute_storage_size(ctx, pat, di, node);
+  }
   pat->header->garbages[size] = entry->next_garbage_record_id;
-  delinfo_turn_3_internal(ctx, pat, di, node);
+  delinfo_turn_3_internal(ctx, pat, di, node, size);
   delinfo_turn_3_post(ctx, pat);
 }
 
@@ -6858,6 +7014,25 @@ grn_pat_wal_recover_delete_entry(grn_ctx *ctx,
                                        entry->parent_record_direction);
   data.n_garbages = entry->n_garbages;
   data.n_entries = entry->n_entries;
+  data.id_previous = entry->parent_record_id;
+  data.in_recovery = true;
+  if (entry->record_delete_info_index == 0) {
+    grn_pat_del_data_collect_delinfos(pat, &data);
+  } else {
+    if (entry->record_delete_info_index != GRN_PAT_WAL_DELETE_INFO_INDEX_NONE) {
+      data.ldi = &(pat->header->delinfos[entry->record_delete_info_index - 1]);
+    }
+    if (entry->parent_delete_info_index != GRN_PAT_WAL_DELETE_INFO_INDEX_NONE) {
+      data.ddi = &(pat->header->delinfos[entry->parent_delete_info_index - 1]);
+    }
+    data.ddi_ld = entry->parent_delete_info_record_id;
+    /* Restore the state just before the deletion. */
+    pat_node_set_left(pat, data.node, entry->left_record_id);
+    pat_node_set_right(pat, data.node, entry->right_record_id);
+    if (data.node_otherside) {
+      pat_node_set_check(pat, data.node_otherside, entry->otherside_check);
+    }
+  }
   grn_pat_del_internal(ctx, pat, &data);
 }
 
