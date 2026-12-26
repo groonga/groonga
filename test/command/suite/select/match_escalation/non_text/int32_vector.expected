@@ -1,0 +1,21 @@
+table_create Items TABLE_HASH_KEY ShortText
+[[0,0.0,0.0],true]
+column_create Items value COLUMN_VECTOR Int32
+[[0,0.0,0.0],true]
+table_create Values TABLE_PAT_KEY Int32
+[[0,0.0,0.0],true]
+column_create Values items_value COLUMN_INDEX Items value
+[[0,0.0,0.0],true]
+load --table Items
+[
+{"_key": "a", "value": [0]},
+{"_key": "b", "value": [128]}
+]
+[[0,0.0,0.0],2]
+load --table Items
+[
+{"_key": "a", "value": [1]}
+]
+[[0,0.0,0.0],1]
+select Items --filter 'value @ 0'
+[[0,0.0,0.0],[[[0],[["_id","UInt32"],["_key","ShortText"],["value","Int32"]]]]]
