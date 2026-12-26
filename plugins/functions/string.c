@@ -212,8 +212,16 @@ func_string_substring(grn_ctx *ctx,
     return grn_plugin_proc_alloc(ctx, user_data, target->header.domain, 0);
   }
 
-  while (from < 0) {
-    from += (int64_t)GRN_TEXT_LEN(target);
+  if (from < 0) {
+    int64_t n_chars =
+      string_n_chars(ctx, GRN_TEXT_VALUE(target), GRN_TEXT_LEN(target));
+    if (n_chars == 0) {
+      goto exit;
+    }
+    from %= n_chars;
+    if (from < 0) {
+      from += n_chars;
+    }
   }
 
   {
