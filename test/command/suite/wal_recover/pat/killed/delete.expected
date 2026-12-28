@@ -1,0 +1,45 @@
+table_create Tags TABLE_PAT_KEY ShortText
+[[0,0.0,0.0],true]
+load --table Tags
+[
+{"_key": "a"},
+{"_key": "axyz"},
+{"_key": "abc"}
+]
+[[0,0.0,0.0],3]
+io_flush
+[[0,0.0,0.0],true]
+delete Tags --key a
+[[0,0.0,0.0],true]
+_database_close
+[[0,0.0,0.0],true]
+_database_reopen
+[[0,0.0,0.0],true]
+select Tags --output_columns _key
+[[0,0.0,0.0],[[[2],[["_key","ShortText"]],["abc"],["axyz"]]]]
+select Tags --filter '_key == "axyz"' --output_columns _key
+[[0,0.0,0.0],[[[1],[["_key","ShortText"]],["axyz"]]]]
+check --obj Tags
+[
+  [
+    0,
+    0.0,
+    0.0
+  ],
+  [
+    {
+      "flags": "0000C001",
+      "key size": 4096,
+      "value_size": 0,
+      "tokenizer": 0,
+      "normalizer": 0,
+      "n_entries": 2,
+      "curr_rec": 3,
+      "curr_key": 0,
+      "curr_del": 1,
+      "curr_del2": 0,
+      "curr_del3": 0,
+      "n_garbages": 1
+    }
+  ]
+]

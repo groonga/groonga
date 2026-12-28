@@ -109,6 +109,9 @@ typedef enum {
   GRN_WAL_KEY_DELETE_INFO_PHASE2_INDEX,
   GRN_WAL_KEY_DELETE_INFO_PHASE3_INDEX,
   GRN_WAL_KEY_PREVIOUS_RECORD_ID,
+  GRN_WAL_KEY_RECORD_DELETE_INFO_INDEX,
+  GRN_WAL_KEY_PARENT_DELETE_INFO_INDEX,
+  GRN_WAL_KEY_PARENT_DELETE_INFO_RECORD_ID,
 } grn_wal_key;
 
 const char *
@@ -205,6 +208,9 @@ typedef struct {
   uint32_t delete_info_phase2_index;
   uint32_t delete_info_phase3_index;
   grn_id previous_record_id;
+  uint32_t record_delete_info_index;
+  uint32_t parent_delete_info_index;
+  grn_id parent_delete_info_record_id;
 } grn_wal_reader_entry;
 
 uint64_t

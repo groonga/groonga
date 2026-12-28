@@ -1,0 +1,54 @@
+# If only the process is killed, the data file has all changes because it's
+# mapped with MAP_SHARED. The WAL is applied to the changed data file.
+
+# _database_close/_database_reopen can't use with HTTP because requests via HTTP are always
+# processed by workers. Workers never use primary WAL role.
+#@require-interface stdio
+
+#@require-feature message_pack
+
+#$GROONGA_ALLOW_DATABASE_REOPEN=yes
+#$GRN_ENABLE_REFERENCE_COUNT=no
+#$GRN_WAL_ROLE=primary
+
+#@disable-logging
+cache_limit --max 0
+#@enable-logging
+
+table_create Tags TABLE_PAT_KEY ShortText
+
+#@disable-logging
+#@generate-series 0 599 Tags '{"_key" => "tag#{i}"}'
+#@enable-logging
+
+io_flush
+
+# This uses all delete phases and reuses IDs of deleted records.
+#@disable-logging
+delete Tags --filter '_id % 2 == 0'
+#@generate-series 0 199 Tags '{"_key" => "new#{i}"}'
+delete Tags --filter '_id % 3 == 0'
+#@generate-series 200 399 Tags '{"_key" => "new#{i}"}'
+#@enable-logging
+
+select Tags --limit 0
+
+select Tags --filter '_key @^ "tag"' --limit 0
+
+select Tags --filter '_key @^ "new"' --limit 0
+
+#@copy-path #{db_path}.0000100 #{db_path}.0000100.killed
+#@copy-path #{db_path}.0000100.wal #{db_path}.0000100.wal.killed
+_database_close
+
+#@copy-path #{db_path}.0000100.killed #{db_path}.0000100
+#@copy-path #{db_path}.0000100.wal.killed #{db_path}.0000100.wal
+_database_reopen
+
+select Tags --limit 0
+
+select Tags --filter '_key @^ "tag"' --limit 0
+
+select Tags --filter '_key @^ "new"' --limit 0
+
+check --obj Tags
