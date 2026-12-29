@@ -4167,6 +4167,54 @@ grn_ja_alloc(grn_ctx *ctx,
   return rc;
 }
 
+/*
+ * Stores the given data as-is. The data must be the same format as data in
+ * segments. For example, the data must be compressed when the column uses
+ * compression.
+ */
+static grn_rc
+set_raw_value(grn_ctx *ctx,
+              grn_ja *ja,
+              grn_id id,
+              void *value,
+              uint32_t value_len,
+              grn_ja_einfo *einfo)
+{
+  grn_rc rc = GRN_SUCCESS;
+  grn_io_win iw;
+  if ((rc = grn_ja_alloc(ctx, ja, id, value_len, einfo, &iw))) {
+    return rc;
+  }
+  grn_ja_wal_add_entry_data wal_data = {0};
+  bool need_wal = !ETINY_P(einfo);
+  if (need_wal) {
+    wal_data.ja = ja;
+    wal_data.need_lock = false;
+    wal_data.tag = "[ja][set-value]";
+    wal_data.record_id = id;
+    wal_data.event = GRN_WAL_EVENT_SET_VALUE;
+    if (EHUGE_P(einfo)) {
+      EHUGE_DEC(einfo, wal_data.segment, wal_data.element_size);
+    } else {
+      EINFO_DEC(einfo,
+                wal_data.segment,
+                wal_data.position,
+                wal_data.element_size);
+    }
+    wal_data.value = value;
+    wal_data.value_size = value_len;
+    rc = grn_ja_wal_add_entry(ctx, &wal_data);
+  }
+  if (rc == GRN_SUCCESS) {
+    grn_memcpy(iw.addr, value, value_len);
+  }
+  grn_io_win_unmap(ctx, &iw);
+  if (need_wal && rc == GRN_SUCCESS) {
+    *(ja->header->wal_id) = wal_data.wal_id;
+  }
+  return rc;
+}
+
 static grn_rc
 set_value(grn_ctx *ctx,
           grn_ja *ja,
@@ -4196,36 +4244,7 @@ set_value(grn_ctx *ctx,
     memset((byte *)iw.addr + value_len, 0, sizeof(uint32_t));
     grn_io_win_unmap(ctx, &iw);
   } else {
-    if ((rc = grn_ja_alloc(ctx, ja, id, value_len, einfo, &iw))) {
-      return rc;
-    }
-    grn_ja_wal_add_entry_data wal_data = {0};
-    bool need_wal = !ETINY_P(einfo);
-    if (need_wal) {
-      wal_data.ja = ja;
-      wal_data.need_lock = false;
-      wal_data.tag = "[ja][set-value]";
-      wal_data.record_id = id;
-      wal_data.event = GRN_WAL_EVENT_SET_VALUE;
-      if (EHUGE_P(einfo)) {
-        EHUGE_DEC(einfo, wal_data.segment, wal_data.element_size);
-      } else {
-        EINFO_DEC(einfo,
-                  wal_data.segment,
-                  wal_data.position,
-                  wal_data.element_size);
-      }
-      wal_data.value = value;
-      wal_data.value_size = value_len;
-      rc = grn_ja_wal_add_entry(ctx, &wal_data);
-    }
-    if (rc == GRN_SUCCESS) {
-      grn_memcpy(iw.addr, value, value_len);
-    }
-    grn_io_win_unmap(ctx, &iw);
-    if (need_wal && rc == GRN_SUCCESS) {
-      *(ja->header->wal_id) = wal_data.wal_id;
-    }
+    rc = set_raw_value(ctx, ja, id, value, value_len, einfo);
   }
   return rc;
 }
@@ -5881,13 +5900,17 @@ grn_ja_defrag_seg(grn_ctx *ctx, grn_ja *ja, uint32_t seg)
                 (long long int)(v + sizeof(uint32_t) + JA_SEGMENT_SIZE - ve));
         break;
       }
-      if (grn_ja_put(ctx,
-                     ja,
-                     id,
-                     v + sizeof(uint32_t),
-                     element_size,
-                     GRN_OBJ_SET,
-                     &cas)) {
+      /* We must move the data as-is. grn_ja_put() compresses the already
+       * compressed data again. grn_ja_put_raw() does nothing because the
+       * value isn't changed. */
+      grn_ja_einfo einfo;
+      if (set_raw_value(ctx,
+                        ja,
+                        id,
+                        v + sizeof(uint32_t),
+                        element_size,
+                        &einfo) != GRN_SUCCESS ||
+          grn_ja_replace(ctx, ja, id, &einfo, &cas) != GRN_SUCCESS) {
         GRN_LOG(ctx,
                 GRN_LOG_WARNING,
                 "segment_infos[%d] = put failed (%d)",

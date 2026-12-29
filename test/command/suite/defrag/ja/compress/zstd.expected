@@ -1,0 +1,43 @@
+plugin_register functions/string
+[[0,0.0,0.0],true]
+table_create Memos TABLE_HASH_KEY UInt32
+[[0,0.0,0.0],true]
+column_create Memos content COLUMN_SCALAR|COMPRESS_ZSTD LongText
+[[0,0.0,0.0],true]
+delete Memos --filter '_key % 3 != 0'
+[[0,0.0,0.0],true]
+defrag Memos.content
+[[0,0.0,0.0],true]
+select Memos   --filter 'string_length(content) == 200000'   --output_columns '_key, string_length(content)'   --limit 2
+[
+  [
+    0,
+    0.0,
+    0.0
+  ],
+  [
+    [
+      [
+        20
+      ],
+      [
+        [
+          "_key",
+          "UInt32"
+        ],
+        [
+          "string_length",
+          null
+        ]
+      ],
+      [
+        3,
+        200000
+      ],
+      [
+        6,
+        200000
+      ]
+    ]
+  ]
+]

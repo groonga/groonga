@@ -14,8 +14,10 @@ column_create Users secret COLUMN_SCALAR ShortText
 delete Users --filter '_id == 2'
 
 # After defragmentation, the `curr_key` of the PAT keys should decrease.
-# Additionally, defragmentation logs for the variable-size column should be
-# displayed.
+# Additionally, the `n_using_segments` of the variable-size column should
+# decrease.
 check Users
+check Users.secret
 defrag Users
 check Users
+check Users.secret
