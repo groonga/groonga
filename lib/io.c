@@ -1829,11 +1829,10 @@ grn_io_expire(grn_ctx *ctx, grn_io *io, uint32_t count_thresh, uint32_t limit)
       if (!nref && grn_gtick - io->count > count_thresh) {
         {
           uint32_t i = io->header->n_arrays;
-          grn_io_array_spec *array_specs = (grn_io_array_spec *)io->user_header;
           while (i--) {
             memset(io->ainfo[i].addrs,
                    0,
-                   sizeof(void *) * array_specs[i].max_n_segments);
+                   sizeof(void *) * io->ainfo[i].max_n_segments);
           }
         }
         {
