@@ -1817,6 +1817,9 @@ grn_hash_entry_put_key(grn_ctx *ctx,
 /*
  * grn_hash_entry_compare_key() returns true if the entry key equals the
  * specified key, or false otherwise.
+ *
+ * It also returns false when it can't refer the entry key. In the
+ * case, *is_failed is set to true if is_failed isn't NULL.
  */
 static inline bool
 grn_hash_entry_compare_key(grn_ctx *ctx,
@@ -1824,7 +1827,8 @@ grn_hash_entry_compare_key(grn_ctx *ctx,
                            grn_hash_entry *entry,
                            uint32_t hash_value,
                            const void *key,
-                           unsigned int key_size)
+                           unsigned int key_size,
+                           bool *is_failed)
 {
   if (hash->obj.header.flags & GRN_OBJ_KEY_VAR_SIZE) {
     if (entry->hash_value != hash_value || entry->header.key_size != key_size) {
@@ -1837,6 +1841,21 @@ grn_hash_entry_compare_key(grn_ctx *ctx,
         } else {
           const void *const entry_key_ptr =
             grn_io_hash_key_at(ctx, hash, entry->io_entry_large.key.offset);
+          if (!entry_key_ptr) {
+            if (ctx->rc == GRN_SUCCESS) {
+              GRN_DEFINE_NAME(hash);
+              ERR(GRN_NO_MEMORY_AVAILABLE,
+                  "[hash][key][compare] failed to refer key: <%.*s>: "
+                  "offset:%" GRN_FMT_INT64U,
+                  name_size,
+                  name,
+                  (uint64_t)(entry->io_entry_large.key.offset));
+            }
+            if (is_failed) {
+              *is_failed = true;
+            }
+            return false;
+          }
           return !memcmp(key, entry_key_ptr, key_size);
         }
       } else {
@@ -1845,6 +1864,21 @@ grn_hash_entry_compare_key(grn_ctx *ctx,
         } else {
           const void *const entry_key_ptr =
             grn_io_hash_key_at(ctx, hash, entry->io_entry_normal.key.offset);
+          if (!entry_key_ptr) {
+            if (ctx->rc == GRN_SUCCESS) {
+              GRN_DEFINE_NAME(hash);
+              ERR(GRN_NO_MEMORY_AVAILABLE,
+                  "[hash][key][compare] failed to refer key: <%.*s>: "
+                  "offset:%" GRN_FMT_INT64U,
+                  name_size,
+                  name,
+                  (uint64_t)(entry->io_entry_normal.key.offset));
+            }
+            if (is_failed) {
+              *is_failed = true;
+            }
+            return false;
+          }
           return !memcmp(key, entry_key_ptr, key_size);
         }
       }
@@ -3629,12 +3663,14 @@ grn_hash_add_entry(grn_ctx *ctx,
           id);
       return GRN_ID_NIL;
     }
+    bool is_failed = false;
     if (grn_hash_entry_compare_key(ctx,
                                    hash,
                                    entry,
                                    hash_value,
                                    key,
-                                   key_size)) {
+                                   key_size,
+                                   &is_failed)) {
       if (value) {
         *value = grn_hash_entry_get_value(ctx, hash, entry);
       }
@@ -3642,6 +3678,11 @@ grn_hash_add_entry(grn_ctx *ctx,
         *added = 0;
       }
       return id;
+    }
+    if (is_failed) {
+      /* We couldn't compare the key. We must not add the key because
+       * it may exist. */
+      return GRN_ID_NIL;
     }
   }
 
@@ -3812,7 +3853,8 @@ grn_hash_get_internal(grn_ctx *ctx,
                                        entry,
                                        hash_value,
                                        key,
-                                       key_size)) {
+                                       key_size,
+                                       NULL)) {
           if (value) {
             *value = grn_hash_entry_get_value(ctx, hash, entry);
           }
@@ -4095,8 +4137,13 @@ _grn_hash_key(grn_ctx *ctx, grn_hash *hash, grn_id id, uint32_t *key_size)
     *key_size = 0;
     return NULL;
   }
+  const char *key = grn_hash_entry_get_key(ctx, hash, entry);
+  if (!key) {
+    *key_size = 0;
+    return NULL;
+  }
   *key_size = grn_hash_entry_get_key_size(hash, entry);
-  return grn_hash_entry_get_key(ctx, hash, entry);
+  return key;
 }
 
 int
@@ -4114,7 +4161,11 @@ grn_hash_get_key(
   }
   key_size = grn_hash_entry_get_key_size(hash, entry);
   if ((size_t)bufsize >= key_size) {
-    grn_memcpy(keybuf, grn_hash_entry_get_key(ctx, hash, entry), key_size);
+    const char *key = grn_hash_entry_get_key(ctx, hash, entry);
+    if (!key) {
+      return 0;
+    }
+    grn_memcpy(keybuf, key, key_size);
   }
   return (int)key_size;
 }
@@ -4134,6 +4185,9 @@ grn_hash_get_key2(grn_ctx *ctx, grn_hash *hash, grn_id id, grn_obj *bulk)
   }
   key_size = grn_hash_entry_get_key_size(hash, entry);
   key = grn_hash_entry_get_key(ctx, hash, entry);
+  if (!key) {
+    return 0;
+  }
   if (bulk->header.impl_flags & GRN_OBJ_REFER) {
     bulk->u.b.head = key;
     bulk->u.b.curr = key + key_size;
@@ -4207,7 +4261,11 @@ grn_hash_get_key_value(grn_ctx *ctx,
   }
   key_size = grn_hash_entry_get_key_size(hash, entry);
   if ((size_t)bufsize >= key_size) {
-    grn_memcpy(keybuf, grn_hash_entry_get_key(ctx, hash, entry), key_size);
+    const char *key = grn_hash_entry_get_key(ctx, hash, entry);
+    if (!key) {
+      return 0;
+    }
+    grn_memcpy(keybuf, key, key_size);
   }
   value = grn_hash_entry_get_value(ctx, hash, entry);
   if (!value) {
@@ -4234,6 +4292,9 @@ _grn_hash_get_key_value(
   }
   key_size = grn_hash_entry_get_key_size(hash, entry);
   *key = grn_hash_entry_get_key(ctx, hash, entry);
+  if (!*key) {
+    return 0;
+  }
   *value = grn_hash_entry_get_value(ctx, hash, entry);
   return *value ? key_size : 0;
 }
@@ -4346,6 +4407,22 @@ static inline grn_rc
 grn_hash_delete_entry(grn_ctx *ctx, grn_hash_delete_data *data)
 {
   grn_hash *hash = data->hash;
+  if (grn_hash_is_io_hash(hash)) {
+    /* This is done before any other changes to keep consistency on
+     * failure. */
+    if (!grn_io_array_bit_off(ctx,
+                              hash->io,
+                              GRN_HASH_BITMAP_SEGMENT,
+                              data->id)) {
+      grn_obj_set_error(ctx,
+                        (grn_obj *)hash,
+                        GRN_NO_MEMORY_AVAILABLE,
+                        data->id,
+                        data->tag,
+                        "failed to clear a bit for the entry");
+      return ctx->rc;
+    }
+  }
   *(data->index) = GARBAGE;
   if (grn_hash_is_io_hash(hash)) {
     grn_id *garbages;
@@ -4357,7 +4434,6 @@ grn_hash_delete_entry(grn_ctx *ctx, grn_hash_delete_data *data)
     uint32_t garbage_index = data->key_size - 1;
     *((grn_id *)(data->entry)) = garbages[garbage_index];
     garbages[garbage_index] = data->id;
-    grn_io_array_bit_off(ctx, hash->io, GRN_HASH_BITMAP_SEGMENT, data->id);
   } else {
     *((grn_id *)(data->entry)) = hash->garbages;
     hash->garbages = data->id;
@@ -4508,7 +4584,8 @@ grn_hash_delete(grn_ctx *ctx,
                                      data.entry,
                                      hash_value,
                                      key,
-                                     key_size)) {
+                                     key_size,
+                                     NULL)) {
         rc = grn_hash_delete_internal(ctx, &data);
         break;
       }
@@ -4677,6 +4754,9 @@ grn_hash_cursor_get_key(grn_ctx *ctx, grn_hash_cursor *c, void **key)
                ? ee->size
                : (int)(c->hash->key_size);
   *key = get_key(ctx, c->hash, ee);
+  if (!*key) {
+    return 0;
+  }
   return key_size;
 }
 
@@ -4718,6 +4798,13 @@ grn_hash_cursor_get_key_value(grn_ctx *ctx,
   }
   if (key) {
     *key = get_key(ctx, c->hash, ee);
+    if (!*key) {
+      /* Callers may use key_size without checking the return value. */
+      if (key_size) {
+        *key_size = 0;
+      }
+      return GRN_NO_MEMORY_AVAILABLE;
+    }
   }
   if (value) {
     *value = get_value(ctx, c->hash, ee);
@@ -4788,7 +4875,28 @@ grn_hash_cursor_delete(grn_ctx *ctx,
   ((dir) ? COMPARE_VAL_((bp), (bs), (ap), (as))                                \
          : COMPARE_VAL_((ap), (as), (bp), (bs)))
 
-inline static entry **
+/* PREPARE_VAL() uses the key or the value of the entry without
+ * checking them. The value is in the entry but the key may be in
+ * another segment. */
+static inline bool
+pack_can_prepare_val(grn_ctx *ctx,
+                     grn_hash *hash,
+                     entry *e,
+                     grn_table_sort_optarg *arg)
+{
+  if (!e) {
+    return false;
+  }
+  if (arg->flags & GRN_TABLE_SORT_BY_VALUE) {
+    return true;
+  }
+  return get_key(ctx, hash, (entry_str *)e) != NULL;
+}
+
+/* This returns NULL when the entries don't need to be sorted further.
+ * On failure, this also sets res[0] to NULL. grn_hash_sort() detects a
+ * failure by it. */
+static inline entry **
 pack(grn_ctx *ctx,
      grn_hash *hash,
      entry **res,
@@ -4806,7 +4914,8 @@ pack(grn_ctx *ctx,
     }
   }
   c = grn_hash_entry_at(ctx, hash, id, 0);
-  if (!c) {
+  if (!pack_can_prepare_val(ctx, hash, c, arg)) {
+    *res = NULL;
     return NULL;
   }
   PREPARE_VAL(c, cp, cs);
@@ -4818,7 +4927,8 @@ pack(grn_ctx *ctx,
       id = (id == m) ? 1 : id + 1;
     } while (!grn_hash_bitmap_at(ctx, hash, id));
     e = grn_hash_entry_at(ctx, hash, id, 0);
-    if (!e) {
+    if (!pack_can_prepare_val(ctx, hash, e, arg)) {
+      *res = NULL;
       return NULL;
     }
     PREPARE_VAL(e, ep, es);
@@ -4977,7 +5087,10 @@ typedef struct {
 #define COMPARE_VAL32(ap, bp)                                                  \
   ((dir) ? COMPARE_VAL32_((bp), (ap)) : COMPARE_VAL32_((ap), (bp)))
 
-inline static val32 *
+/* This returns NULL when the entries don't need to be sorted further.
+ * On failure, this also sets res[0].id to GRN_ID_NIL. grn_hash_sort()
+ * detects a failure by it. */
+static inline val32 *
 pack_val32(
   grn_ctx *ctx, grn_hash *hash, val32 *res, grn_table_sort_optarg *arg, int dir)
 {
@@ -4992,6 +5105,7 @@ pack_val32(
   }
   c = grn_hash_entry_at(ctx, hash, id, 0);
   if (!c) {
+    res->id = GRN_ID_NIL;
     return NULL;
   }
   PREPARE_VAL32(id, c, &cr);
@@ -5004,6 +5118,7 @@ pack_val32(
     } while (!grn_hash_bitmap_at(ctx, hash, id));
     e = grn_hash_entry_at(ctx, hash, id, 0);
     if (!e) {
+      res->id = GRN_ID_NIL;
       return NULL;
     }
     PREPARE_VAL32(id, e, &er);
@@ -5187,6 +5302,17 @@ grn_hash_sort(grn_ctx *ctx,
         }
       }
       sort_val32(ctx, hash, (val32 *)res, limit, optarg, dir);
+      if (((val32 *)res)->id == GRN_ID_NIL) {
+        if (ctx->rc == GRN_SUCCESS) {
+          GRN_DEFINE_NAME(hash);
+          ERR(GRN_NO_MEMORY_AVAILABLE,
+              "[hash][sort] failed to refer an entry: <%.*s>",
+              name_size,
+              name);
+        }
+        GRN_FREE(res);
+        return 0;
+      }
       {
         int i;
         grn_id *v;
@@ -5208,6 +5334,17 @@ grn_hash_sort(grn_ctx *ctx,
   } else {
     grn_table_sort_optarg opt = {0, NULL, NULL, NULL, 0};
     sort(ctx, hash, res, limit, &opt, 0);
+  }
+  if (!*res) {
+    if (ctx->rc == GRN_SUCCESS) {
+      GRN_DEFINE_NAME(hash);
+      ERR(GRN_NO_MEMORY_AVAILABLE,
+          "[hash][sort] failed to refer an entry: <%.*s>",
+          name_size,
+          name);
+    }
+    GRN_FREE(res);
+    return 0;
   }
   {
     int i;
@@ -5820,7 +5957,15 @@ grn_hash_wal_recover(grn_ctx *ctx, grn_hash *hash)
       case GRN_WAL_EVENT_REHASH:
         *(hash->n_entries) = entry.n_entries;
         *(hash->max_offset) = entry.max_offset;
-        grn_hash_rehash(ctx, hash, entry.expected_n_entries);
+        rc = grn_hash_rehash(ctx, hash, entry.expected_n_entries);
+        if (rc != GRN_SUCCESS) {
+          grn_wal_set_recover_error(ctx,
+                                    rc,
+                                    (grn_obj *)hash,
+                                    &entry,
+                                    wal_error_tag,
+                                    "failed to rehash");
+        }
         break;
       case GRN_WAL_EVENT_SET_VALUE:
         {
