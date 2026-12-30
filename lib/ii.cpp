@@ -904,6 +904,9 @@ chunk_free(grn_ctx *ctx, grn_ii *ii, uint32_t offset, uint32_t size)
     GRN_IO_SEG_MAP2(ii->chunk, *gseg, ginfo);
     */
     if (!ginfo) {
+      /* Unlink the uninitialized garbage segment. The allocated chunk
+       * is leaked but it's better than a broken link. */
+      *gseg = GRN_II_PSEG_NOT_ASSIGNED;
       if (iw_.addr) {
         grn_io_win_unmap(ctx, &iw_);
       }
@@ -5685,6 +5688,36 @@ buffer_merge_internal(grn_ctx *ctx,
       uint32_t ndf = data.dest.record_id_gaps - dv[0].data;
       grn_id tid = CHUNK_SPLIT_OFF(bt->tid);
       uint32_t *a = array_at(ctx, ii, tid);
+      if (!a && tid <= GRN_ID_MAX &&
+          grn_ii_get_array_pseg_inline(ii, tid >> W_ARRAY) !=
+            GRN_II_PSEG_NOT_ASSIGNED) {
+        /* The array entry exists but it can't be accessed. We must
+         * not process this term as a void term. */
+        grn_rc rc = ctx->rc;
+        if (rc == GRN_SUCCESS) {
+          rc = GRN_NO_MEMORY_AVAILABLE;
+        }
+        grn_obj term;
+        GRN_DEFINE_NAME(ii);
+        GRN_TEXT_INIT(&term, 0);
+        grn_ii_get_term(ctx, ii, tid, &term);
+        ERR(rc,
+            "[ii][buffer][merge] failed to access an array: "
+            "<%.*s>: "
+            "<%.*s>(%u): "
+            "segment:<%u>",
+            name_size,
+            name,
+            (int)GRN_TEXT_LEN(&term),
+            GRN_TEXT_VALUE(&term),
+            tid,
+            seg);
+        GRN_OBJ_FIN(ctx, &term);
+        if (cinfo) {
+          GRN_FREE(cinfo);
+        }
+        goto exit;
+      }
       if (!a) {
         /* TODO: warning */
         GRN_LOG(ctx, GRN_LOG_DEBUG, "array_entry not found tid=%d", tid);
@@ -6971,9 +7004,18 @@ buffer_new_internal(grn_ctx *ctx,
     buffer_new_lexicon_other(ctx, ii, size, id, h, &b, &lseg, &pseg);
   }
   if (lseg == GRN_II_PSEG_NOT_ASSIGNED) {
-    if (buffer_segment_new(ctx, ii, &lseg) ||
-        (pseg = buffer_open(ctx, ii, grn_ii_pos_pack(ii, lseg, 0), NULL, &b)) ==
-          GRN_II_PSEG_NOT_ASSIGNED) {
+    if (ctx->rc != GRN_SUCCESS) {
+      /* Finding a buffer failed. The caller fails with this error. So
+       * we don't need a new buffer. */
+      return GRN_II_PSEG_NOT_ASSIGNED;
+    }
+    if (buffer_segment_new(ctx, ii, &lseg)) {
+      return GRN_II_PSEG_NOT_ASSIGNED;
+    }
+    if ((pseg = buffer_open(ctx, ii, grn_ii_pos_pack(ii, lseg, 0), NULL, &b)) ==
+        GRN_II_PSEG_NOT_ASSIGNED) {
+      /* Don't keep the buffer segment that isn't initialized. */
+      buffer_segment_clear(ii, lseg);
       return GRN_II_PSEG_NOT_ASSIGNED;
     }
     memset(b, 0, S_SEGMENT);
@@ -7573,22 +7615,27 @@ grn_ii_update_one_large_posting(grn_ctx *ctx,
       if (embedded_bs) {
         GRN_FREE(embedded_bs);
       }
+      grn_rc rc = ctx->rc;
+      if (rc == GRN_SUCCESS) {
+        rc = GRN_NO_MEMORY_AVAILABLE;
+      }
       grn_obj term;
       GRN_DEFINE_NAME(ii);
       GRN_TEXT_INIT(&term, 0);
       grn_ii_get_term(ctx, ii, tid, &term);
-      MERR("%s[large-posting] failed to create a buffer: "
-           "<%.*s>: "
-           "<%.*s>(%u): "
-           "(%u:%u)",
-           tag,
-           name_size,
-           name,
-           (int)GRN_TEXT_LEN(&term),
-           GRN_TEXT_VALUE(&term),
-           tid,
-           u->rid,
-           u->sid);
+      ERR(rc,
+          "%s[large-posting] failed to create a buffer: "
+          "<%.*s>: "
+          "<%.*s>(%u): "
+          "(%u:%u)",
+          tag,
+          name_size,
+          name,
+          (int)GRN_TEXT_LEN(&term),
+          GRN_TEXT_VALUE(&term),
+          tid,
+          u->rid,
+          u->sid);
       GRN_OBJ_FIN(ctx, &term);
       return ctx->rc;
     }
@@ -7931,24 +7978,29 @@ grn_ii_update_one_internal(
           if (pseg == GRN_II_PSEG_NOT_ASSIGNED) {
             GRN_FREE(bs2);
             {
+              grn_rc rc = ctx->rc;
+              if (rc == GRN_SUCCESS) {
+                rc = GRN_NO_MEMORY_AVAILABLE;
+              }
               grn_obj term;
               GRN_DEFINE_NAME(ii);
               GRN_TEXT_INIT(&term, 0);
               grn_ii_get_term(ctx, ii, tid, &term);
-              MERR("%s failed to create a buffer2: "
-                   "<%.*s>: "
-                   "<%.*s>(%u): "
-                   "(%u:%u): "
-                   "size:<%u>",
-                   tag,
-                   name_size,
-                   name,
-                   (int)GRN_TEXT_LEN(&term),
-                   GRN_TEXT_VALUE(&term),
-                   tid,
-                   u2.rid,
-                   u2.sid,
-                   size + size2);
+              ERR(rc,
+                  "%s failed to create a buffer2: "
+                  "<%.*s>: "
+                  "<%.*s>(%u): "
+                  "(%u:%u): "
+                  "size:<%u>",
+                  tag,
+                  name_size,
+                  name,
+                  (int)GRN_TEXT_LEN(&term),
+                  GRN_TEXT_VALUE(&term),
+                  tid,
+                  u2.rid,
+                  u2.sid,
+                  size + size2);
               GRN_OBJ_FIN(ctx, &term);
             }
             goto exit;
@@ -8010,24 +8062,29 @@ grn_ii_update_one_internal(
     }
     pseg = buffer_new(ctx, ii, size, &pos, &bt, &br, &b, tid, h);
     if (pseg == GRN_II_PSEG_NOT_ASSIGNED) {
+      grn_rc rc = ctx->rc;
+      if (rc == GRN_SUCCESS) {
+        rc = GRN_NO_MEMORY_AVAILABLE;
+      }
       grn_obj term;
       GRN_DEFINE_NAME(ii);
       GRN_TEXT_INIT(&term, 0);
       grn_ii_get_term(ctx, ii, tid, &term);
-      MERR("%s failed to create a buffer: "
-           "<%.*s>: "
-           "<%.*s>(%u): "
-           "(%u:%u): "
-           "size:<%u>",
-           tag,
-           name_size,
-           name,
-           (int)GRN_TEXT_LEN(&term),
-           GRN_TEXT_VALUE(&term),
-           tid,
-           u->rid,
-           u->sid,
-           size);
+      ERR(rc,
+          "%s failed to create a buffer: "
+          "<%.*s>: "
+          "<%.*s>(%u): "
+          "(%u:%u): "
+          "size:<%u>",
+          tag,
+          name_size,
+          name,
+          (int)GRN_TEXT_LEN(&term),
+          GRN_TEXT_VALUE(&term),
+          tid,
+          u->rid,
+          u->sid,
+          size);
       GRN_OBJ_FIN(ctx, &term);
       goto exit;
     }
@@ -8142,7 +8199,7 @@ grn_ii_delete_one_internal(
     return ctx->rc;
   }
   if (grn_ii_wal_touch(ctx, ii, tag) != GRN_SUCCESS) {
-    return ctx->rc;
+    goto exit;
   }
   for (;;) {
     const uint32_t pos = a[0];
