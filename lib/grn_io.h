@@ -202,6 +202,8 @@ grn_io_win_map(grn_ctx *ctx,
                uint32_t offset,
                uint32_t size,
                grn_io_rw_mode mode);
+/* This frees iw->addr if it isn't in a segment. It's freed even when
+ * this fails to write it back. */
 grn_rc
 grn_io_win_unmap(grn_ctx *ctx, grn_io_win *iw);
 

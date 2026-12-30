@@ -6051,8 +6051,9 @@ buffer_flush_internal(grn_ctx *ctx,
               (actual_chunk_size > 0) ? dcn : GRN_II_PSEG_NOT_ASSIGNED;
             fake_map(ctx, ii->chunk, &dw, dc, dcn, actual_chunk_size);
             rc = grn_io_win_unmap(ctx, &dw);
+            /* grn_io_win_unmap() frees dc even on failure. */
+            dc = NULL;
             if (rc == GRN_SUCCESS) {
-              dc = NULL;
               buffer_segment_update(ii, lseg, ds);
               ii->header.common->total_chunk_size += actual_chunk_size;
               need_chunk_free = false;
@@ -6564,8 +6565,9 @@ buffer_split_internal(grn_ctx *ctx, grn_ii *ii, uint32_t lseg, grn_hash *h)
                 actual_db0_chunk_size ? dcn0 : GRN_II_PSEG_NOT_ASSIGNED;
               fake_map(ctx, ii->chunk, &dw0, dc0, dcn0, actual_db0_chunk_size);
               rc = grn_io_win_unmap(ctx, &dw0);
+              /* grn_io_win_unmap() frees dc0 even on failure. */
+              dc0 = NULL;
               if (rc == GRN_SUCCESS) {
-                dc0 = NULL;
                 uint8_t *dc1 = NULL;
                 buffer_merge(ctx,
                              ii,
@@ -6593,8 +6595,9 @@ buffer_split_internal(grn_ctx *ctx, grn_ii *ii, uint32_t lseg, grn_hash *h)
                              dcn1,
                              actual_db1_chunk_size);
                     rc = grn_io_win_unmap(ctx, &dw1);
+                    /* grn_io_win_unmap() frees dc1 even on failure. */
+                    dc1 = NULL;
                     if (rc == GRN_SUCCESS) {
-                      dc1 = NULL;
                       db1->header.chunk = (actual_db1_chunk_size > 0)
                                             ? dcn1
                                             : GRN_II_PSEG_NOT_ASSIGNED;
