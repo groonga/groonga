@@ -510,6 +510,9 @@ exit 0
 %endif
 
 %changelog
+* Wed Dec 30 2026 Abe Tomoaki <abe@clear-code.com> - 16.2.1-1
+- New upstream release.
+
 * Wed Dec 16 2026 Abe Tomoaki <abe@clear-code.com> - 16.2.0-1
 - New upstream release.
 
