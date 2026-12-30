@@ -663,13 +663,6 @@ grn_expr_open(grn_ctx *ctx,
               const uint8_t *p,
               const uint8_t *pe);
 
-GRN_API grn_rc
-grn_table_group_with_range_gap(grn_ctx *ctx,
-                               grn_obj *table,
-                               grn_table_sort_key *group_key,
-                               grn_obj *result_set,
-                               uint32_t range_gap);
-
 grn_obj *
 grn_table_column(grn_ctx *ctx,
                  grn_obj *table,
