@@ -1680,6 +1680,7 @@ grn_io_win_unmap(grn_ctx *ctx, grn_io_win *iw)
              p += s, r -= s, segment++, offset = 0) {
           q = grn_io_seg_ref(ctx, io, segment);
           if (!q) {
+            GRN_FREE(iw->addr);
             return GRN_NO_MEMORY_AVAILABLE;
           }
           s = (offset + r > segment_size) ? segment_size - offset : r;
