@@ -1594,6 +1594,14 @@ grn_io_win_map(grn_ctx *ctx,
   if (!size || !ctx || segment + nseg > io->header->max_segment) {
     return NULL;
   }
+  switch (mode) {
+  case GRN_IO_RDONLY:
+  case GRN_IO_WRONLY:
+  case GRN_IO_RDWR:
+    break;
+  default:
+    return NULL;
+  }
   iw->ctx = ctx;
   iw->diff = 0;
   iw->io = io;
@@ -1635,8 +1643,6 @@ grn_io_win_map(grn_ctx *ctx,
       break;
     case GRN_IO_WRONLY:
       break;
-    default:
-      return NULL;
     }
   }
   return iw->addr;
