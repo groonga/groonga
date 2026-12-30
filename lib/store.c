@@ -288,7 +288,8 @@ grn_ra_ref_cache(grn_ctx *ctx, grn_ra *ra, grn_id id, grn_ra_cache *cache)
       grn_io_seg_unref(ctx, ra->io, cache->seg);
     }
     p = grn_io_seg_ref(ctx, ra->io, seg);
-    cache->seg = seg;
+    /* Don't cache a segment that isn't referred. */
+    cache->seg = p ? seg : -1;
     cache->p = p;
   }
   if (!p) {
@@ -3638,6 +3639,7 @@ grn_ja_replace(
   grn_ja_einfo *einfo = NULL;
   uint32_t lseg = id >> JA_W_EINFO_IN_A_SEGMENT;
   uint32_t pos = id & JA_M_EINFO_IN_A_SEGMENT;
+  bool replaced = false;
   if (grn_io_lock(ctx, ja->io, grn_lock_timeout) != GRN_SUCCESS) {
     return ctx->rc;
   }
@@ -3698,10 +3700,16 @@ grn_ja_replace(
                              wal_data.segment,
                              wal_data.element_info);
     *(ja->header->wal_id) = wal_data.wal_id;
+    replaced = true;
   }
   grn_io_seg_unref(ctx, ja->io, wal_data.segment);
-  grn_ja_free(ctx, ja, &eback);
+  if (replaced) {
+    grn_ja_free(ctx, ja, &eback);
+  }
 exit:
+  if (!replaced) {
+    grn_ja_free(ctx, ja, ei);
+  }
   grn_io_unlock(ctx, ja->io);
   return ctx->rc;
 }
@@ -4194,7 +4202,7 @@ set_value(grn_ctx *ctx,
     /* TODO: WAL isn't supported. */
     grn_memcpy(iw.addr, value, value_len);
     memset((byte *)iw.addr + value_len, 0, sizeof(uint32_t));
-    grn_io_win_unmap(ctx, &iw);
+    rc = grn_io_win_unmap(ctx, &iw);
   } else {
     if ((rc = grn_ja_alloc(ctx, ja, id, value_len, einfo, &iw))) {
       return rc;
@@ -4222,7 +4230,12 @@ set_value(grn_ctx *ctx,
     if (rc == GRN_SUCCESS) {
       grn_memcpy(iw.addr, value, value_len);
     }
-    grn_io_win_unmap(ctx, &iw);
+    {
+      grn_rc unmap_rc = grn_io_win_unmap(ctx, &iw);
+      if (rc == GRN_SUCCESS) {
+        rc = unmap_rc;
+      }
+    }
     if (need_wal && rc == GRN_SUCCESS) {
       *(ja->header->wal_id) = wal_data.wal_id;
     }
@@ -4251,7 +4264,11 @@ grn_ja_put_raw(grn_ctx *ctx,
     bool same_value = false;
 
     old_value = grn_ja_ref(ctx, ja, id, &jw, &old_len);
-    if (value_len == old_len && memcmp(value, old_value, value_len) == 0) {
+    if (!old_value && ctx->rc != GRN_SUCCESS) {
+      return ctx->rc;
+    }
+    if (old_value && value_len == old_len &&
+        memcmp(value, old_value, value_len) == 0) {
       same_value = true;
     }
     grn_ja_unref(ctx, &jw);
@@ -4269,6 +4286,9 @@ grn_ja_put_raw(grn_ctx *ctx,
       grn_io_win jw;
       uint32_t old_len;
       void *oldvalue = grn_ja_ref(ctx, ja, id, &jw, &old_len);
+      if (!oldvalue && ctx->rc != GRN_SUCCESS) {
+        return ctx->rc;
+      }
       if (oldvalue) {
         /* TODO: WAL isn't supported. */
         if ((ja->header->flags & GRN_OBJ_RING_BUFFER) &&
@@ -4301,7 +4321,10 @@ grn_ja_put_raw(grn_ctx *ctx,
             grn_memcpy(iw.addr, oldvalue, old_len);
             grn_memcpy((byte *)iw.addr + old_len, value, value_len);
             memset((byte *)iw.addr + old_len + value_len, 0, sizeof(uint32_t));
-            grn_io_win_unmap(ctx, &iw);
+            if ((rc = grn_io_win_unmap(ctx, &iw))) {
+              grn_ja_unref(ctx, &jw);
+              return rc;
+            }
           }
         } else {
           if ((rc =
@@ -4311,7 +4334,10 @@ grn_ja_put_raw(grn_ctx *ctx,
           }
           grn_memcpy(iw.addr, oldvalue, old_len);
           grn_memcpy((byte *)iw.addr + old_len, value, value_len);
-          grn_io_win_unmap(ctx, &iw);
+          if ((rc = grn_io_win_unmap(ctx, &iw))) {
+            grn_ja_unref(ctx, &jw);
+            return rc;
+          }
         }
         grn_ja_unref(ctx, &jw);
       } else {
@@ -4330,6 +4356,9 @@ grn_ja_put_raw(grn_ctx *ctx,
       grn_io_win jw;
       uint32_t old_len;
       void *oldvalue = grn_ja_ref(ctx, ja, id, &jw, &old_len);
+      if (!oldvalue && ctx->rc != GRN_SUCCESS) {
+        return ctx->rc;
+      }
       if (oldvalue) {
         /* TODO: WAL isn't supported. */
         if ((ja->header->flags & GRN_OBJ_RING_BUFFER) &&
@@ -4362,7 +4391,10 @@ grn_ja_put_raw(grn_ctx *ctx,
             grn_memcpy(iw.addr, value, value_len);
             grn_memcpy((byte *)iw.addr + value_len, oldvalue, old_len);
             memset((byte *)iw.addr + value_len + old_len, 0, sizeof(uint32_t));
-            grn_io_win_unmap(ctx, &iw);
+            if ((rc = grn_io_win_unmap(ctx, &iw))) {
+              grn_ja_unref(ctx, &jw);
+              return rc;
+            }
           }
         } else {
           if ((rc =
@@ -4372,7 +4404,10 @@ grn_ja_put_raw(grn_ctx *ctx,
           }
           grn_memcpy(iw.addr, value, value_len);
           grn_memcpy((byte *)iw.addr + value_len, oldvalue, old_len);
-          grn_io_win_unmap(ctx, &iw);
+          if ((rc = grn_io_win_unmap(ctx, &iw))) {
+            grn_ja_unref(ctx, &jw);
+            return rc;
+          }
         }
         grn_ja_unref(ctx, &jw);
       } else {
@@ -4403,6 +4438,9 @@ grn_ja_put_raw(grn_ctx *ctx,
       grn_io_win jw;
       uint32_t old_len;
       void *oldvalue = grn_ja_ref(ctx, ja, id, &jw, &old_len);
+      if (!oldvalue && ctx->rc != GRN_SUCCESS) {
+        return ctx->rc;
+      }
       if (oldvalue && old_len) {
         grn_rc rc = GRN_INVALID_ARGUMENT;
         if (old_len == sizeof(int64_t) && value_len == sizeof(int64_t)) {
@@ -4427,14 +4465,7 @@ grn_ja_put_raw(grn_ctx *ctx,
     ERR(GRN_INVALID_ARGUMENT, "grn_ja_put_raw called with illegal flags value");
     return GRN_INVALID_ARGUMENT;
   }
-  rc = grn_ja_replace(ctx, ja, id, &einfo, cas);
-  if (rc != GRN_SUCCESS) {
-    if (grn_io_lock(ctx, ja->io, grn_lock_timeout) == GRN_SUCCESS) {
-      grn_ja_free(ctx, ja, &einfo);
-      grn_io_unlock(ctx, ja->io);
-    }
-  }
-  return rc;
+  return grn_ja_replace(ctx, ja, id, &einfo, cas);
 }
 
 static grn_rc
@@ -4502,7 +4533,12 @@ grn_ja_putv_raw(grn_ctx *ctx,
                  footer_size);
     }
   }
-  grn_io_win_unmap(ctx, &iw);
+  {
+    grn_rc unmap_rc = grn_io_win_unmap(ctx, &iw);
+    if (rc == GRN_SUCCESS) {
+      rc = unmap_rc;
+    }
+  }
   if (need_wal && rc == GRN_SUCCESS) {
     *(ja->header->wal_id) = wal_data.wal_id;
   }
@@ -4920,7 +4956,11 @@ grn_ja_putv_internal(grn_ctx *ctx,
     }
 
     grn_memcpy(iw.addr, value, value_len);
-    grn_io_win_unmap(ctx, &iw);
+    rc = grn_io_win_unmap(ctx, &iw);
+    if (rc != GRN_SUCCESS) {
+      GRN_FREE(value);
+      return rc;
+    }
     rc = grn_ja_replace(ctx, ja, id, &einfo, NULL);
 
     GRN_FREE(value);
