@@ -6482,7 +6482,20 @@ grn_pat_defrag(grn_ctx *ctx, grn_pat *pat)
   GRN_PAT_EACH_END(ctx, cursor);
 
   /* Allocate only the necessary areas. */
-  grn_id *target_ids = GRN_MALLOC(sizeof(grn_id) * n_targets);
+  grn_id *target_ids = NULL;
+  if (n_targets > 0) {
+    target_ids = GRN_MALLOC(sizeof(grn_id) * n_targets);
+    if (!target_ids) {
+      GRN_DEFINE_NAME(pat);
+      ERR(GRN_NO_MEMORY_AVAILABLE,
+          "[pat][defrag] failed to allocate memory for target IDs: "
+          "<%.*s>: n-targets:%" GRN_FMT_SIZE,
+          name_size,
+          name,
+          n_targets);
+      return reduced_bytes;
+    }
+  }
   n_targets = 0;
   GRN_PAT_EACH_BEGIN(ctx, pat, cursor, id)
   {
