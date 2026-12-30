@@ -733,6 +733,8 @@ grn_rc
 grn_array_truncate(grn_ctx *ctx, grn_array *array)
 {
   grn_rc rc;
+  grn_ctx_error close_error;
+  close_error.rc = GRN_SUCCESS;
   char *path = NULL;
   uint32_t value_size, flags;
 
@@ -761,12 +763,12 @@ grn_array_truncate(grn_ctx *ctx, grn_array *array)
       /* Only an I/O array with a valid path uses the `truncated` flag. */
       array->header->status |= GRN_ARRAY_STATUS_TRUNCATED;
     }
-    rc = grn_io_close(ctx, array->io);
-    if (!rc) {
-      array->io = NULL;
-      if (path) {
-        rc = grn_array_remove(ctx, path);
-      }
+    /* grn_io_close() frees IO even on failure. */
+    grn_io_close(ctx, array->io);
+    array->io = NULL;
+    grn_ctx_error_stash(ctx, &close_error);
+    if (path) {
+      rc = grn_array_remove(ctx, path);
     }
   }
   if (!rc) {
@@ -775,7 +777,7 @@ grn_array_truncate(grn_ctx *ctx, grn_array *array)
   if (path) {
     GRN_FREE(path);
   }
-  return rc;
+  return grn_ctx_error_unstash(ctx, &close_error, rc);
 }
 
 static inline grn_id
@@ -2509,6 +2511,8 @@ grn_rc
 grn_hash_truncate(grn_ctx *ctx, grn_hash *hash)
 {
   grn_rc rc;
+  grn_ctx_error close_error;
+  close_error.rc = GRN_SUCCESS;
   char *path = NULL;
   uint32_t key_size, value_size, flags;
 
@@ -2539,12 +2543,12 @@ grn_hash_truncate(grn_ctx *ctx, grn_hash *hash)
       /* Only an I/O hash with a valid path uses the `truncated` flag. */
       hash->header.common->truncated = true;
     }
-    rc = grn_io_hash_fin(ctx, hash);
-    if (!rc) {
-      hash->io = NULL;
-      if (path) {
-        rc = grn_hash_remove(ctx, path);
-      }
+    /* grn_io_hash_fin() frees IO even on failure. */
+    grn_io_hash_fin(ctx, hash);
+    hash->io = NULL;
+    grn_ctx_error_stash(ctx, &close_error);
+    if (path) {
+      rc = grn_hash_remove(ctx, path);
     }
   } else {
     rc = grn_tiny_hash_fin(ctx, hash);
@@ -2555,7 +2559,7 @@ grn_hash_truncate(grn_ctx *ctx, grn_hash *hash)
   if (path) {
     GRN_FREE(path);
   }
-  return rc;
+  return grn_ctx_error_unstash(ctx, &close_error, rc);
 }
 
 typedef struct {

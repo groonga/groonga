@@ -7255,7 +7255,8 @@ exit:
 extern "C" grn_rc
 grn_ii_truncate(grn_ctx *ctx, grn_ii *ii)
 {
-  grn_rc rc;
+  grn_rc rc = GRN_SUCCESS;
+  grn_ctx_error close_error;
   const char *io_segpath;
   char *segpath = NULL;
   grn_obj *lexicon;
@@ -7270,14 +7271,12 @@ grn_ii_truncate(grn_ctx *ctx, grn_ii *ii)
   }
   lexicon = ii->lexicon;
   flags = ii->header.common->flags;
-  if ((rc = grn_io_close(ctx, ii->seg))) {
-    goto exit;
-  }
-  if ((rc = grn_io_close(ctx, ii->chunk))) {
-    goto exit;
-  }
+  /* grn_io_close() frees IO even on failure. */
+  grn_io_close(ctx, ii->seg);
   ii->seg = NULL;
+  grn_io_close(ctx, ii->chunk);
   ii->chunk = NULL;
+  grn_ctx_error_stash(ctx, &close_error);
   if (segpath && (rc = grn_ii_remove(ctx, segpath))) {
     goto exit;
   }
@@ -7290,7 +7289,7 @@ exit:
   if (segpath) {
     GRN_FREE(segpath);
   }
-  return rc;
+  return grn_ctx_error_unstash(ctx, &close_error, rc);
 }
 
 extern "C" grn_ii *
