@@ -1554,6 +1554,9 @@ delinfo_turn_2_internal(grn_ctx *ctx,
       return GRN_INVALID_ARGUMENT;
     }
     PAT_AT(pat, 0, rn);
+    if (!rn) {
+      return GRN_NO_MEMORY_AVAILABLE;
+    }
     p0 = pat_node_get_right_address(pat, rn);
     for (;;) {
       grn_id r = *p0;
@@ -2188,6 +2191,15 @@ grn_pat_add_internal_find(grn_ctx *ctx, grn_pat_add_data *data)
   grn_id id = GRN_ID_NIL;
   pat_node_common *node;
   PAT_AT(pat, id, node);
+  if (!node) {
+    grn_obj_set_error(ctx,
+                      (grn_obj *)pat,
+                      GRN_NO_MEMORY_AVAILABLE,
+                      id,
+                      data->wal_data.tag,
+                      "failed to get the root node");
+    return false;
+  }
   grn_id *id_location_previous = NULL;
   grn_id *id_location = pat_node_get_right_address(pat, node);
   data->wal_data.record_direction = DIRECTION_RIGHT;
@@ -2312,6 +2324,15 @@ grn_pat_add_internal_find(grn_ctx *ctx, grn_pat_add_data *data)
       } else {
         id = GRN_ID_NIL;
         PAT_AT(pat, id, node);
+        if (!node) {
+          grn_obj_set_error(ctx,
+                            (grn_obj *)pat,
+                            GRN_NO_MEMORY_AVAILABLE,
+                            id,
+                            data->wal_data.tag,
+                            "failed to get the root node to detect position");
+          return false;
+        }
         id_location = pat_node_get_right_address(pat, node);
         data->wal_data.parent_record_direction = DIRECTION_RIGHT;
         grn_pat_wal_add_entry_data_set_record_direction(ctx,
@@ -2866,6 +2887,16 @@ grn_pat_add(grn_ctx *ctx,
   }
   if (r0 && value) {
     byte *v = (byte *)sis_get(ctx, pat, r0);
+    if (!v) {
+      *value = NULL;
+      grn_obj_set_error(ctx,
+                        (grn_obj *)pat,
+                        GRN_NO_MEMORY_AVAILABLE,
+                        r0,
+                        data.wal_data.tag,
+                        "failed to get value");
+      return GRN_ID_NIL;
+    }
     if (pat->obj.header.flags & GRN_OBJ_KEY_WITH_SIS) {
       *value = v + sizeof(sis_node);
     } else {
@@ -2884,6 +2915,9 @@ _grn_pat_get(
   int32_t c0 = -1, c;
   int32_t len = key_size * 16;
   PAT_AT(pat, 0, rn);
+  if (!rn) {
+    return GRN_ID_NIL;
+  }
   for (r = pat_node_get_right(pat, rn); r;) {
     PAT_AT(pat, r, rn);
     if (!rn) {
@@ -2899,6 +2933,10 @@ _grn_pat_get(
           !memcmp(k, key, key_size)) {
         if (value) {
           byte *v = (byte *)sis_get(ctx, pat, r);
+          if (!v) {
+            *value = NULL;
+            return GRN_ID_NIL;
+          }
           if (pat->obj.header.flags & GRN_OBJ_KEY_WITH_SIS) {
             *value = v + sizeof(sis_node);
           } else {
@@ -2991,6 +3029,9 @@ grn_pat_prefix_search(
   }
   KEY_ENCODE(pat, keybuf, key, key_size);
   PAT_AT(pat, 0, rn);
+  if (!rn) {
+    return GRN_NO_MEMORY_AVAILABLE;
+  }
   r = pat_node_get_right(pat, rn);
   while (r) {
     PAT_AT(pat, r, rn);
@@ -3098,6 +3139,9 @@ grn_pat_lcp_search(grn_ctx *ctx,
     return GRN_ID_NIL;
   }
   PAT_AT(pat, 0, rn);
+  if (!rn) {
+    return GRN_ID_NIL;
+  }
   for (r = pat_node_get_right(pat, rn); r;) {
     PAT_AT(pat, r, rn);
     if (!rn) {
@@ -3239,6 +3283,9 @@ grn_pat_fuzzy_search_find_prefixed_start_node_id(grn_ctx *ctx,
 
   KEY_ENCODE(data->pat, keybuf, data->key, data->prefix_match_size);
   PAT_AT(data->pat, GRN_ID_NIL, node);
+  if (!node) {
+    return GRN_ID_NIL;
+  }
   r = pat_node_get_right(data->pat, node);
   while (r) {
     PAT_AT(data->pat, r, node);
@@ -3449,6 +3496,9 @@ grn_pat_fuzzy_search_recursive(grn_ctx *ctx,
   check = pat_node_get_check(data->pat, node);
   uint32_t len = pat_node_get_key_length(data->pat, node);
   k = pat_node_get_key(ctx, data->pat, node);
+  if (!k) {
+    return;
+  }
 
   /* There are sub nodes. */
   if (check > last_check) {
@@ -3886,6 +3936,15 @@ _grn_pat_del(grn_ctx *ctx,
   grn_id id = GRN_ID_NIL;
   grn_id id0 = GRN_ID_NIL;
   PAT_AT(pat, id, node);
+  if (!node) {
+    grn_obj_set_error(ctx,
+                      (grn_obj *)pat,
+                      GRN_NO_MEMORY_AVAILABLE,
+                      id,
+                      wal_data.tag,
+                      "failed to get the root node");
+    return ctx->rc;
+  }
   proot = p = pat_node_get_right_address(pat, node);
   wal_data.record_direction = DIRECTION_RIGHT;
   grn_pat_wal_add_entry_data_set_record_direction(ctx,
@@ -4098,6 +4157,9 @@ grn_pat_delete_by_id(grn_ctx *ctx,
   {
     uint32_t key_size;
     const char *key = _grn_pat_key(ctx, pat, id, &key_size);
+    if (!key) {
+      return GRN_INVALID_ARGUMENT;
+    }
     return _grn_pat_delete(ctx, pat, key, key_size, optarg);
   }
 }
@@ -4337,6 +4399,9 @@ grn_pat_delete_with_sis(grn_ctx *ctx,
       break;
     }
     PAT_AT(pat, id, rn);
+    if (!rn) {
+      return 0;
+    }
     if (!(_key = (char *)pat_node_get_key(ctx, pat, rn))) {
       return 0;
     }
@@ -4419,6 +4484,9 @@ grn_pat_next(grn_ctx *ctx, grn_pat *pat, grn_id id)
   while (++id <= pat->header->curr_rec) {
     uint32_t key_size;
     const char *key = _grn_pat_key(ctx, pat, id, &key_size);
+    if (!key) {
+      return GRN_ID_NIL;
+    }
     if (id == grn_pat_get(ctx, pat, key, key_size, NULL)) {
       return id;
     }
@@ -4482,6 +4550,12 @@ grn_pat_scan(grn_ctx *ctx,
           uint32_t len;
           int first_key_char_len;
           key = _grn_pat_key(ctx, pat, tid, &len);
+          if (!key) {
+            /* Callers call this until the end of the string. Skip the
+             * rest to avoid an infinite loop. */
+            offset = str_len;
+            break;
+          }
           sh[n].id = tid;
           sh[n].offset = (*cp > 0) ? offset : offset0;
           first_key_char_len = grn_charlen(ctx, key, key + len);
@@ -4566,7 +4640,12 @@ grn_pat_scan(grn_ctx *ctx,
     const char *sp, *se = str + str_len;
     for (sp = str; sp < se && (unsigned int)n < sh_size; sp += len) {
       if ((tid = grn_pat_lcp_search(ctx, pat, sp, se - sp))) {
-        _grn_pat_key(ctx, pat, tid, &len);
+        if (!_grn_pat_key(ctx, pat, tid, &len)) {
+          /* Callers call this until the end of the string. Skip the
+           * rest to avoid an infinite loop. */
+          sp = se;
+          break;
+        }
         sh[n].id = tid;
         sh[n].offset = sp - str;
         sh[n].length = len;
@@ -4711,10 +4790,18 @@ grn_pat_cursor_next(grn_ctx *ctx, grn_pat_cursor *c)
               PAT_AT(c->pat, id, nmin);
               PAT_AT(c->pat, c->tail, nmax);
             }
+            if (!nmin || !nmax) {
+              c->sp = 0;
+              break;
+            }
             lmin = pat_node_get_key_length(c->pat, nmin);
             lmax = pat_node_get_key_length(c->pat, nmax);
             kmin = pat_node_get_key(ctx, c->pat, nmin);
             kmax = pat_node_get_key(ctx, c->pat, nmax);
+            if (!kmin || !kmax) {
+              c->sp = 0;
+              break;
+            }
             if ((lmin < lmax) ? (memcmp(kmin, kmax, lmin) > 0)
                               : (memcmp(kmin, kmax, lmax) >= 0)) {
               c->sp = 0;
@@ -4795,6 +4882,9 @@ set_cursor_prefix(grn_ctx *ctx,
   }
   KEY_ENCODE(pat, keybuf, key, byte_len);
   PAT_AT(pat, 0, node);
+  if (!node) {
+    return GRN_NO_MEMORY_AVAILABLE;
+  }
   id = pat_node_get_right(pat, node);
   while (id) {
     PAT_AT(pat, id, node);
@@ -4856,6 +4946,9 @@ set_cursor_near(grn_ctx *ctx,
   uint8_t keybuf[MAX_FIXED_KEY_SIZE];
   KEY_ENCODE(pat, keybuf, key, pat->key_size);
   PAT_AT(pat, 0, node);
+  if (!node) {
+    return GRN_NO_MEMORY_AVAILABLE;
+  }
   for (id = pat_node_get_right(pat, node); id;) {
     PAT_AT(pat, id, node);
     if (!node) {
@@ -4913,6 +5006,9 @@ set_cursor_common_prefix(grn_ctx *ctx,
   uint8_t keybuf[MAX_FIXED_KEY_SIZE];
   KEY_ENCODE(pat, keybuf, key, key_size);
   PAT_AT(pat, 0, node);
+  if (!node) {
+    return GRN_NO_MEMORY_AVAILABLE;
+  }
   for (id = pat_node_get_right(pat, node); id;) {
     PAT_AT(pat, id, node);
     if (!node) {
@@ -4980,6 +5076,9 @@ set_cursor_ascend(grn_ctx *ctx,
   uint8_t keybuf[MAX_FIXED_KEY_SIZE];
   KEY_ENCODE(pat, keybuf, key, key_size);
   PAT_AT(pat, 0, node);
+  if (!node) {
+    return GRN_NO_MEMORY_AVAILABLE;
+  }
   for (id = pat_node_get_right(pat, node); id;) {
     PAT_AT(pat, id, node);
     if (!node) {
@@ -5068,6 +5167,9 @@ set_cursor_descend(grn_ctx *ctx,
   uint8_t keybuf[MAX_FIXED_KEY_SIZE];
   KEY_ENCODE(pat, keybuf, key, key_size);
   PAT_AT(pat, 0, node);
+  if (!node) {
+    return GRN_NO_MEMORY_AVAILABLE;
+  }
   for (id = pat_node_get_right(pat, node); id;) {
     PAT_AT(pat, id, node);
     if (!node) {
@@ -5529,8 +5631,8 @@ grn_p_pat_node(grn_ctx *ctx, grn_pat *pat, pat_node_common *node)
          PAT_CHECK_BYTE_DIFFERENCES(check),
          PAT_CHECK_BIT_DIFFERENCES(check),
          PAT_CHECK_IS_TERMINATED(check) ? "true" : "false",
-         pat_node_get_key_length(pat, node),
-         (char *)key);
+         key ? pat_node_get_key_length(pat, node) : 0,
+         key ? (char *)key : "");
 }
 
 static void
@@ -5563,6 +5665,9 @@ grn_pat_inspect_node(grn_ctx *ctx,
   int i, c;
 
   PAT_AT(pat, id, node);
+  if (!node) {
+    return;
+  }
   c = pat_node_get_check(pat, node);
 
   for (i = 0; i < indent; i++) {
@@ -5605,7 +5710,7 @@ grn_pat_inspect_node(grn_ctx *ctx,
 
     GRN_TEXT_PUTS(ctx, buf, "[");
     key = pat_node_get_key(ctx, pat, node);
-    for (i = 0; i < key_size; i++) {
+    for (i = 0; key && i < key_size; i++) {
       int j;
       uint8_t byte = key[i];
       if (i != 0) {
@@ -6297,6 +6402,11 @@ grn_pat_node_compare_by_key(const grn_id id1, const grn_id id2, void *arg)
 
   pat_node_common *node1 = pat_node_get(ctx, pat, id1);
   pat_node_common *node2 = pat_node_get(ctx, pat, id2);
+  if (!node1 || !node2) {
+    /* grn_pat_defrag() referred all target nodes before this. So this
+     * must not happen. */
+    return 0;
+  }
   uint64_t node1_key_offset = pat_node_get_key_offset(pat, node1);
   uint64_t node2_key_offset = pat_node_get_key_offset(pat, node2);
 
@@ -6319,6 +6429,17 @@ pat_key_move(grn_ctx *ctx,
 {
   uint8_t *new_key_address;
   KEY_AT(pat, new_position, new_key_address, 0);
+  if (!new_key_address) {
+    GRN_DEFINE_NAME(pat);
+    ERR(GRN_NO_MEMORY_AVAILABLE,
+        "[pat][key][move] failed to refer new key address: <%.*s>: "
+        "new offset:%" GRN_FMT_INT64U " key size:%u",
+        name_size,
+        name,
+        new_position,
+        key_size);
+    return;
+  }
   grn_memmove(new_key_address, key, key_size);
   pat_node_set_key_position(pat, node, new_position);
 }
@@ -6352,12 +6473,24 @@ pat_key_defrag_each(grn_ctx *ctx,
                     grn_pat *pat,
                     grn_id *target_ids,
                     size_t n_targets,
-                    pat_key_defrag_each_callback callback)
+                    pat_key_defrag_each_callback callback,
+                    bool *is_failed)
 {
   uint64_t new_curr_key = 0;
+  *is_failed = false;
   for (size_t i = 0; i < n_targets; i++) {
     grn_id record_id = target_ids[i];
     pat_node_common *node = pat_node_get(ctx, pat, record_id);
+    if (!node) {
+      GRN_DEFINE_NAME(pat);
+      ERR(GRN_NO_MEMORY_AVAILABLE,
+          "[pat][defrag][key] failed to refer node: <%.*s>: %u",
+          name_size,
+          name,
+          record_id);
+      *is_failed = true;
+      break;
+    }
 
     /* Check if the key to be added can fit in the current segment. */
     uint32_t key_length = pat_node_get_key_length(pat, node);
@@ -6375,6 +6508,21 @@ pat_key_defrag_each(grn_ctx *ctx,
     if (node_key_offset != new_curr_key) {
       uint8_t *key_address;
       KEY_AT(pat, node_key_offset, key_address, 0);
+      uint8_t *new_key_address;
+      KEY_AT(pat, new_curr_key, new_key_address, 0);
+      if (!key_address || !new_key_address) {
+        GRN_DEFINE_NAME(pat);
+        ERR(GRN_NO_MEMORY_AVAILABLE,
+            "[pat][defrag][key] failed to refer key: <%.*s>: %u: "
+            "offset:%" GRN_FMT_INT64U " new offset:%" GRN_FMT_INT64U,
+            name_size,
+            name,
+            record_id,
+            node_key_offset,
+            new_curr_key);
+        *is_failed = true;
+        break;
+      }
 
       grn_pat_wal_add_entry_data wal_data = {0};
       wal_data.event = GRN_WAL_EVENT_DEFRAG_KEY;
@@ -6385,7 +6533,9 @@ pat_key_defrag_each(grn_ctx *ctx,
       wal_data.key_offset = new_curr_key;
       wal_data.tag = "[pat][defrag][key]";
 
-      callback(ctx, node, &wal_data);
+      if (callback) {
+        callback(ctx, node, &wal_data);
+      }
     }
     new_curr_key += key_length;
   }
@@ -6468,9 +6618,14 @@ grn_pat_defrag(grn_ctx *ctx, grn_pat *pat)
   /* First, get the number of targets. */
   size_t n_targets = 0;
   grn_id active_max_id = GRN_ID_NIL;
+  bool is_failed = false;
   GRN_PAT_EACH_BEGIN(ctx, pat, cursor, id)
   {
     pat_node_common *node = pat_node_get(ctx, pat, id);
+    if (!node) {
+      is_failed = true;
+      break;
+    }
     if (active_max_id < id) {
       active_max_id = id;
     }
@@ -6480,6 +6635,16 @@ grn_pat_defrag(grn_ctx *ctx, grn_pat *pat)
     n_targets++;
   }
   GRN_PAT_EACH_END(ctx, cursor);
+  /* The cursor stops without visiting all nodes when it fails to
+   * refer a node. Defragmenting only some keys breaks other keys. */
+  if (is_failed || ctx->rc != GRN_SUCCESS) {
+    GRN_DEFINE_NAME(pat);
+    ERR(GRN_NO_MEMORY_AVAILABLE,
+        "[pat][defrag] failed to refer node: <%.*s>",
+        name_size,
+        name);
+    return reduced_bytes;
+  }
 
   /* Allocate only the necessary areas. */
   grn_id *target_ids = NULL;
@@ -6500,28 +6665,70 @@ grn_pat_defrag(grn_ctx *ctx, grn_pat *pat)
   GRN_PAT_EACH_BEGIN(ctx, pat, cursor, id)
   {
     pat_node_common *node = pat_node_get(ctx, pat, id);
+    if (!node) {
+      is_failed = true;
+      break;
+    }
     if (pat_node_is_key_immediate(pat, node)) {
       continue;
     }
     target_ids[n_targets++] = id;
   }
   GRN_PAT_EACH_END(ctx, cursor);
+  if (is_failed || ctx->rc != GRN_SUCCESS) {
+    GRN_DEFINE_NAME(pat);
+    ERR(GRN_NO_MEMORY_AVAILABLE,
+        "[pat][defrag] failed to refer target node: <%.*s>",
+        name_size,
+        name);
+    GRN_FREE(target_ids);
+    return reduced_bytes;
+  }
 
   /* Defragment from the head of the key segment. */
   pat_node_compare_by_key_data data = {ctx, pat};
   grn_qsort_r_grn_id(target_ids, n_targets, grn_pat_node_compare_by_key, &data);
 
+  /* Check that all nodes and keys can be referred before we add any
+   * WAL entry. GRN_WAL_EVENT_DEFRAG_KEY entries must be followed by
+   * GRN_WAL_EVENT_DEFRAG_CURRENT_KEY. If other entries follow them,
+   * recover processes them as a part of the next defrag. */
+  pat_key_defrag_each(ctx, pat, target_ids, n_targets, NULL, &is_failed);
+  if (is_failed) {
+    GRN_FREE(target_ids);
+    return reduced_bytes;
+  }
   uint64_t new_curr_key =
     pat_key_defrag_each(ctx,
                         pat,
                         target_ids,
                         n_targets,
-                        pat_key_defrag_wal_add_entry_callback);
+                        pat_key_defrag_wal_add_entry_callback,
+                        &is_failed);
+  if (is_failed) {
+    /* All nodes and keys are referred above. So this must not
+     * happen. Nothing is changed yet. */
+    GRN_FREE(target_ids);
+    return reduced_bytes;
+  }
   wal_data.record_id = active_max_id;
   wal_data.key_offset = new_curr_key;
   grn_pat_wal_add_entry(ctx, &wal_data);
 
-  pat_key_defrag_each(ctx, pat, target_ids, n_targets, pat_key_defrag_callback);
+  pat_key_defrag_each(ctx,
+                      pat,
+                      target_ids,
+                      n_targets,
+                      pat_key_defrag_callback,
+                      &is_failed);
+  if (is_failed) {
+    /* Some keys were moved but the rest keys aren't moved. We must not
+     * shrink the total key size but we must clear garbages because
+     * keys of them may be overwritten. */
+    grn_pat_defrag_clear_delinfos(ctx, pat, active_max_id);
+    GRN_FREE(target_ids);
+    return reduced_bytes;
+  }
   reduced_bytes = grn_pat_total_key_size(ctx, pat) - new_curr_key;
   pat_update_total_key_size(ctx, pat, new_curr_key);
   grn_pat_defrag_clear_delinfos(ctx, pat, active_max_id);
