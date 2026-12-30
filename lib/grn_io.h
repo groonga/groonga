@@ -566,6 +566,21 @@ grn_io_init_from_env(void);
 uint32_t
 grn_io_expire(grn_ctx *ctx, grn_io *io, uint32_t count_thresh, uint32_t limit);
 
+/* Unmaps segments that aren't referenced. Changes in them are written
+ * back before they are unmapped when the IO backend needs it. They
+ * are mapped again when they are needed.
+ *
+ * If keep_used is true, segments that are used after the previous
+ * call are kept. It's for reducing memory usage without unmapping
+ * segments that will be used soon.
+ *
+ * The caller must ensure that nobody uses the grn_io while this is
+ * running and nobody keeps an address in a segment over this. A
+ * grn_io doesn't count references of segments that are accessed by
+ * grn_io_array_at(). */
+uint32_t
+grn_io_expire_segments(grn_ctx *ctx, grn_io *io, bool keep_used);
+
 grn_rc
 grn_io_flush(grn_ctx *ctx, grn_io *io);
 
