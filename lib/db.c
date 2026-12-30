@@ -14692,7 +14692,42 @@ int
 grn_obj_expire(grn_ctx *ctx, grn_obj *obj, int threshold)
 {
   GRN_API_ENTER;
-  GRN_API_RETURN(0);
+  if (!obj) {
+    GRN_API_RETURN(GRN_SUCCESS);
+  }
+  bool keep_used = (threshold > 0);
+  switch (obj->header.type) {
+  case GRN_DB:
+    {
+      grn_db *db = (grn_db *)obj;
+      grn_obj_expire(ctx, db->keys, threshold);
+      if (db->specs) {
+        grn_obj_expire(ctx, (grn_obj *)(db->specs), threshold);
+      }
+      grn_obj_expire(ctx, (grn_obj *)(db->config), threshold);
+      grn_options_expire(ctx, db->options, threshold);
+    }
+    break;
+  case GRN_TABLE_DAT_KEY:
+    /* grn_dat maps whole files by itself. */
+    break;
+  case GRN_COLUMN_INDEX:
+    {
+      grn_ii *ii = (grn_ii *)obj;
+      grn_io_expire_segments(ctx, ii->seg, keep_used);
+      grn_io_expire_segments(ctx, ii->chunk, keep_used);
+    }
+    break;
+  default:
+    {
+      grn_io *io = grn_obj_get_io(ctx, obj);
+      if (io) {
+        grn_io_expire_segments(ctx, io, keep_used);
+      }
+    }
+    break;
+  }
+  GRN_API_RETURN(ctx->rc);
 }
 
 int

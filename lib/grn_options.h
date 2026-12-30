@@ -42,6 +42,8 @@ grn_rc
 grn_options_clear_lock(grn_ctx *ctx, grn_options *options);
 bool
 grn_options_is_corrupt(grn_ctx *ctx, grn_options *options);
+void
+grn_options_expire(grn_ctx *ctx, grn_options *options, int threshold);
 grn_rc
 grn_options_flush(grn_ctx *ctx, grn_options *options);
 

@@ -1818,6 +1818,60 @@ grn_io_seg_expire(grn_ctx *ctx, grn_io *io, uint32_t segno, uint32_t nretry)
 }
 
 uint32_t
+grn_io_expire_segments(grn_ctx *ctx, grn_io *io, bool keep_used)
+{
+  /* A temporary grn_io doesn't have any file. Its segments can't be
+   * read again. */
+  if (!io->fis || !io->maps) {
+    return 0;
+  }
+  uint32_t n_arrays = io->header->n_arrays;
+  if (io->ainfo) {
+    uint32_t i;
+    for (i = 0; i < n_arrays; i++) {
+      grn_io_array_info *ainfo = &(io->ainfo[i]);
+      memset(ainfo->addrs, 0, sizeof(void *) * ainfo->max_n_segments);
+    }
+  }
+  uint32_t n_segments = io->max_map_seg + 1;
+  if (n_segments > io->header->max_segment) {
+    n_segments = io->header->max_segment;
+  }
+  uint32_t n = 0;
+  uint32_t segno;
+  for (segno = 0; segno < n_segments; segno++) {
+    grn_io_mapinfo *info = &(io->maps[segno]);
+    if (!info->map || info->nref != 0) {
+      continue;
+    }
+    if (keep_used && info->count == grn_gtick) {
+      /* grn_io_seg_ref() set this. It's also called for the next
+       * grn_io_array_at() because addresses are cleared above. */
+      info->count = grn_gtick - 1;
+      continue;
+    }
+    fileinfo *fi = grn_io_get_segment_file_info(io, segno);
+    if (grn_io_file_unmap(ctx, io, fi, info->map, io->header->segment_size) !=
+        0) {
+      /* Keep the mapping. It's written back later. */
+      continue;
+    }
+    info->map = NULL;
+    uint32_t nmaps;
+    GRN_ATOMIC_ADD_EX(&io->nmaps, -1, nmaps);
+    n++;
+  }
+  if (n > 0) {
+    GRN_LOG(ctx,
+            GRN_LOG_DEBUG,
+            "[io][expire][segments] expired: <%s>: %u",
+            io->path,
+            n);
+  }
+  return n;
+}
+
+uint32_t
 grn_io_expire(grn_ctx *ctx, grn_io *io, uint32_t count_thresh, uint32_t limit)
 {
   uint32_t m, n = 0, ln = io->nmaps;

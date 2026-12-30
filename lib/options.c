@@ -166,6 +166,12 @@ grn_options_is_corrupt(grn_ctx *ctx, grn_options *options)
   return grn_obj_is_corrupt(ctx, (grn_obj *)(options->values));
 }
 
+void
+grn_options_expire(grn_ctx *ctx, grn_options *options, int threshold)
+{
+  grn_obj_expire(ctx, (grn_obj *)(options->values), threshold);
+}
+
 grn_rc
 grn_options_flush(grn_ctx *ctx, grn_options *options)
 {

@@ -1845,18 +1845,33 @@ grn_obj_get_range(grn_ctx *ctx, grn_obj *obj);
   ((obj)->header.type == GRN_TABLE_NO_KEY ? GRN_ID_NIL : (obj)->header.domain)
 
 /**
- * \brief Free allocatable memory occupied by an object based on a threshold.
+ * \brief Unmap the mapped memory of an object.
  *
- * \note This function is not implemented yet.
- *       The \ref grn_obj_expire function is intended to serve as a
- *       generic version of grn_ii_expire() and grn_io_expire().
+ * This unmaps segments of the object that aren't referenced. Changes
+ * in them are written back before they are unmapped when the IO
+ * backend needs it. They are mapped again when they are needed. So
+ * this doesn't change any data.
+ *
+ * If `threshold` is `0`, all of them are unmapped. If `threshold` is
+ * larger than `0`, segments that are used after the previous call for
+ * the object are kept. It's for reducing memory usage without
+ * unmapping segments that will be used soon.
+ *
+ * For a database, this unmaps only the memory of the database
+ * itself. Call this for each table and column too if their memory
+ * should be unmapped.
+ *
+ * The caller must ensure that no other thread uses the object while
+ * this is running. This must not be called while a cursor on the
+ * object is opened.
  *
  * \param ctx The context object.
- * \param obj The target object whose memory is to be managed.
- * \param threshold The threshold value used as a benchmark for freeing memory
- *                  spaces.
+ * \param obj The target object: a database, a table or a column.
+ * \param threshold `0` to unmap all segments. Larger than `0` to keep
+ *                  segments that are used after the previous call.
  *
- * \return \ref GRN_SUCCESS on success.
+ * \return \ref GRN_SUCCESS on success, the appropriate \ref grn_rc on
+ *         error.
  */
 GRN_API int
 grn_obj_expire(grn_ctx *ctx, grn_obj *obj, int threshold);
