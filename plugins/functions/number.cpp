@@ -158,18 +158,12 @@ namespace {
       classify<double>(ctx, number, &casted_interval, classed_number);
       break;
     default:
-      {
-        grn_obj inspected;
-        GRN_TEXT_INIT(&inspected, 0);
-        grn_inspect(ctx, &inspected, number);
-        GRN_PLUGIN_ERROR(
-          ctx,
-          GRN_FUNCTION_NOT_IMPLEMENTED,
-          "%s(): unsupported type: %s",
-          FUNCTION_NAME,
-          grn_type_id_to_string_builtin(ctx, number->header.domain));
-        GRN_OBJ_FIN(ctx, &inspected);
-      }
+      GRN_PLUGIN_ERROR(
+        ctx,
+        GRN_FUNCTION_NOT_IMPLEMENTED,
+        "%s(): unsupported type: %s",
+        FUNCTION_NAME,
+        grn_type_id_to_string_builtin(ctx, number->header.domain));
       break;
     }
 
@@ -292,18 +286,12 @@ namespace {
       round<double>(ctx, target, n_digits, rounded);
       break;
     default:
-      {
-        grn_obj inspected;
-        GRN_TEXT_INIT(&inspected, 0);
-        grn_inspect(ctx, &inspected, target);
-        GRN_PLUGIN_ERROR(
-          ctx,
-          GRN_FUNCTION_NOT_IMPLEMENTED,
-          "%s(): unsupported type: %s",
-          FUNCTION_NAME,
-          grn_type_id_to_string_builtin(ctx, target->header.domain));
-        GRN_OBJ_FIN(ctx, &inspected);
-      }
+      GRN_PLUGIN_ERROR(
+        ctx,
+        GRN_FUNCTION_NOT_IMPLEMENTED,
+        "%s(): unsupported type: %s",
+        FUNCTION_NAME,
+        grn_type_id_to_string_builtin(ctx, target->header.domain));
       break;
     }
     return rounded;
