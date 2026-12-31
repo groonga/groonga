@@ -221,6 +221,54 @@ grn_ctx_stream_out_func(grn_ctx *c, int flags, void *stream);
 grn_rc
 grn_db_init_builtin_procs(grn_ctx *ctx);
 
+/* This is for continuing a process after an error and reporting the
+ * error later. For example, we can continue removing an object after
+ * we fail to close it. Functions may return ctx->rc. So we must clear
+ * the error before we continue. */
+typedef struct {
+  grn_rc rc;
+  unsigned char errlvl;
+  unsigned int errline;
+  const char *errfile;
+  const char *errfunc;
+  char errbuf[GRN_CTX_MSGSIZE];
+} grn_ctx_error;
+
+/* This saves the current error to error and clears the current
+ * error. This does nothing for the current context when there is no
+ * error. Callers may keep the error message with GRN_SUCCESS. */
+static inline void
+grn_ctx_error_stash(grn_ctx *ctx, grn_ctx_error *error)
+{
+  error->rc = ctx->rc;
+  if (error->rc == GRN_SUCCESS) {
+    return;
+  }
+  error->errlvl = ctx->errlvl;
+  error->errline = ctx->errline;
+  error->errfile = ctx->errfile;
+  error->errfunc = ctx->errfunc;
+  grn_strcpy(error->errbuf, GRN_CTX_MSGSIZE, ctx->errbuf);
+  ERRCLR(ctx);
+}
+
+/* This restores the error saved by grn_ctx_error_stash() when rc is
+ * GRN_SUCCESS. This returns the result rc. */
+static inline grn_rc
+grn_ctx_error_unstash(grn_ctx *ctx, grn_ctx_error *error, grn_rc rc)
+{
+  if (rc != GRN_SUCCESS || error->rc == GRN_SUCCESS) {
+    return rc;
+  }
+  ctx->rc = error->rc;
+  ctx->errlvl = error->errlvl;
+  ctx->errline = error->errline;
+  ctx->errfile = error->errfile;
+  ctx->errfunc = error->errfunc;
+  grn_strcpy(ctx->errbuf, GRN_CTX_MSGSIZE, error->errbuf);
+  return error->rc;
+}
+
 #ifdef __cplusplus
 }
 #endif
