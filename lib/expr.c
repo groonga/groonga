@@ -1408,17 +1408,12 @@ grn_expr_append_obj(
           if (dfi) {
             dfi->code->flags |= GRN_EXPR_CODE_RELATIONAL_EXPRESSION;
           } else {
-            grn_obj inspected;
-            GRN_TEXT_INIT(&inspected, 0);
-            grn_inspect(ctx, &inspected, expr);
             ERR(GRN_SYNTAX_ERROR,
                 "[expr][append][obj] "
-                "stack under flow in relative op: <%s>(%d): %.*s",
+                "stack under flow in relative op: <%s>(%d): %s",
                 grn_operator_to_string(op),
                 nargs,
-                (int)GRN_TEXT_LEN(&inspected),
-                GRN_TEXT_VALUE(&inspected));
-            GRN_OBJ_FIN(ctx, &inspected);
+                grn_ctx_inspect(ctx, expr));
           }
         }
       }
@@ -2754,14 +2749,9 @@ scan_info_build_match_expr_codes(
     break;
   case GRN_PROC:
     if (!grn_obj_is_scorer_proc(ctx, ec->value)) {
-      grn_obj inspected;
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, ec->value);
       ERR(GRN_INVALID_ARGUMENT,
-          "procedure must be scorer: <%.*s>",
-          (int)GRN_TEXT_LEN(&inspected),
-          GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+          "procedure must be scorer: <%s>",
+          grn_ctx_inspect(ctx, ec->value));
       return expr->codes_curr;
     }
     i++;
@@ -2795,16 +2785,9 @@ scan_info_build_match_expr_codes(
     break;
   default:
     {
-      grn_obj inspected;
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, ec->value);
-
       ERR(GRN_INVALID_ARGUMENT,
-          "invalid match target: %.*s",
-          (int)GRN_TEXT_LEN(&inspected),
-          GRN_TEXT_VALUE(&inspected));
-
-      GRN_OBJ_FIN(ctx, &inspected);
+          "invalid match target: %s",
+          grn_ctx_inspect(ctx, ec->value));
       return expr->codes_curr;
     }
     break;
@@ -6235,30 +6218,20 @@ grn_expr_parse(grn_ctx *ctx,
 
   efsi.v = grn_expr_get_var_by_offset(ctx, expr, 0);
   if (!efsi.v) {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, expr);
     ERR(GRN_INVALID_ARGUMENT,
-        "%s variable is not defined: <%.*s>",
+        "%s variable is not defined: <%s>",
         tag,
-        (int)GRN_TEXT_LEN(&inspected),
-        GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+        grn_ctx_inspect(ctx, expr));
     goto exit;
   }
 
   efsi.table = grn_ctx_at(ctx, efsi.v->header.domain);
   if (!efsi.table) {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, expr);
     ERR(GRN_INVALID_ARGUMENT,
-        "%s variable refers to a nonexistent table: <%u>: <%.*s>",
+        "%s variable refers to a nonexistent table: <%u>: <%s>",
         tag,
         efsi.v->header.domain,
-        (int)GRN_TEXT_LEN(&inspected),
-        GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+        grn_ctx_inspect(ctx, expr));
     goto exit;
   }
 
@@ -7268,15 +7241,10 @@ grn_expr_syntax_expand_query_by_table(grn_ctx *ctx,
   data.expanded_query = expanded_query;
 
   if (!grn_obj_is_column(ctx, expanded_term_column)) {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, expanded_term_column);
     ERR(GRN_INVALID_ARGUMENT,
         "[query][expand][table] "
-        "expanded term column must be a column: <%.*s>",
-        (int)GRN_TEXT_LEN(&inspected),
-        GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+        "expanded term column must be a column: <%s>",
+        grn_ctx_inspect(ctx, expanded_term_column));
     GRN_API_RETURN(ctx->rc);
   }
   table = grn_column_table(ctx, expanded_term_column);
@@ -7289,15 +7257,10 @@ grn_expr_syntax_expand_query_by_table(grn_ctx *ctx,
     } else if (grn_obj_is_data_column(ctx, term_column)) {
       term_column_is_key = false;
     } else {
-      grn_obj inspected;
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, term_column);
       ERR(GRN_INVALID_ARGUMENT,
           "[query][expand][table] "
-          "term column must be NULL, _key or a data column: <%.*s>",
-          (int)GRN_TEXT_LEN(&inspected),
-          GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+          "term column must be NULL, _key or a data column: <%s>",
+          grn_ctx_inspect(ctx, term_column));
       GRN_API_RETURN(ctx->rc);
     }
     grn_id term_table_id;

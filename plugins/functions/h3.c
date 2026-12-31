@@ -41,17 +41,12 @@ grn_h3_ensure_wgs84_geo_point(grn_ctx *ctx,
     }
   }
 
-  grn_obj inspected;
-  GRN_TEXT_INIT(&inspected, 0);
-  grn_inspect(ctx, &inspected, input);
   GRN_PLUGIN_ERROR(ctx,
                    GRN_INVALID_ARGUMENT,
-                   "%s %s must be WGS84GeoPoint: %.*s",
+                   "%s %s must be WGS84GeoPoint: %s",
                    tag,
                    input_name,
-                   (int)GRN_TEXT_LEN(&inspected),
-                   GRN_TEXT_VALUE(&inspected));
-  GRN_OBJ_FIN(ctx, &inspected);
+                   grn_ctx_inspect(ctx, input));
   return NULL;
 }
 
@@ -164,17 +159,11 @@ applier_h3_grid_distance(grn_ctx *ctx, grn_applier_data *data)
 
   if (!(grn_obj_is_scalar_column(ctx, input_column) ||
         grn_obj_is_scalar_accessor(ctx, input_column))) {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, input_column);
-    GRN_PLUGIN_ERROR(
-      ctx,
-      GRN_INVALID_ARGUMENT,
-      "%s 1st argument must be a scalar column or accessor: %.*s",
-      tag,
-      (int)(GRN_TEXT_LEN(&inspected)),
-      GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+    GRN_PLUGIN_ERROR(ctx,
+                     GRN_INVALID_ARGUMENT,
+                     "%s 1st argument must be a scalar column or accessor: %s",
+                     tag,
+                     grn_ctx_inspect(ctx, input_column));
     return ctx->rc;
   }
   grn_id input_column_range = grn_obj_get_range(ctx, input_column);

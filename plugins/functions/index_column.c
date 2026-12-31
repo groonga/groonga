@@ -180,17 +180,12 @@ caller_index_info_init(grn_ctx *ctx,
   }
 
   if (!grn_obj_is_text_family_bulk(ctx, index_column_name)) {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, index_column_name);
     GRN_PLUGIN_ERROR(ctx,
                      GRN_INVALID_ARGUMENT,
                      "%s: "
-                     "the first argument must be index column name: %.*s",
+                     "the first argument must be index column name: %s",
                      error_message_label,
-                     (int)GRN_TEXT_LEN(&inspected),
-                     GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+                     grn_ctx_inspect(ctx, index_column_name));
     caller_index_info_fin(ctx, caller_index_info);
     return ctx->rc;
   }
@@ -345,15 +340,10 @@ func_index_column_source_records(grn_ctx *ctx,
       break;
     default :
       {
-        grn_obj inspected;
-        GRN_TEXT_INIT(&inspected, 0);
-        grn_inspect(ctx, &inspected, options);
         GRN_PLUGIN_ERROR(ctx, GRN_INVALID_ARGUMENT,
                          "index_column_source_records(): "
-                         "2nd argument must be object literal: <%.*s>",
-                         (int)GRN_TEXT_LEN(&inspected),
-                         GRN_TEXT_VALUE(&inspected));
-        GRN_OBJ_FIN(ctx, &inspected);
+                         "2nd argument must be object literal: <%s>",
+                         grn_ctx_inspect(ctx, options));
         caller_index_info_fin(ctx, &caller_index_info);
         return NULL;
       }

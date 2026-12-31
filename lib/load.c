@@ -398,19 +398,14 @@ grn_loader_bracket_set_value_reference(grn_ctx *ctx,
       GRN_RECORD_PUT(ctx, &vector, sub_data.id);
     } else if (element->header.domain == GRN_JSON_LOAD_OPEN_BRACKET) {
       GRN_DEFINE_NAME(data->table);
-      grn_obj inspected;
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, element);
       ERR(GRN_INVALID_ARGUMENT,
           "[table][load][%.*s][%.*s] can't use [...] for reference column: "
-          "%.*s",
+          "%s",
           name_size,
           name,
           data->current.column_name_size,
           data->current.column_name,
-          (int)GRN_TEXT_LEN(&inspected),
-          GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+          grn_ctx_inspect(ctx, element));
       goto exit;
     } else if (element->header.domain == range_id) {
       GRN_RECORD_PUT(ctx, &vector, GRN_RECORD_VALUE(element));
@@ -483,20 +478,15 @@ grn_loader_bracket_set_value_text(grn_ctx *ctx,
       }
     } else if (element->header.domain == GRN_JSON_LOAD_OPEN_BRACKET) {
       GRN_DEFINE_NAME(data->table);
-      grn_obj inspected;
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, element);
       ERR(GRN_INVALID_ARGUMENT,
           "[table][load][%.*s][%.*s] "
           "can't use [...] for variable size data column: "
-          "%.*s",
+          "%s",
           name_size,
           name,
           data->current.column_name_size,
           data->current.column_name,
-          (int)GRN_TEXT_LEN(&inspected),
-          GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+          grn_ctx_inspect(ctx, element));
       goto exit;
     } else if (grn_obj_is_text_family_bulk(ctx, element)) {
       grn_vector_add_element(ctx,
@@ -554,9 +544,6 @@ grn_loader_bracket_set_value_fix_size(grn_ctx *ctx,
     if (element->header.domain == GRN_JSON_LOAD_OPEN_BRACE ||
         element->header.domain == GRN_JSON_LOAD_OPEN_BRACKET) {
       GRN_DEFINE_NAME(data->table);
-      grn_obj inspected;
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, element);
       const char *example;
       if (element->header.domain == GRN_JSON_LOAD_OPEN_BRACE) {
         example = "{...}";
@@ -566,15 +553,13 @@ grn_loader_bracket_set_value_fix_size(grn_ctx *ctx,
       ERR(GRN_INVALID_ARGUMENT,
           "[table][load][%.*s][%.*s] "
           "can't use %s for fixed size data column: "
-          "%.*s",
+          "%s",
           name_size,
           name,
           data->current.column_name_size,
           data->current.column_name,
           example,
-          (int)GRN_TEXT_LEN(&inspected),
-          GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+          grn_ctx_inspect(ctx, element));
       goto exit;
     } else if (element->header.domain == range_id) {
       grn_bulk_write(ctx,
@@ -796,17 +781,12 @@ grn_loader_parse_id_value(grn_ctx *ctx,
       GRN_UINT32_INIT(&casted_value, 0);
       if (grn_obj_cast(ctx, value, &casted_value, false) != GRN_SUCCESS) {
         GRN_DEFINE_NAME(data->table);
-        grn_obj inspected;
-        GRN_TEXT_INIT(&inspected, 0);
-        grn_inspect(ctx, &inspected, value);
         ERR(GRN_INVALID_ARGUMENT,
-            "[table][load][%.*s][%s] failed to cast to <UInt32>: <%.*s>",
+            "[table][load][%.*s][%s] failed to cast to <UInt32>: <%s>",
             name_size,
             name,
             GRN_COLUMN_NAME_ID,
-            (int)GRN_TEXT_LEN(&inspected),
-            GRN_TEXT_VALUE(&inspected));
-        GRN_OBJ_FIN(ctx, &inspected);
+            grn_ctx_inspect(ctx, value));
       } else {
         data->id = GRN_UINT32_VALUE(&casted_value);
       }
@@ -831,16 +811,11 @@ grn_loader_brace_add_record_internal(grn_ctx *ctx,
   for (; value < value_end; value = values_next(ctx, value)) {
     if (!grn_obj_is_text_family_bulk(ctx, value)) {
       GRN_DEFINE_NAME(data->table);
-      grn_obj inspected;
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, value);
       ERR(GRN_INVALID_ARGUMENT,
-          "[table][load][%.*s] column name must be string: <%.*s>",
+          "[table][load][%.*s] column name must be string: <%s>",
           name_size,
           name,
-          (int)GRN_TEXT_LEN(&inspected),
-          GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+          grn_ctx_inspect(ctx, value));
       return;
     }
 
@@ -992,17 +967,12 @@ grn_loader_bracket_set_columns(grn_ctx *ctx,
   for (; value < value_end; value = values_next(ctx, value), i++) {
     if (!grn_obj_is_text_family_bulk(ctx, value)) {
       GRN_DEFINE_NAME(loader->table);
-      grn_obj inspected;
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, value);
       ERR(GRN_INVALID_ARGUMENT,
-          "[table][load][%.*s] column name must be string: <%.*s>",
+          "[table][load][%.*s] column name must be string: <%s>",
           name_size,
           name,
-          (int)GRN_TEXT_LEN(&inspected),
-          GRN_TEXT_VALUE(&inspected));
+          grn_ctx_inspect(ctx, value));
       grn_loader_save_error(ctx, loader);
-      GRN_OBJ_FIN(ctx, &inspected);
       loader->columns_status = GRN_LOADER_COLUMNS_BROKEN;
       return;
     }

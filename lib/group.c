@@ -464,19 +464,14 @@ grn_table_group_aggregator_prepare(grn_ctx *ctx,
   aggregator->data.aggregator = expr->codes[0].value;
 
   if (!grn_obj_is_aggregator_proc(ctx, aggregator->data.aggregator)) {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect_limited(ctx, &inspected, aggregator->data.aggregator);
     ERR(GRN_INVALID_ARGUMENT,
         "[table-group-aggregator][prepare][%.*s] "
-        "must be an aggregator: <%.*s>: <%.*s>",
+        "must be an aggregator: <%s>: <%.*s>",
         (int)(aggregator->output_column_name_len),
         aggregator->output_column_name,
-        (int)GRN_TEXT_LEN(&inspected),
-        GRN_TEXT_VALUE(&inspected),
+        grn_ctx_inspect_limited(ctx, aggregator->data.aggregator),
         (int)(aggregator->expression_len),
         aggregator->expression);
-    GRN_OBJ_FIN(ctx, &inspected);
     return;
   }
 
@@ -1603,14 +1598,9 @@ grn_table_group_results_prepare(grn_ctx *ctx,
           flags |= GRN_OBJ_KEY_VAR_SIZE;
         } else {
           if (key_type_id == GRN_ID_NIL) {
-            grn_obj inspected;
-            GRN_TEXT_INIT(&inspected, 0);
-            grn_inspect(ctx, &inspected, keys[0].key);
             ERR(GRN_INVALID_ARGUMENT,
-                "[table][group] unknown key type: %.*s",
-                (int)GRN_TEXT_LEN(&inspected),
-                GRN_TEXT_VALUE(&inspected));
-            GRN_OBJ_FIN(ctx, &inspected);
+                "[table][group] unknown key type: %s",
+                grn_ctx_inspect(ctx, keys[0].key));
             return ctx->rc;
           }
           key_type = grn_ctx_at(ctx, key_type_id);
@@ -1729,14 +1719,9 @@ grn_table_group(grn_ctx *ctx, grn_obj *table,
         grn_obj_flags range_flags = 0;
         grn_obj_get_range_info(ctx, kp->key, &range_id, &range_flags);
         if (range_id == GRN_ID_NIL) {
-          grn_obj inspected;
-          GRN_TEXT_INIT(&inspected, 0);
-          grn_inspect(ctx, &inspected, kp->key);
           ERR(GRN_INVALID_ARGUMENT,
-              "[table][group] unknown key type: %.*s",
-              (int)GRN_TEXT_LEN(&inspected),
-              GRN_TEXT_VALUE(&inspected));
-          GRN_OBJ_FIN(ctx, &inspected);
+              "[table][group] unknown key type: %s",
+              grn_ctx_inspect(ctx, kp->key));
           goto exit;
         }
         if (range_flags & GRN_OBJ_VECTOR) {

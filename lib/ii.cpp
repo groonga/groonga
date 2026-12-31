@@ -9872,20 +9872,15 @@ grn_uvector2updspecs_data(grn_ctx *ctx,
           int domain_name_size;
           domain_name_size =
             grn_obj_name(ctx, domain, domain_name, GRN_TABLE_MAX_KEY_SIZE);
-          grn_obj inspected_element;
-          GRN_TEXT_INIT(&inspected_element, 0);
-          grn_inspect(ctx, &inspected_element, &element_buffer);
           GRN_LOG(ctx,
                   GRN_LOG_WARNING,
                   "[ii][updspec][uvector][data][%.*s] "
-                  "failed to cast to <%.*s>: <%.*s>",
+                  "failed to cast to <%.*s>: <%s>",
                   name_size,
                   name,
                   domain_name_size,
                   domain_name,
-                  (int)GRN_TEXT_LEN(&inspected_element),
-                  GRN_TEXT_VALUE(&inspected_element));
-          GRN_OBJ_FIN(ctx, &inspected_element);
+                  grn_ctx_inspect(ctx, &element_buffer));
         }
       }
       element = GRN_BULK_HEAD(&casted_element_buffer);
@@ -12538,21 +12533,11 @@ grn_result_set_add_table_cursor(grn_ctx *ctx,
   GRN_API_ENTER;
   grn_obj *table = grn_table_cursor_table(ctx, cursor);
   if (result_set->obj.header.domain != DB_OBJ(table)->id) {
-    grn_obj result_set_inspected;
-    grn_obj table_inspected;
-    GRN_TEXT_INIT(&result_set_inspected, 0);
-    GRN_TEXT_INIT(&table_inspected, 0);
-    grn_inspect_limited(ctx, &result_set_inspected, (grn_obj *)result_set);
-    grn_inspect_limited(ctx, &table_inspected, table);
     ERR(GRN_INVALID_ARGUMENT,
         "[result-set][add-table-cursor] "
-        "table must be the domain of the result set: %.*s: %.*s",
-        (int)GRN_TEXT_LEN(&result_set_inspected),
-        GRN_TEXT_VALUE(&result_set_inspected),
-        (int)GRN_TEXT_LEN(&table_inspected),
-        GRN_TEXT_VALUE(&table_inspected));
-    GRN_OBJ_FIN(ctx, &result_set_inspected);
-    GRN_OBJ_FIN(ctx, &table_inspected);
+        "table must be the domain of the result set: %s: %s",
+        grn_ctx_inspect_limited(ctx, (grn_obj *)result_set),
+        grn_ctx_inspect_limited(ctx, table));
     GRN_API_RETURN(ctx->rc);
   }
 
@@ -12584,21 +12569,11 @@ grn_result_set_add_index_cursor(grn_ctx *ctx,
 
   grn_obj *index_column = grn_index_cursor_get_index_column(ctx, cursor);
   if (result_set->obj.header.domain != DB_OBJ(index_column)->range) {
-    grn_obj result_set_inspected;
-    grn_obj index_column_inspected;
-    GRN_TEXT_INIT(&result_set_inspected, 0);
-    GRN_TEXT_INIT(&index_column_inspected, 0);
-    grn_inspect_limited(ctx, &result_set_inspected, (grn_obj *)result_set);
-    grn_inspect_limited(ctx, &index_column_inspected, index_column);
     ERR(GRN_INVALID_ARGUMENT,
         "[result-set][add-index-cursor] "
-        "not an index column for the result set: %.*s: %.*s",
-        (int)GRN_TEXT_LEN(&result_set_inspected),
-        GRN_TEXT_VALUE(&result_set_inspected),
-        (int)GRN_TEXT_LEN(&index_column_inspected),
-        GRN_TEXT_VALUE(&index_column_inspected));
-    GRN_OBJ_FIN(ctx, &result_set_inspected);
-    GRN_OBJ_FIN(ctx, &index_column_inspected);
+        "not an index column for the result set: %s: %s",
+        grn_ctx_inspect_limited(ctx, (grn_obj *)result_set),
+        grn_ctx_inspect_limited(ctx, index_column));
     GRN_API_RETURN(ctx->rc);
   }
 
@@ -12644,21 +12619,11 @@ grn_result_set_add_ii_cursor(grn_ctx *ctx,
 
   grn_obj *index_column = (grn_obj *)(cursor->ii);
   if (result_set->obj.header.domain != DB_OBJ(index_column)->range) {
-    grn_obj result_set_inspected;
-    grn_obj index_column_inspected;
-    GRN_TEXT_INIT(&result_set_inspected, 0);
-    GRN_TEXT_INIT(&index_column_inspected, 0);
-    grn_inspect_limited(ctx, &result_set_inspected, (grn_obj *)result_set);
-    grn_inspect_limited(ctx, &index_column_inspected, index_column);
     ERR(GRN_INVALID_ARGUMENT,
         "[result-set][add-ii-cursor] "
-        "not an index column for the result set: %.*s: %.*s",
-        (int)GRN_TEXT_LEN(&result_set_inspected),
-        GRN_TEXT_VALUE(&result_set_inspected),
-        (int)GRN_TEXT_LEN(&index_column_inspected),
-        GRN_TEXT_VALUE(&index_column_inspected));
-    GRN_OBJ_FIN(ctx, &result_set_inspected);
-    GRN_OBJ_FIN(ctx, &index_column_inspected);
+        "not an index column for the result set: %s: %s",
+        grn_ctx_inspect_limited(ctx, (grn_obj *)result_set),
+        grn_ctx_inspect_limited(ctx, index_column));
     GRN_API_RETURN(ctx->rc);
   }
 
@@ -12701,21 +12666,11 @@ grn_result_set_add_ii_select_cursor(grn_ctx *ctx,
 
   grn_obj *index_column = (grn_obj *)grn_ii_select_cursor_get_ii(ctx, cursor);
   if (result_set->obj.header.domain != DB_OBJ(index_column)->range) {
-    grn_obj result_set_inspected;
-    grn_obj index_column_inspected;
-    GRN_TEXT_INIT(&result_set_inspected, 0);
-    GRN_TEXT_INIT(&index_column_inspected, 0);
-    grn_inspect_limited(ctx, &result_set_inspected, (grn_obj *)result_set);
-    grn_inspect_limited(ctx, &index_column_inspected, index_column);
     ERR(GRN_INVALID_ARGUMENT,
         "[result-set][add-ii-select-cursor] "
-        "not an index column for the result set: %.*s: %.*s",
-        (int)GRN_TEXT_LEN(&result_set_inspected),
-        GRN_TEXT_VALUE(&result_set_inspected),
-        (int)GRN_TEXT_LEN(&index_column_inspected),
-        GRN_TEXT_VALUE(&index_column_inspected));
-    GRN_OBJ_FIN(ctx, &result_set_inspected);
-    GRN_OBJ_FIN(ctx, &index_column_inspected);
+        "not an index column for the result set: %s: %s",
+        grn_ctx_inspect_limited(ctx, (grn_obj *)result_set),
+        grn_ctx_inspect_limited(ctx, index_column));
     GRN_API_RETURN(ctx->rc);
   }
 
@@ -17592,20 +17547,15 @@ namespace grn::ii {
             grn_obj record;
             GRN_RECORD_INIT(&record, 0, DB_OBJ(src_table_)->id);
             GRN_RECORD_SET(ctx, &record, rid);
-            grn_obj inspected_record;
-            GRN_TEXT_INIT(&inspected_record, 0);
-            grn_inspect(ctx, &inspected_record, &record);
             GRN_LOG(ctx,
                     GRN_LOG_WARNING,
                     "[ii][builder][append-value][%.*s] ignore too long token. "
-                    "Token must be less than or equal to %u: <%u>: %.*s",
+                    "Token must be less than or equal to %u: <%u>: %s",
                     name_size,
                     name,
                     max_key_size,
                     value_size,
-                    (int)GRN_TEXT_LEN(&inspected_record),
-                    GRN_TEXT_VALUE(&inspected_record));
-            GRN_OBJ_FIN(ctx, &inspected_record);
+                    grn_ctx_inspect(ctx, &record));
             GRN_OBJ_FIN(ctx, &record);
           }
           if (tid != GRN_ID_NIL) {
@@ -19674,15 +19624,10 @@ grn_index_column_builder_open(grn_ctx *ctx, grn_obj *index_column)
   GRN_API_ENTER;
   const char *tag = "[index-column][builder][open]";
   if (!grn_obj_is_index_column(ctx, index_column)) {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, index_column);
     ERR(GRN_INVALID_ARGUMENT,
-        "%s must be an index column: %.*s",
+        "%s must be an index column: %s",
         tag,
-        static_cast<int>(GRN_TEXT_LEN(&inspected)),
-        GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+        grn_ctx_inspect(ctx, index_column));
     GRN_API_RETURN(nullptr);
   }
   if (!grn_index_column_is_offline_buildable(ctx, index_column)) {

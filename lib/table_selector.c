@@ -913,15 +913,10 @@ select_index_fix_column_prefix(grn_ctx *ctx,
   const char *tag = "[table][select][index][fix][column][prefix]";
   grn_obj *lexicon = grn_ctx_at(ctx, index->header.domain);
   if (!lexicon) {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, index);
     ERR(GRN_OBJECT_CORRUPT,
-        "%s index's domain is corrupt: %.*s",
+        "%s index's domain is corrupt: %s",
         tag,
-        (int)GRN_TEXT_LEN(&inspected),
-        GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+        grn_ctx_inspect(ctx, index));
     return ctx->rc;
   }
 
@@ -939,24 +934,13 @@ select_index_fix_column_prefix(grn_ctx *ctx,
     query = &query_buffer;
     grn_rc rc = grn_obj_cast(ctx, si->query, &query_buffer, false);
     if (rc != GRN_SUCCESS) {
-      grn_obj query_inspected;
-      grn_obj domain_inspected;
-      GRN_TEXT_INIT(&query_inspected, 0);
-      GRN_TEXT_INIT(&domain_inspected, 0);
-      grn_inspect(ctx, &query_inspected, si->query);
       grn_obj *domain = grn_ctx_at(ctx, query_buffer.header.domain);
-      grn_inspect(ctx, &domain_inspected, domain);
-      grn_obj_unref(ctx, domain);
       ERR(rc,
-          "%s failed to cast query: "
-          "<%.*s> -> <%.*s>",
+          "%s failed to cast query: <%s> -> <%s>",
           tag,
-          (int)GRN_TEXT_LEN(&query_inspected),
-          GRN_TEXT_VALUE(&query_inspected),
-          (int)GRN_TEXT_LEN(&domain_inspected),
-          GRN_TEXT_VALUE(&domain_inspected));
-      GRN_OBJ_FIN(ctx, &domain_inspected);
-      GRN_OBJ_FIN(ctx, &query_inspected);
+          grn_ctx_inspect(ctx, si->query),
+          grn_ctx_inspect(ctx, domain));
+      grn_obj_unref(ctx, domain);
       goto exit;
     }
   }
@@ -971,30 +955,20 @@ select_index_fix_column_prefix(grn_ctx *ctx,
                                        -1,
                                        GRN_CURSOR_PREFIX | GRN_CURSOR_GE);
   if (!table_cursor) {
-    grn_obj query_inspected;
-    GRN_TEXT_INIT(&query_inspected, 0);
-    grn_inspect(ctx, &query_inspected, si->query);
     ERR(ctx->rc,
-        "%s failed to create table cursor: <%.*s>",
+        "%s failed to create table cursor: <%s>",
         tag,
-        (int)GRN_TEXT_LEN(&query_inspected),
-        GRN_TEXT_VALUE(&query_inspected));
-    GRN_OBJ_FIN(ctx, &query_inspected);
+        grn_ctx_inspect(ctx, si->query));
     goto exit;
   }
 
   index_cursor =
     grn_index_cursor_open(ctx, table_cursor, index, GRN_ID_NIL, GRN_ID_MAX, 0);
   if (!index_cursor) {
-    grn_obj query_inspected;
-    GRN_TEXT_INIT(&query_inspected, 0);
-    grn_inspect(ctx, &query_inspected, si->query);
     ERR(ctx->rc,
-        "%s failed to create table cursor: <%.*s>",
+        "%s failed to create table cursor: <%s>",
         tag,
-        (int)GRN_TEXT_LEN(&query_inspected),
-        GRN_TEXT_VALUE(&query_inspected));
-    GRN_OBJ_FIN(ctx, &query_inspected);
+        grn_ctx_inspect(ctx, si->query));
     goto exit;
   }
   grn_search_optarg *options = &(table_selector->data.search_options);

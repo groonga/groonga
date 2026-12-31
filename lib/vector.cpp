@@ -263,14 +263,9 @@ grn_vector_size(grn_ctx *ctx, grn_obj *vector)
     break;
   default:
     {
-      grn_obj inspected;
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, vector);
       ERR(GRN_INVALID_ARGUMENT,
-          "[vector][size] not vector: %.*s",
-          (int)GRN_TEXT_LEN(&inspected),
-          GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+          "[vector][size] not vector: %s",
+          grn_ctx_inspect(ctx, vector));
     }
     size = 0;
     break;

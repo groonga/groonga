@@ -1231,15 +1231,10 @@ grn_selector_geo_in_rectangle(grn_ctx *ctx,
 
   if (nargs == 5) {
     if (args[4]->header.type != GRN_TABLE_HASH_KEY) {
-      grn_obj inspected;
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, args[4]);
       ERR(GRN_INVALID_ARGUMENT,
-          "%s the 4th argument must be options: %.*s",
+          "%s the 4th argument must be options: %s",
           tag,
-          (int)GRN_TEXT_LEN(&inspected),
-          GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+          grn_ctx_inspect(ctx, args[4]));
       return ctx->rc;
     }
     grn_obj *options = args[4];
@@ -3031,16 +3026,11 @@ grn_geo_distance_sorter(grn_ctx *ctx, grn_sorter_data *data)
   GRN_VALUE_FIX_SIZE_INIT(&casted_point, 0, column_range);
   grn_rc rc = grn_obj_cast(ctx, point, &casted_point, false);
   if (rc != GRN_SUCCESS) {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, point);
     ERR(GRN_INVALID_ARGUMENT,
-        "%s 2nd argument must's %s: <%.*s>",
+        "%s 2nd argument must's %s: <%s>",
         tag,
         grn_type_id_to_string_builtin(ctx, column_range),
-        (int)GRN_TEXT_LEN(&inspected),
-        GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+        grn_ctx_inspect(ctx, point));
     GRN_OBJ_FIN(ctx, &casted_point);
     return ctx->rc;
   }

@@ -36,26 +36,16 @@ grn_table_apply_expr(grn_ctx *ctx,
   GRN_API_ENTER;
 
   if (!grn_obj_is_data_column(ctx, output_column)) {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, output_column);
     ERR(GRN_INVALID_ARGUMENT,
-        "[table][apply-expr] output column isn't data column: %.*s",
-        (int)GRN_TEXT_LEN(&inspected),
-        GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+        "[table][apply-expr] output column isn't data column: %s",
+        grn_ctx_inspect(ctx, output_column));
     GRN_API_RETURN(ctx->rc);
   }
 
   if (!grn_obj_is_expr(ctx, expr)) {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, expr);
     ERR(GRN_INVALID_ARGUMENT,
-        "[table][apply-expr] expr is invalid: %.*s",
-        (int)GRN_TEXT_LEN(&inspected),
-        GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+        "[table][apply-expr] expr is invalid: %s",
+        grn_ctx_inspect(ctx, expr));
     GRN_API_RETURN(ctx->rc);
   }
 
@@ -230,7 +220,6 @@ grn_table_copy_same_key_type(grn_ctx *ctx, grn_obj *from, grn_obj *to)
       char to_name[GRN_TABLE_MAX_KEY_SIZE];
       int to_name_size;
       grn_obj key_buffer;
-      grn_obj inspected_key;
 
       from_name_size = grn_obj_name(ctx, from, from_name, sizeof(from_name));
       to_name_size = grn_obj_name(ctx, to, to_name, sizeof(to_name));
@@ -240,18 +229,14 @@ grn_table_copy_same_key_type(grn_ctx *ctx, grn_obj *from, grn_obj *to)
         GRN_VALUE_FIX_SIZE_INIT(&key_buffer, 0, from->header.domain);
       }
       grn_bulk_write(ctx, &key_buffer, key, (size_t)key_size);
-      GRN_TEXT_INIT(&inspected_key, 0);
-      grn_inspect(ctx, &inspected_key, &key_buffer);
       ERR(GRN_INVALID_ARGUMENT,
-          "[table][copy] failed to copy key: <%.*s>: "
+          "[table][copy] failed to copy key: <%s>: "
           "<%.*s> -> <%.*s>",
-          (int)GRN_TEXT_LEN(&inspected_key),
-          GRN_TEXT_VALUE(&inspected_key),
+          grn_ctx_inspect(ctx, &key_buffer),
           from_name_size,
           from_name,
           to_name_size,
           to_name);
-      GRN_OBJ_FIN(ctx, &inspected_key);
       GRN_OBJ_FIN(ctx, &key_buffer);
       break;
     }
@@ -299,29 +284,19 @@ grn_table_copy_different(grn_ctx *ctx, grn_obj *from, grn_obj *to)
       char to_name[GRN_TABLE_MAX_KEY_SIZE];
       int to_name_size;
       grn_obj *to_key_type;
-      grn_obj inspected_key;
-      grn_obj inspected_to_key_type;
 
       from_name_size = grn_obj_name(ctx, from, from_name, sizeof(from_name));
       to_name_size = grn_obj_name(ctx, to, to_name, sizeof(to_name));
       to_key_type = grn_ctx_at(ctx, to->header.domain);
-      GRN_TEXT_INIT(&inspected_key, 0);
-      GRN_TEXT_INIT(&inspected_to_key_type, 0);
-      grn_inspect(ctx, &inspected_key, &from_key_buffer);
-      grn_inspect(ctx, &inspected_to_key_type, to_key_type);
       ERR(cast_rc,
-          "[table][copy] failed to cast key: <%.*s> -> %.*s: "
+          "[table][copy] failed to cast key: <%s> -> %s: "
           "<%.*s> -> <%.*s>",
-          (int)GRN_TEXT_LEN(&inspected_key),
-          GRN_TEXT_VALUE(&inspected_key),
-          (int)GRN_TEXT_LEN(&inspected_to_key_type),
-          GRN_TEXT_VALUE(&inspected_to_key_type),
+          grn_ctx_inspect(ctx, &from_key_buffer),
+          grn_ctx_inspect(ctx, to_key_type),
           from_name_size,
           from_name,
           to_name_size,
           to_name);
-      GRN_OBJ_FIN(ctx, &inspected_key);
-      GRN_OBJ_FIN(ctx, &inspected_to_key_type);
       break;
     }
 
@@ -335,28 +310,18 @@ grn_table_copy_different(grn_ctx *ctx, grn_obj *from, grn_obj *to)
       int from_name_size;
       char to_name[GRN_TABLE_MAX_KEY_SIZE];
       int to_name_size;
-      grn_obj inspected_from_key;
-      grn_obj inspected_to_key;
 
       from_name_size = grn_obj_name(ctx, from, from_name, sizeof(from_name));
       to_name_size = grn_obj_name(ctx, to, to_name, sizeof(to_name));
-      GRN_TEXT_INIT(&inspected_from_key, 0);
-      GRN_TEXT_INIT(&inspected_to_key, 0);
-      grn_inspect(ctx, &inspected_from_key, &from_key_buffer);
-      grn_inspect(ctx, &inspected_to_key, &to_key_buffer);
       ERR(GRN_INVALID_ARGUMENT,
-          "[table][copy] failed to copy key: <%.*s> -> <%.*s>: "
+          "[table][copy] failed to copy key: <%s> -> <%s>: "
           "<%.*s> -> <%.*s>",
-          (int)GRN_TEXT_LEN(&inspected_from_key),
-          GRN_TEXT_VALUE(&inspected_from_key),
-          (int)GRN_TEXT_LEN(&inspected_to_key),
-          GRN_TEXT_VALUE(&inspected_to_key),
+          grn_ctx_inspect(ctx, &from_key_buffer),
+          grn_ctx_inspect(ctx, &to_key_buffer),
           from_name_size,
           from_name,
           to_name_size,
           to_name);
-      GRN_OBJ_FIN(ctx, &inspected_from_key);
-      GRN_OBJ_FIN(ctx, &inspected_to_key);
       break;
     }
   }

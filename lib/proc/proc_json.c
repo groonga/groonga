@@ -84,31 +84,21 @@ func_json_extract_init(grn_ctx *ctx,
     }
     data->json = &(data->json_buffer);
   } else {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, json);
     GRN_PLUGIN_ERROR(ctx,
                      GRN_INVALID_ARGUMENT,
                      "json_extract(): the first argument must be "
-                     "a parsed JSON or JSON string: <%.*s>",
-                     (int)GRN_TEXT_LEN(&inspected),
-                     GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+                     "a parsed JSON or JSON string: <%s>",
+                     grn_ctx_inspect(ctx, json));
     return NULL;
   }
 
   grn_obj *json_path = args[1];
   if (!grn_obj_is_text_family_bulk(ctx, json_path)) {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, json_path);
     GRN_PLUGIN_ERROR(ctx,
                      GRN_INVALID_ARGUMENT,
                      "json_extract(): the second argument must be "
-                     "a JSONPath string: <%.*s>",
-                     (int)GRN_TEXT_LEN(&inspected),
-                     GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+                     "a JSONPath string: <%s>",
+                     grn_ctx_inspect(ctx, json_path));
     return NULL;
   }
   data->json_path =

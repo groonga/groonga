@@ -60,18 +60,12 @@ func_time_classify_raw_compute(grn_ctx *ctx,
   struct tm tm;
 
   if (time->header.domain != GRN_DB_TIME) {
-    grn_obj inspected;
-
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, time);
     GRN_PLUGIN_ERROR(ctx, GRN_INVALID_ARGUMENT,
                      "%s(): "
                      "the first argument must be a time: "
-                     "<%.*s>",
+                     "<%s>",
                      function_name,
-                     (int)GRN_TEXT_LEN(&inspected),
-                     GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+                     grn_ctx_inspect(ctx, time));
     return false;
   }
 
@@ -185,17 +179,12 @@ func_time_classify_raw_validate_arg0(grn_ctx *ctx,
     }
   }
 
-  grn_obj inspected;
-  GRN_TEXT_INIT(&inspected, 0);
-  grn_inspect(ctx, &inspected, arg0);
   GRN_PLUGIN_ERROR(ctx, GRN_INVALID_ARGUMENT,
                    "%s(): "
                    "the first argument must be a time or a time vector: "
-                   "<%.*s>",
+                   "<%s>",
                    function_name,
-                   (int)GRN_TEXT_LEN(&inspected),
-                   GRN_TEXT_VALUE(&inspected));
-  GRN_OBJ_FIN(ctx, &inspected);
+                   grn_ctx_inspect(ctx, arg0));
   return false;
 }
 
@@ -258,18 +247,12 @@ func_time_classify_raw(grn_ctx *ctx,
     interval = args[1];
     if (!(interval->header.type == GRN_BULK &&
           grn_type_id_is_number_family(ctx, interval->header.domain))) {
-      grn_obj inspected;
-
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, interval);
       GRN_PLUGIN_ERROR(ctx, GRN_INVALID_ARGUMENT,
                        "%s(): "
                        "the second argument must be a number: "
-                       "<%.*s>",
+                       "<%s>",
                        function_name,
-                       (int)GRN_TEXT_LEN(&inspected),
-                       GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+                       grn_ctx_inspect(ctx, interval));
       return NULL;
     }
 
@@ -279,18 +262,12 @@ func_time_classify_raw(grn_ctx *ctx,
     GRN_OBJ_FIN(ctx, &casted_interval);
 
     if (interval_raw == 0) {
-      grn_obj inspected;
-
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, interval);
       GRN_PLUGIN_ERROR(ctx, GRN_INVALID_ARGUMENT,
                        "%s(): "
                        "the second argument must not be zero: "
-                       "<%.*s>",
+                       "<%s>",
                        function_name,
-                       (int)GRN_TEXT_LEN(&inspected),
-                       GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+                       grn_ctx_inspect(ctx, interval));
       return NULL;
     }
   }
@@ -469,18 +446,12 @@ func_time_classify_day_of_week(grn_ctx *ctx, int n_args, grn_obj **args,
   time = args[0];
   if (!(time->header.type == GRN_BULK &&
         time->header.domain == GRN_DB_TIME)) {
-    grn_obj inspected;
-
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, time);
     GRN_PLUGIN_ERROR(ctx, GRN_INVALID_ARGUMENT,
                      "%s(): "
                      "the first argument must be a time: "
-                     "<%.*s>",
+                     "<%s>",
                      function_name,
-                     (int)GRN_TEXT_LEN(&inspected),
-                     GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+                     grn_ctx_inspect(ctx, time));
     return NULL;
   }
 
@@ -527,32 +498,20 @@ func_time_format(grn_ctx *ctx, int n_args, grn_obj **args,
 
   if (!(time->header.type == GRN_BULK &&
         time->header.domain == GRN_DB_TIME)) {
-    grn_obj inspected;
-
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, time);
     GRN_PLUGIN_ERROR(ctx, GRN_INVALID_ARGUMENT,
                      "time_format(): "
                      "the first argument must be a time: "
-                     "<%.*s>",
-                     (int)GRN_TEXT_LEN(&inspected),
-                     GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+                     "<%s>",
+                     grn_ctx_inspect(ctx, time));
     return NULL;
   }
 
   if (!grn_obj_is_text_family_bulk(ctx, format)) {
-    grn_obj inspected;
-
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, format);
     GRN_PLUGIN_ERROR(ctx, GRN_INVALID_ARGUMENT,
                      "time_format(): "
                      "the second argument must be a string: "
-                     "<%.*s>",
-                     (int)GRN_TEXT_LEN(&inspected),
-                     GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+                     "<%s>",
+                     grn_ctx_inspect(ctx, format));
     return NULL;
   }
 
@@ -612,18 +571,12 @@ func_time_format_iso8601(grn_ctx *ctx, int n_args, grn_obj **args,
 
   if (!(time->header.type == GRN_BULK &&
         time->header.domain == GRN_DB_TIME)) {
-    grn_obj inspected;
-
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, time);
     GRN_PLUGIN_ERROR(ctx, GRN_INVALID_ARGUMENT,
                      "%s(): "
                      "the first argument must be a time: "
-                     "<%.*s>",
+                     "<%s>",
                      function_name,
-                     (int)GRN_TEXT_LEN(&inspected),
-                     GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+                     grn_ctx_inspect(ctx, time));
     return NULL;
   }
 

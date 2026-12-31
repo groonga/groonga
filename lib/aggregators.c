@@ -35,16 +35,11 @@ numeric_aggregator_validate_target(grn_ctx *ctx,
     return true;
   }
 
-  grn_obj inspected;
-  GRN_TEXT_INIT(&inspected, 0);
-  grn_inspect_limited(ctx, &inspected, target);
   GRN_PLUGIN_ERROR(ctx,
                    GRN_INVALID_ARGUMENT,
-                   "%s target must be numeric column: %.*s",
+                   "%s target must be numeric column: %s",
                    tag,
-                   (int)GRN_TEXT_LEN(&inspected),
-                   GRN_TEXT_VALUE(&inspected));
-  GRN_OBJ_FIN(ctx, &inspected);
+                   grn_ctx_inspect_limited(ctx, target));
   return false;
 }
 

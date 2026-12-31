@@ -110,15 +110,10 @@ func_in_records_init(grn_ctx *ctx,
 
   condition_table = codes[0].value;
   if (!grn_obj_is_table(ctx, condition_table)) {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, condition_table);
     GRN_PLUGIN_ERROR(ctx,
                      GRN_INVALID_ARGUMENT,
-                     "in_records(): the first argument must be a table: <%.*s>",
-                     (int)GRN_TEXT_LEN(&inspected),
-                     GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+                     "in_records(): the first argument must be a table: <%s>",
+                     grn_ctx_inspect(ctx, condition_table));
     return NULL;
   }
 
@@ -166,18 +161,13 @@ func_in_records_init(grn_ctx *ctx,
     column_name_i = mode_name_i + 1;
     column_name = codes[column_name_i].value;
     if (!grn_obj_is_text_family_bulk(ctx, column_name)) {
-      grn_obj inspected;
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, condition_table);
       GRN_PLUGIN_ERROR(ctx,
                        GRN_INVALID_ARGUMENT,
                        "in_records(): "
                        "the %dth argument must be column name as string: "
-                       "<%.*s>",
+                       "<%s>",
                        column_name_i,
-                       (int)GRN_TEXT_LEN(&inspected),
-                       GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+                       grn_ctx_inspect(ctx, condition_table));
       goto exit;
     }
 
@@ -185,20 +175,15 @@ func_in_records_init(grn_ctx *ctx,
                                       GRN_TEXT_VALUE(column_name),
                                       (uint32_t)GRN_TEXT_LEN(column_name));
     if (!condition_column) {
-      grn_obj inspected;
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, condition_table);
       GRN_PLUGIN_ERROR(ctx,
                        GRN_INVALID_ARGUMENT,
                        "in_records(): "
                        "the %dth argument must be existing column name: "
-                       "<%.*s>: <%.*s>",
+                       "<%.*s>: <%s>",
                        column_name_i,
                        (int)GRN_TEXT_LEN(column_name),
                        GRN_TEXT_VALUE(column_name),
-                       (int)GRN_TEXT_LEN(&inspected),
-                       GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+                       grn_ctx_inspect(ctx, condition_table));
       goto exit;
     }
     GRN_PTR_PUT(ctx, &(data->condition_columns), condition_column);
@@ -359,15 +344,10 @@ selector_in_records(grn_ctx *ctx,
 
   condition_table = args[1];
   if (!grn_obj_is_table(ctx, condition_table)) {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, condition_table);
     GRN_PLUGIN_ERROR(ctx,
                      GRN_INVALID_ARGUMENT,
-                     "in_records(): the first argument must be a table: <%.*s>",
-                     (int)GRN_TEXT_LEN(&inspected),
-                     GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+                     "in_records(): the first argument must be a table: <%s>",
+                     grn_ctx_inspect(ctx, condition_table));
     return ctx->rc;
   }
 
@@ -396,18 +376,13 @@ selector_in_records(grn_ctx *ctx,
 
     column_name = args[column_name_i];
     if (!grn_obj_is_text_family_bulk(ctx, column_name)) {
-      grn_obj inspected;
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, condition_table);
       GRN_PLUGIN_ERROR(ctx,
                        GRN_INVALID_ARGUMENT,
                        "in_records(): "
                        "the %dth argument must be column name as string: "
-                       "<%.*s>",
+                       "<%s>",
                        column_name_i,
-                       (int)GRN_TEXT_LEN(&inspected),
-                       GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+                       grn_ctx_inspect(ctx, condition_table));
       goto exit;
     }
 
@@ -415,20 +390,15 @@ selector_in_records(grn_ctx *ctx,
                                       GRN_TEXT_VALUE(column_name),
                                       (uint32_t)GRN_TEXT_LEN(column_name));
     if (!condition_column) {
-      grn_obj inspected;
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, condition_table);
       GRN_PLUGIN_ERROR(ctx,
                        GRN_INVALID_ARGUMENT,
                        "in_records(): "
                        "the %dth argument must be existing column name: "
-                       "<%.*s>: <%.*s>",
+                       "<%.*s>: <%s>",
                        column_name_i,
                        (int)GRN_TEXT_LEN(column_name),
                        GRN_TEXT_VALUE(column_name),
-                       (int)GRN_TEXT_LEN(&inspected),
-                       GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+                       grn_ctx_inspect(ctx, condition_table));
       goto exit;
     }
     GRN_PTR_PUT(ctx, &condition_columns, condition_column);

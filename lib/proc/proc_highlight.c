@@ -33,17 +33,12 @@ highlight_validate_text_arg(grn_ctx *ctx,
     return true;
   }
 
-  grn_obj inspected;
-  GRN_TEXT_INIT(&inspected, 0);
-  grn_inspect(ctx, &inspected, arg);
   GRN_PLUGIN_ERROR(ctx,
                    GRN_INVALID_ARGUMENT,
-                   "%s(): %s must be text: %.*s",
+                   "%s(): %s must be text: %s",
                    function_name,
                    label,
-                   (int)GRN_TEXT_LEN(&inspected),
-                   GRN_TEXT_VALUE(&inspected));
-  GRN_OBJ_FIN(ctx, &inspected);
+                   grn_ctx_inspect(ctx, arg));
 
   return false;
 }

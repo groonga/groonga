@@ -5074,20 +5074,15 @@ grn_ja_cast_value_set_error(grn_ctx *ctx,
 {
   char column_name[GRN_TABLE_MAX_KEY_SIZE];
   int column_name_size;
-  grn_obj inspected;
   column_name_size =
     grn_obj_name(ctx, (grn_obj *)ja, column_name, GRN_TABLE_MAX_KEY_SIZE);
-  GRN_TEXT_INIT(&inspected, 0);
-  grn_inspect(ctx, &inspected, invalid_value);
   ERR(rc,
-      "[ja][cast-value]%s[%.*s] %s: <%.*s>",
+      "[ja][cast-value]%s[%.*s] %s: <%s>",
       tag,
       column_name_size,
       column_name,
       message,
-      (int)GRN_TEXT_LEN(&inspected),
-      GRN_TEXT_VALUE(&inspected));
-  GRN_OBJ_FIN(ctx, &inspected);
+      grn_ctx_inspect(ctx, invalid_value));
 }
 
 static grn_obj *

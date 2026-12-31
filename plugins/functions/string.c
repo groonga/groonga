@@ -68,17 +68,11 @@ func_string_length(grn_ctx *ctx,
         ((target->header.domain == GRN_DB_SHORT_TEXT) ||
          (target->header.domain == GRN_DB_TEXT) ||
          (target->header.domain == GRN_DB_LONG_TEXT)))) {
-    grn_obj inspected;
-
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, target);
     GRN_PLUGIN_ERROR(ctx,
                      GRN_INVALID_ARGUMENT,
                      "string_length(): target object must be a text bulk: "
-                     "<%.*s>",
-                     (int)GRN_TEXT_LEN(&inspected),
-                     GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+                     "<%s>",
+                     grn_ctx_inspect(ctx, target));
     return NULL;
   }
 
@@ -132,18 +126,12 @@ func_string_substring(grn_ctx *ctx,
     } else if (length_or_options->header.type == GRN_TABLE_HASH_KEY) {
       options = length_or_options;
     } else {
-      grn_obj inspected;
-
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, length_or_options);
       GRN_PLUGIN_ERROR(ctx,
                        GRN_INVALID_ARGUMENT,
                        "%s "
-                       "3rd argument must be a long or a hash table: %.*s",
+                       "3rd argument must be a long or a hash table: %s",
                        string_substring_tag,
-                       (int)GRN_TEXT_LEN(&inspected),
-                       GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+                       grn_ctx_inspect(ctx, length_or_options));
       return NULL;
     }
   }
@@ -166,33 +154,21 @@ func_string_substring(grn_ctx *ctx,
     }
 
     if (default_value && !grn_obj_is_text_family_bulk(ctx, default_value)) {
-      grn_obj inspected;
-
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, default_value);
       GRN_PLUGIN_ERROR(ctx,
                        GRN_INVALID_ARGUMENT,
-                       "%s[default_value] must be a text bulk: <%.*s>",
+                       "%s[default_value] must be a text bulk: <%s>",
                        string_substring_tag,
-                       (int)GRN_TEXT_LEN(&inspected),
-                       GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+                       grn_ctx_inspect(ctx, default_value));
       return NULL;
     }
   }
 
   if (!grn_obj_is_text_family_bulk(ctx, target)) {
-    grn_obj inspected;
-
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, target);
     GRN_PLUGIN_ERROR(ctx,
                      GRN_INVALID_ARGUMENT,
-                     "%s[target] must be a text bulk: <%.*s>",
+                     "%s[target] must be a text bulk: <%s>",
                      string_substring_tag,
-                     (int)GRN_TEXT_LEN(&inspected),
-                     GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+                     grn_ctx_inspect(ctx, target));
     return NULL;
   }
 
@@ -340,16 +316,11 @@ func_string_truncate(grn_ctx *ctx,
   }
 
   if (!grn_obj_is_text_family_bulk(ctx, target)) {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, target);
     GRN_PLUGIN_ERROR(ctx,
                      GRN_INVALID_ARGUMENT,
-                     "%s[target] must be a text bulk: <%.*s>",
+                     "%s[target] must be a text bulk: <%s>",
                      string_truncate_tag,
-                     (int)GRN_TEXT_LEN(&inspected),
-                     GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+                     grn_ctx_inspect(ctx, target));
     return NULL;
   }
 
@@ -368,16 +339,11 @@ func_string_truncate(grn_ctx *ctx,
     }
 
     if (omission && !grn_obj_is_text_family_bulk(ctx, omission)) {
-      grn_obj inspected;
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, omission);
       GRN_PLUGIN_ERROR(ctx,
                        GRN_INVALID_ARGUMENT,
-                       "%s[omission] must be a text bulk: <%.*s>",
+                       "%s[omission] must be a text bulk: <%s>",
                        string_truncate_tag,
-                       (int)GRN_TEXT_LEN(&inspected),
-                       GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+                       grn_ctx_inspect(ctx, omission));
       return NULL;
     }
   }
@@ -459,31 +425,18 @@ func_string_tokenize(grn_ctx *ctx,
   }
 
   if (!grn_obj_is_text_family_bulk(ctx, target)) {
-    grn_obj inspected;
-
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, target);
     GRN_PLUGIN_ERROR(ctx,
                      GRN_INVALID_ARGUMENT,
-                     "[string_tokenize][target] must be a text bulk: %.*s",
-                     (int)GRN_TEXT_LEN(&inspected),
-                     GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+                     "[string_tokenize][target] must be a text bulk: %s",
+                     grn_ctx_inspect(ctx, target));
     return NULL;
   }
 
   if (!grn_obj_is_table_with_key(ctx, lexicon)) {
-    grn_obj inspected;
-
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, lexicon);
-    GRN_PLUGIN_ERROR(
-      ctx,
-      GRN_INVALID_ARGUMENT,
-      "[string_tokenize][lexicon] must be a table with key: %.*s",
-      (int)GRN_TEXT_LEN(&inspected),
-      GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+    GRN_PLUGIN_ERROR(ctx,
+                     GRN_INVALID_ARGUMENT,
+                     "[string_tokenize][lexicon] must be a table with key: %s",
+                     grn_ctx_inspect(ctx, lexicon));
     return NULL;
   }
 
@@ -581,34 +534,22 @@ string_regexp_slice(grn_ctx *ctx,
     }
 
     if (default_value && !grn_obj_is_text_family_bulk(ctx, default_value)) {
-      grn_obj inspected;
-
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, default_value);
       GRN_PLUGIN_ERROR(ctx,
                        GRN_INVALID_ARGUMENT,
-                       "%s[default_value] must be a text bulk: <%.*s>",
+                       "%s[default_value] must be a text bulk: <%s>",
                        string_regexp_slice_tag,
-                       (int)GRN_TEXT_LEN(&inspected),
-                       GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+                       grn_ctx_inspect(ctx, default_value));
       return NULL;
     }
   }
 
   if (!grn_obj_is_text_family_bulk(ctx, nth_or_name) &&
       !grn_obj_is_number_family_bulk(ctx, nth_or_name)) {
-    grn_obj inspected;
-
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, nth_or_name);
     GRN_PLUGIN_ERROR(ctx,
                      GRN_INVALID_ARGUMENT,
-                     "%s[nth_or_name] must be a text or number bulk: %.*s",
+                     "%s[nth_or_name] must be a text or number bulk: %s",
                      string_regexp_slice_tag,
-                     (int)GRN_TEXT_LEN(&inspected),
-                     GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+                     grn_ctx_inspect(ctx, nth_or_name));
     return NULL;
   }
 
@@ -736,18 +677,12 @@ func_string_slice(grn_ctx *ctx,
   } else if (grn_obj_is_text_family_bulk(ctx, args[1])) {
     return string_regexp_slice(ctx, n_args, args, user_data);
   } else {
-    grn_obj inspected;
-
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, args[1]);
     GRN_PLUGIN_ERROR(ctx,
                      GRN_INVALID_ARGUMENT,
                      "%s "
-                     "2nd argument must be a text or number bulk: %.*s",
+                     "2nd argument must be a text or number bulk: %s",
                      tag,
-                     (int)GRN_TEXT_LEN(&inspected),
-                     GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+                     grn_ctx_inspect(ctx, args[1]));
 
     return NULL;
   }

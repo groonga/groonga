@@ -1165,22 +1165,12 @@ namespace {
 
     CHECK(pop2alloc1(ctx, data, x, y, data.res));
     if (x->header.type == GRN_VECTOR || y->header.type == GRN_VECTOR) {
-      grn_obj inspected_x;
-      grn_obj inspected_y;
-      GRN_TEXT_INIT(&inspected_x, 0);
-      GRN_TEXT_INIT(&inspected_y, 0);
-      grn_inspect(ctx, &inspected_x, x);
-      grn_inspect(ctx, &inspected_y, y);
       ERR(GRN_INVALID_ARGUMENT,
-          "<%s> doesn't support vector: <%.*s> %s <%.*s>",
+          "<%s> doesn't support vector: <%s> %s <%s>",
           grn_operator_to_script_syntax(op),
-          (int)GRN_TEXT_LEN(&inspected_x),
-          GRN_TEXT_VALUE(&inspected_x),
+          grn_ctx_inspect(ctx, x),
           grn_operator_to_script_syntax(op),
-          (int)GRN_TEXT_LEN(&inspected_y),
-          GRN_TEXT_VALUE(&inspected_y));
-      GRN_OBJ_FIN(ctx, &inspected_x);
-      GRN_OBJ_FIN(ctx, &inspected_y);
+          grn_ctx_inspect(ctx, y));
       return false;
     }
     return arithmetic_binary_operation_dispatch(ctx, data, op, x, y, data.res);
@@ -1777,14 +1767,9 @@ expr_exec_internal(grn_ctx *ctx, grn_obj *expr)
           }
           proc = data.sp[-offset];
           if (grn_obj_is_window_function_proc(ctx, proc)) {
-            grn_obj inspected;
-            GRN_TEXT_INIT(&inspected, 0);
-            grn_inspect(ctx, &inspected, proc);
             ERR(GRN_INVALID_ARGUMENT,
-                "window function can't be executed for each record: %.*s",
-                (int)GRN_TEXT_LEN(&inspected),
-                GRN_TEXT_VALUE(&inspected));
-            GRN_OBJ_FIN(ctx, &inspected);
+                "window function can't be executed for each record: %s",
+                grn_ctx_inspect(ctx, proc));
             return false;
           } else {
             with_spsave(ctx, data, [&]() {
@@ -2595,22 +2580,12 @@ expr_exec_internal(grn_ctx *ctx, grn_obj *expr)
           data.code++;
         } else if (x->header.type == GRN_VECTOR ||
                    y->header.type == GRN_VECTOR) {
-          grn_obj inspected_x;
-          grn_obj inspected_y;
-          GRN_TEXT_INIT(&inspected_x, 0);
-          GRN_TEXT_INIT(&inspected_y, 0);
-          grn_inspect(ctx, &inspected_x, x);
-          grn_inspect(ctx, &inspected_y, y);
           ERR(GRN_INVALID_ARGUMENT,
-              "<+> doesn't support %s + %s: <%.*s> + <%.*s>",
+              "<+> doesn't support %s + %s: <%s> + <%s>",
               x->header.type == GRN_VECTOR ? "vector" : "non-vector",
               y->header.type == GRN_VECTOR ? "vector" : "non-vector",
-              (int)GRN_TEXT_LEN(&inspected_x),
-              GRN_TEXT_VALUE(&inspected_x),
-              (int)GRN_TEXT_LEN(&inspected_y),
-              GRN_TEXT_VALUE(&inspected_y));
-          GRN_OBJ_FIN(ctx, &inspected_x);
-          GRN_OBJ_FIN(ctx, &inspected_y);
+              grn_ctx_inspect(ctx, x),
+              grn_ctx_inspect(ctx, y));
           return false;
         } else {
           CHECK(arithmetic_binary_operation_dispatch(ctx,
@@ -4368,17 +4343,12 @@ grn_expr_executor_init(grn_ctx *ctx, grn_expr_executor *executor, grn_obj *expr)
 
   if (!grn_obj_is_expr(ctx, expr)) {
     grn_rc rc = ctx->rc;
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, expr);
     if (rc == GRN_SUCCESS) {
       rc = GRN_INVALID_ARGUMENT;
     }
     ERR(rc,
-        "[expr-executor][init] invalid expression: %.*s",
-        (int)GRN_TEXT_LEN(&inspected),
-        GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+        "[expr-executor][init] invalid expression: %s",
+        grn_ctx_inspect(ctx, expr));
     GRN_API_RETURN(ctx->rc);
   }
 

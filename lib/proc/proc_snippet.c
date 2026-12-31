@@ -309,16 +309,11 @@ func_snippet(grn_ctx *ctx, int nargs, grn_obj **args, grn_user_data *user_data)
                                GRN_TEXT_VALUE(normalizer_name),
                                (int)GRN_TEXT_LEN(normalizer_name));
       if (!grn_obj_is_normalizer_proc(ctx, normalizer)) {
-        grn_obj inspected;
-        GRN_TEXT_INIT(&inspected, 0);
-        grn_inspect(ctx, &inspected, normalizer);
         GRN_PLUGIN_ERROR(ctx,
                          GRN_INVALID_ARGUMENT,
-                         "%s not normalizer: <%.*s>",
+                         "%s not normalizer: <%s>",
                          tag,
-                         (int)GRN_TEXT_LEN(&inspected),
-                         GRN_TEXT_VALUE(&inspected));
-        GRN_OBJ_FIN(ctx, &inspected);
+                         grn_ctx_inspect(ctx, normalizer));
         grn_obj_unlink(ctx, normalizer);
         goto exit;
       }
