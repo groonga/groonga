@@ -7311,7 +7311,7 @@ grn_expr_syntax_expand_query_by_table(grn_ctx *ctx,
           "[query][expand][table] "
           "term column and expanded term column must belong to the same table: "
           "term column: <%.*s>, "
-          "expanded term column: <%*.s>",
+          "expanded term column: <%.*s>",
           (int)GRN_TEXT_LEN(&inspected_term_column),
           GRN_TEXT_VALUE(&inspected_term_column),
           (int)GRN_TEXT_LEN(&inspected_expanded_term_column),
