@@ -1610,7 +1610,9 @@ grn_io_win_map(grn_ctx *ctx,
   iw->segment = segment;
   iw->offset = offset;
   iw->nseg = nseg;
-  iw->size = size;
+  /* This is set only on success. A caller may use this as the size of
+   * the mapped value without checking the returned address. */
+  iw->size = 0;
   if (nseg == 1) {
     byte *addr = grn_io_seg_ref(ctx, io, segment);
     if (!addr) {
@@ -1633,6 +1635,7 @@ grn_io_win_map(grn_ctx *ctx,
           q = grn_io_seg_ref(ctx, io, segment);
           if (!q) {
             GRN_FREE(iw->addr);
+            iw->addr = NULL;
             return NULL;
           }
           s = (offset + r > segment_size) ? segment_size - offset : r;
@@ -1645,6 +1648,7 @@ grn_io_win_map(grn_ctx *ctx,
       break;
     }
   }
+  iw->size = size;
   return iw->addr;
 }
 
