@@ -284,6 +284,25 @@ grn_io_array_at_inline(
   return grn_io_array_at(ctx, io, segment_id, offset, &flags);
 }
 
+/* Returns the address of the element only when its segment is
+ * already mapped. This never maps a segment. So this never fails and
+ * is cheap. This returns NULL when the segment isn't mapped yet. */
+static inline void *
+grn_io_array_at_if_mapped(grn_io *io, uint32_t segment_id, uint64_t offset)
+{
+  grn_io_array_info *ainfo = &(io->ainfo[segment_id]);
+  uint64_t lseg = offset >> ainfo->w_of_elm_in_a_segment;
+  if (lseg >= ainfo->max_n_segments) {
+    return NULL;
+  }
+  void *address = ainfo->addrs[lseg];
+  if (!address) {
+    return NULL;
+  }
+  return ((uint8_t *)address) +
+         ((offset & ainfo->elm_mask_in_a_segment) * ainfo->element_size);
+}
+
 /*
  * grn_io_array_bit_at() returns 1/0 on success, -1 on failure.
  */
@@ -1639,6 +1658,117 @@ grn_hash_entry_get_value(grn_ctx *ctx, grn_hash *hash, grn_hash_entry *entry)
   }
 }
 
+/* Computes the offset of the key of the entry in the key space. If the
+ * entry doesn't have its key yet, this computes the offset for a new
+ * key and sets `*is_new_key` to `true`. This doesn't change anything
+ * and doesn't report an error. So grn_io_hash_add() can use this to
+ * check the new key before it changes something. Use
+ * grn_io_hash_report_key_offset_error() to report an error. */
+static inline grn_rc
+grn_io_hash_entry_compute_key_offset(grn_hash *hash,
+                                     grn_hash_entry *entry,
+                                     bool is_large_mode,
+                                     unsigned int key_size,
+                                     uint64_t *key_offset,
+                                     bool *is_new_key)
+{
+  bool key_exist;
+  if (is_large_mode) {
+    key_exist = (entry->io_entry_large.key_size > 0);
+  } else {
+    key_exist = (entry->io_entry_normal.key_size > 0);
+  }
+  if (key_exist) {
+    if (is_large_mode) {
+      *key_offset = entry->io_entry_large.key.offset;
+    } else {
+      *key_offset = entry->io_entry_normal.key.offset;
+    }
+    *is_new_key = false;
+    return GRN_SUCCESS;
+  }
+
+  if (key_size >= GRN_HASH_SEGMENT_SIZE) {
+    return GRN_INVALID_ARGUMENT;
+  }
+
+  grn_hash_header_common *header = hash->header.common;
+  uint64_t curr_key;
+  uint64_t max_total_size;
+  if (is_large_mode) {
+    curr_key = header->curr_key_large;
+    max_total_size = GRN_HASH_KEY_MAX_TOTAL_SIZE_LARGE;
+  } else {
+    curr_key = header->curr_key_normal;
+    max_total_size = GRN_HASH_KEY_MAX_TOTAL_SIZE_NORMAL;
+  }
+  if (key_size > (max_total_size - curr_key)) {
+    return GRN_NOT_ENOUGH_SPACE;
+  }
+
+  /* A key must not cross a segment boundary. */
+  uint64_t offset = curr_key;
+  uint64_t segment_id = (offset + key_size) >> W_OF_KEY_IN_A_SEGMENT;
+  if ((offset >> W_OF_KEY_IN_A_SEGMENT) != segment_id) {
+    offset = segment_id << W_OF_KEY_IN_A_SEGMENT;
+  }
+  *key_offset = offset;
+  *is_new_key = true;
+  return GRN_SUCCESS;
+}
+
+/* Reports an error by grn_io_hash_entry_compute_key_offset(). This is
+ * separated from grn_io_hash_entry_compute_key_offset() to keep it
+ * small because it's used for each new entry. */
+static void
+grn_io_hash_report_key_offset_error(grn_ctx *ctx,
+                                    grn_hash *hash,
+                                    bool is_large_mode,
+                                    grn_rc rc,
+                                    unsigned int key_size)
+{
+  GRN_DEFINE_NAME(hash);
+  if (rc == GRN_INVALID_ARGUMENT) {
+    ERR(rc,
+        "[hash][key][put] too long key: <%.*s>: max=%u: key size=%u",
+        name_size,
+        name,
+        GRN_HASH_SEGMENT_SIZE,
+        key_size);
+    return;
+  }
+  if (rc != GRN_NOT_ENOUGH_SPACE) {
+    ERR(rc,
+        "[hash][key][put] failed to compute key offset: <%.*s>: "
+        "key size=%u",
+        name_size,
+        name,
+        key_size);
+    return;
+  }
+
+  grn_hash_header_common *header = hash->header.common;
+  uint64_t curr_key;
+  uint64_t max_total_size;
+  if (is_large_mode) {
+    curr_key = header->curr_key_large;
+    max_total_size = GRN_HASH_KEY_MAX_TOTAL_SIZE_LARGE;
+  } else {
+    curr_key = header->curr_key_normal;
+    max_total_size = GRN_HASH_KEY_MAX_TOTAL_SIZE_NORMAL;
+  }
+  ERR(rc,
+      "[hash][key][put] total key size is over: <%.*s>: "
+      "max=%" GRN_FMT_INT64U ": "
+      "current=%" GRN_FMT_INT64U ": "
+      "new key size=%u",
+      name_size,
+      name,
+      max_total_size,
+      curr_key,
+      key_size);
+}
+
 static inline grn_rc
 grn_io_hash_entry_put_key(grn_ctx *ctx,
                           grn_hash *hash,
@@ -1646,81 +1776,28 @@ grn_io_hash_entry_put_key(grn_ctx *ctx,
                           const void *key,
                           unsigned int key_size)
 {
-  bool key_exist;
-  uint64_t key_offset;
-  grn_io_hash_entry_normal *io_entry_normal = &(entry->io_entry_normal);
-  grn_io_hash_entry_large *io_entry_large = &(entry->io_entry_large);
-
   bool is_large_mode = grn_hash_is_large_total_key_size(ctx, hash);
-
-  if (is_large_mode) {
-    key_exist = (io_entry_large->key_size > 0);
-  } else {
-    key_exist = (io_entry_normal->key_size > 0);
+  uint64_t key_offset;
+  bool is_new_key;
+  grn_rc rc = grn_io_hash_entry_compute_key_offset(hash,
+                                                   entry,
+                                                   is_large_mode,
+                                                   key_size,
+                                                   &key_offset,
+                                                   &is_new_key);
+  if (rc != GRN_SUCCESS) {
+    grn_io_hash_report_key_offset_error(ctx, hash, is_large_mode, rc, key_size);
+    return ctx->rc;
   }
 
-  if (key_exist) {
+  if (is_new_key) {
+    grn_hash_header_common *header = hash->header.common;
     if (is_large_mode) {
-      key_offset = io_entry_large->key.offset;
+      header->curr_key_large = key_offset + key_size;
+      entry->io_entry_large.key.offset = key_offset;
     } else {
-      key_offset = io_entry_normal->key.offset;
-    }
-  } else {
-    uint64_t segment_id;
-    grn_hash_header_common *header;
-    uint64_t curr_key;
-    uint64_t max_total_size;
-
-    header = hash->header.common;
-    if (key_size >= GRN_HASH_SEGMENT_SIZE) {
-      GRN_DEFINE_NAME(hash);
-      ERR(GRN_INVALID_ARGUMENT,
-          "[hash][key][put] too long key: <%.*s>: max=%u: key size=%u",
-          name_size,
-          name,
-          GRN_HASH_SEGMENT_SIZE,
-          key_size);
-      return ctx->rc;
-    }
-
-    if (is_large_mode) {
-      curr_key = header->curr_key_large;
-      max_total_size = GRN_HASH_KEY_MAX_TOTAL_SIZE_LARGE;
-    } else {
-      curr_key = header->curr_key_normal;
-      max_total_size = GRN_HASH_KEY_MAX_TOTAL_SIZE_NORMAL;
-    }
-
-    if (key_size > (max_total_size - curr_key)) {
-      GRN_DEFINE_NAME(hash);
-      ERR(GRN_NOT_ENOUGH_SPACE,
-          "[hash][key][put] total key size is over: <%.*s>: "
-          "max=%" GRN_FMT_INT64U ": "
-          "current=%" GRN_FMT_INT64U ": "
-          "new key size=%u",
-          name_size,
-          name,
-          max_total_size,
-          curr_key,
-          key_size);
-      return ctx->rc;
-    }
-    key_offset = curr_key;
-    segment_id = (key_offset + key_size) >> W_OF_KEY_IN_A_SEGMENT;
-    if ((key_offset >> W_OF_KEY_IN_A_SEGMENT) != segment_id) {
-      key_offset = segment_id << W_OF_KEY_IN_A_SEGMENT;
-      if (is_large_mode) {
-        header->curr_key_large = key_offset;
-      } else {
-        header->curr_key_normal = (uint32_t)key_offset;
-      }
-    }
-    if (is_large_mode) {
-      header->curr_key_large += key_size;
-      io_entry_large->key.offset = key_offset;
-    } else {
-      header->curr_key_normal += key_size;
-      io_entry_normal->key.offset = (uint32_t)key_offset;
+      header->curr_key_normal = (uint32_t)(key_offset + key_size);
+      entry->io_entry_normal.key.offset = (uint32_t)key_offset;
     }
   }
 
@@ -3324,6 +3401,137 @@ grn_io_hash_enable_entry(grn_ctx *ctx,
   return true;
 }
 
+/* Maps the bitmap segment for the entry before we change something
+ * for the entry. grn_io_hash_enable_entry() doesn't fail by a failed
+ * segment mapping after this because the address is cached in the
+ * array. */
+static inline bool
+grn_io_hash_prepare_enable_entry(grn_ctx *ctx,
+                                 grn_hash *hash,
+                                 grn_id id,
+                                 const char *tag)
+{
+  /* Fast path: This is the most common case. */
+  if (grn_io_array_at_if_mapped(hash->io,
+                                GRN_HASH_BITMAP_SEGMENT,
+                                (id >> 3) + 1)) {
+    return true;
+  }
+  if (!grn_io_array_at_inline(ctx,
+                              hash->io,
+                              GRN_HASH_BITMAP_SEGMENT,
+                              (id >> 3) + 1,
+                              GRN_TABLE_ADD)) {
+    grn_obj_set_error(ctx,
+                      (grn_obj *)hash,
+                      GRN_NO_MEMORY_AVAILABLE,
+                      id,
+                      tag,
+                      "failed to refer the bitmap for the entry");
+    return false;
+  }
+  return true;
+}
+
+/* Maps the entry segment for the entry before we change something for
+ * the entry. grn_io_hash_add_entry() and grn_io_hash_reuse_entry()
+ * don't fail by a failed segment mapping after this because the
+ * address is cached in the array. */
+static inline grn_hash_entry *
+grn_io_hash_prepare_entry(grn_ctx *ctx,
+                          grn_hash *hash,
+                          grn_id id,
+                          const char *tag)
+{
+  /* Fast path: This is the most common case. */
+  grn_hash_entry *entry =
+    grn_io_array_at_if_mapped(hash->io, GRN_HASH_ENTRY_SEGMENT, id);
+  if (entry) {
+    return entry;
+  }
+  entry = grn_io_hash_entry_at(ctx, hash, id, GRN_TABLE_ADD);
+  if (!entry) {
+    grn_obj_set_error(ctx,
+                      (grn_obj *)hash,
+                      GRN_NO_MEMORY_AVAILABLE,
+                      id,
+                      tag,
+                      "failed to refer the entry");
+    return NULL;
+  }
+  return entry;
+}
+
+/* Checks the new key and maps the key segment for the entry before we
+ * change something for the entry. grn_io_hash_entry_put_key() doesn't
+ * fail after this because it computes the same key offset and the
+ * address is cached in the array. */
+static inline bool
+grn_io_hash_prepare_put_key(grn_ctx *ctx,
+                            grn_hash *hash,
+                            grn_id id,
+                            grn_hash_entry *entry,
+                            uint32_t key_size,
+                            const char *tag)
+{
+  if (!(hash->obj.header.flags & GRN_OBJ_KEY_VAR_SIZE)) {
+    return true;
+  }
+  bool is_large_mode = grn_hash_is_large_total_key_size(ctx, hash);
+  size_t buffer_size;
+  if (is_large_mode) {
+    buffer_size = sizeof(entry->io_entry_large.key.buf);
+  } else {
+    buffer_size = sizeof(entry->io_entry_normal.key.buf);
+  }
+  if (key_size <= buffer_size) {
+    /* The key is stored in the entry. */
+    return true;
+  }
+  uint64_t key_offset;
+  bool is_new_key;
+  grn_rc rc = grn_io_hash_entry_compute_key_offset(hash,
+                                                   entry,
+                                                   is_large_mode,
+                                                   key_size,
+                                                   &key_offset,
+                                                   &is_new_key);
+  if (rc != GRN_SUCCESS) {
+    grn_io_hash_report_key_offset_error(ctx, hash, is_large_mode, rc, key_size);
+    return false;
+  }
+  if (grn_io_array_at_if_mapped(hash->io, GRN_HASH_KEY_SEGMENT, key_offset)) {
+    return true;
+  }
+  if (!grn_io_hash_key_at(ctx, hash, key_offset)) {
+    grn_obj_set_error(ctx,
+                      (grn_obj *)hash,
+                      GRN_NO_MEMORY_AVAILABLE,
+                      id,
+                      tag,
+                      "failed to refer the key space for the entry");
+    return false;
+  }
+  return true;
+}
+
+/* Maps all segments for the new entry and checks the new key before
+ * grn_io_hash_add() changes something. If this fails, the hash isn't
+ * changed. */
+static inline bool
+grn_io_hash_prepare_add(
+  grn_ctx *ctx, grn_hash *hash, grn_id id, uint32_t key_size, const char *tag)
+{
+  grn_hash_entry *entry = grn_io_hash_prepare_entry(ctx, hash, id, tag);
+  if (!entry) {
+    return false;
+  }
+  if (!grn_io_hash_prepare_enable_entry(ctx, hash, id, tag)) {
+    return false;
+  }
+  return grn_io_hash_prepare_put_key(ctx, hash, id, entry, key_size, tag);
+}
+
 static inline grn_id
 grn_io_hash_add(grn_ctx *ctx,
                 grn_hash *hash,
@@ -3358,6 +3566,13 @@ grn_io_hash_add(grn_ctx *ctx,
   grn_id garbage_id = garbages[garbage_index];
   if (garbage_id != GRN_ID_NIL) {
     wal_data->record_id = garbage_id;
+    if (!grn_io_hash_prepare_add(ctx,
+                                 hash,
+                                 wal_data->record_id,
+                                 key_size,
+                                 wal_data->tag)) {
+      return GRN_ID_NIL;
+    }
     if (need_wal) {
       wal_data->event = GRN_WAL_EVENT_REUSE_ENTRY;
       wal_data->n_garbages = *(hash->n_garbages);
@@ -3392,6 +3607,13 @@ grn_io_hash_add(grn_ctx *ctx,
                             wal_data->tag);
   } else {
     wal_data->record_id = header->curr_rec + 1;
+    if (!grn_io_hash_prepare_add(ctx,
+                                 hash,
+                                 wal_data->record_id,
+                                 key_size,
+                                 wal_data->tag)) {
+      return GRN_ID_NIL;
+    }
     if (need_wal) {
       wal_data->event = GRN_WAL_EVENT_ADD_ENTRY;
       wal_data->n_entries = *(hash->n_entries);
