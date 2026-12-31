@@ -7264,7 +7264,16 @@ call_hook(grn_ctx *ctx, grn_obj *obj, grn_id id, grn_obj *value, int flags)
   if (hooks || obj->header.type == GRN_COLUMN_VAR_SIZE) {
     grn_obj oldbuf, *oldvalue;
     GRN_TEXT_INIT(&oldbuf, 0);
+    grn_rc rc_before = ctx->rc;
     oldvalue = grn_obj_get_value(ctx, obj, id, &oldbuf);
+    if (rc_before == GRN_SUCCESS && ctx->rc != GRN_SUCCESS) {
+      /* We couldn't get the old value. For example, a segment
+       * couldn't be mapped. We must not process this as "no old
+       * value". If we do it, hooks can't remove the old value from
+       * indexes. */
+      GRN_OBJ_FIN(ctx, &oldbuf);
+      return false;
+    }
     if (flags & GRN_OBJ_SET) {
       bool need_update = true;
       if (is_same_value(ctx, value, oldvalue)) {
