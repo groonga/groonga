@@ -3630,13 +3630,15 @@ grn_hash_add_entry(grn_ctx *ctx,
   for (i = hash_value, i_tries = 0; i_tries < max_tries; i += step, i_tries++) {
     index = grn_hash_idx_at(ctx, hash, i);
     if (!index) {
+      /* Keep the error code reported by the failed segment mapping. */
+      grn_rc rc;
+      if (ctx->rc == GRN_SUCCESS) {
+        rc = GRN_NO_MEMORY_AVAILABLE;
+      } else {
+        rc = ctx->rc;
+      }
       GRN_DEFINE_NAME(hash);
-      ERR(GRN_INVALID_ARGUMENT,
-          "%s[%.*s] failed to detect index: <%u>",
-          tag,
-          name_size,
-          name,
-          i);
+      ERR(rc, "%s[%.*s] failed to detect index: <%u>", tag, name_size, name, i);
       return GRN_ID_NIL;
     }
     index_hash_value = i;
@@ -3726,16 +3728,24 @@ grn_hash_add_entry(grn_ctx *ctx,
                            target_index == garbage_index);
   }
   if (id == GRN_ID_NIL) {
+    /* Keep the error code reported by grn_io_hash_add() or
+     * grn_tiny_hash_add(). */
+    grn_rc rc;
+    if (ctx->rc == GRN_SUCCESS) {
+      rc = GRN_INVALID_ARGUMENT;
+    } else {
+      rc = ctx->rc;
+    }
     GRN_DEFINE_NAME(hash);
     if (is_record) {
-      ERR(GRN_INVALID_ARGUMENT,
+      ERR(rc,
           "%s[%.*s] failed to add: <%u>",
           tag,
           name_size,
           name,
           *((grn_id *)key));
     } else {
-      ERR(GRN_INVALID_ARGUMENT,
+      ERR(rc,
           "%s[%.*s] failed to add: <%.*s>",
           tag,
           name_size,

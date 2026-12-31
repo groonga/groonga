@@ -2228,6 +2228,17 @@ grn_obj_default_set_value_hook(grn_ctx *ctx,
   return NULL;
 }
 
+/* Keeps the error code reported by the table if any. */
+static inline grn_rc
+grn_table_add_failure_rc(grn_ctx *ctx)
+{
+  if (ctx->rc == GRN_SUCCESS) {
+    return GRN_INVALID_ARGUMENT;
+  } else {
+    return ctx->rc;
+  }
+}
+
 static grn_id
 grn_table_add_internal(grn_ctx *ctx,
                        grn_obj *table,
@@ -2263,7 +2274,7 @@ grn_table_add_internal(grn_ctx *ctx,
           grn_obj buffer;
           GRN_TEXT_INIT(&buffer, 0);
           grn_inspect_key(ctx, &buffer, table, key, key_size);
-          ERR(GRN_INVALID_ARGUMENT,
+          ERR(grn_table_add_failure_rc(ctx),
               "[table][add][pat] failed to add: %.*s",
               (int)GRN_TEXT_LEN(&buffer),
               GRN_TEXT_VALUE(&buffer));
@@ -2291,7 +2302,7 @@ grn_table_add_internal(grn_ctx *ctx,
           grn_obj buffer;
           GRN_TEXT_INIT(&buffer, 0);
           grn_inspect_key(ctx, &buffer, table, key, key_size);
-          ERR(GRN_INVALID_ARGUMENT,
+          ERR(grn_table_add_failure_rc(ctx),
               "[table][add][dat] failed to add: %.*s",
               (int)GRN_TEXT_LEN(&buffer),
               GRN_TEXT_VALUE(&buffer));
@@ -2319,7 +2330,7 @@ grn_table_add_internal(grn_ctx *ctx,
           grn_obj buffer;
           GRN_TEXT_INIT(&buffer, 0);
           grn_inspect_key(ctx, &buffer, table, key, key_size);
-          ERR(GRN_INVALID_ARGUMENT,
+          ERR(grn_table_add_failure_rc(ctx),
               "[table][add][hash] failed to add: %.*s",
               (int)GRN_TEXT_LEN(&buffer),
               GRN_TEXT_VALUE(&buffer));
@@ -2340,7 +2351,7 @@ grn_table_add_internal(grn_ctx *ctx,
           grn_obj buffer;
           GRN_TEXT_INIT(&buffer, 0);
           grn_inspect_key(ctx, &buffer, table, key, key_size);
-          ERR(GRN_INVALID_ARGUMENT,
+          ERR(grn_table_add_failure_rc(ctx),
               "[table][add][array] failed to add: %.*s",
               (int)GRN_TEXT_LEN(&buffer),
               GRN_TEXT_VALUE(&buffer));
