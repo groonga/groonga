@@ -1597,10 +1597,6 @@ delinfo_turn_2_internal(grn_ctx *ctx,
       if (ddi->stat != DL_PHASE1) {
         continue;
       }
-      PAT_AT(pat, ddi->ld, ln);
-      if (!ln) {
-        continue;
-      }
       if (!(dd = ddi->d)) {
         continue;
       }
