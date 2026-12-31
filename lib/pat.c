@@ -1541,8 +1541,6 @@ delinfo_turn_2_internal(grn_ctx *ctx,
 {
   grn_id d = di->d;
   grn_id *p = NULL;
-  pat_node_set_deleting_off(pat, ln);
-  pat_node_set_deleting_off(pat, dn);
   {
     grn_id *p0;
     pat_node_common *rn;
@@ -1579,6 +1577,10 @@ delinfo_turn_2_internal(grn_ctx *ctx,
       c0 = c;
     }
   }
+  /* We must not change anything before here. If we can't refer a node
+   * or a key, the caller retries this delete info later. */
+  pat_node_set_deleting_off(pat, ln);
+  pat_node_set_deleting_off(pat, dn);
   if (p) {
     pat_node_set_check(pat, ln, pat_node_get_check(pat, dn));
     pat_node_set_right(pat, ln, pat_node_get_right(pat, dn));
@@ -1759,6 +1761,13 @@ delinfo_new(grn_ctx *ctx,
               GRN_LOG_CRIT,
               "d2 failed: %d",
               pat->header->delinfos[pat->header->curr_del2].ld);
+      if (ctx->rc != GRN_SUCCESS) {
+        /* For example, a node or a key couldn't be referred. If we
+         * skip this delete info, it stays in phase1 forever. We keep
+         * it as is and fail this delete. The next delete retries
+         * it. */
+        return NULL;
+      }
     }
     delinfo_turn_2_post(ctx, pat);
   }
@@ -1768,6 +1777,12 @@ delinfo_new(grn_ctx *ctx,
               GRN_LOG_CRIT,
               "d3 failed: %d",
               pat->header->delinfos[pat->header->curr_del3].ld);
+      if (ctx->rc != GRN_SUCCESS) {
+        /* If we skip this delete info, its node is never reused. We
+         * keep it and fail this delete. The next delete retries
+         * it. */
+        return NULL;
+      }
     }
     delinfo_turn_3_post(ctx, pat);
   }
