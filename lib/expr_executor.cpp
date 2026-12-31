@@ -3064,15 +3064,6 @@ grn_expr_executor_init_simple_match(grn_ctx *ctx, grn_expr_executor *executor)
     &(executor->data.simple_match.normalized_sub_text_raw),
     &(executor->data.simple_match.normalized_sub_text_raw_length_in_bytes),
     NULL);
-#ifdef GRN_SUPPORT_REGEXP
-  executor->data.simple_match.regex = grn_onigmo_new(
-    ctx,
-    executor->data.simple_match.normalized_sub_text_raw,
-    executor->data.simple_match.normalized_sub_text_raw_length_in_bytes,
-    GRN_ONIGMO_OPTION_DEFAULT,
-    ONIG_SYNTAX_ASIS,
-    "[expr-executor][match]");
-#endif
 
   grn_obj *target = e->codes[0].value;
   grn_obj *value_buffer = &(executor->data.simple_match.value_buffer);
@@ -3127,56 +3118,9 @@ grn_expr_executor_is_simple_match(grn_ctx *ctx, grn_expr_executor *executor)
     return false;
   }
 
-#ifdef GRN_SUPPORT_REGEXP
-  if (!grn_onigmo_is_valid_encoding(ctx)) {
-    return false;
-  }
-#endif
-
   grn_expr_executor_init_simple_match(ctx, executor);
 
   return true;
-}
-
-static bool
-grn_expr_executor_exec_simple_match_have_sub_text(grn_ctx *ctx,
-                                                  grn_expr_executor *executor,
-                                                  const char *text,
-                                                  unsigned int text_len)
-{
-  unsigned int sub_text_len =
-    executor->data.simple_match.normalized_sub_text_raw_length_in_bytes;
-
-  if (sub_text_len > text_len) {
-    return false;
-  }
-
-#ifdef GRN_SUPPORT_REGEXP
-  {
-    auto regex = static_cast<OnigRegex>(executor->data.simple_match.regex);
-    auto target_start = reinterpret_cast<const OnigUChar *>(text);
-    auto target_end = target_start + text_len;
-    OnigPosition position;
-    position = onig_search(regex,
-                           target_start,
-                           target_end,
-                           target_start,
-                           target_end,
-                           NULL,
-                           ONIG_OPTION_NONE);
-    return (position != ONIG_MISMATCH);
-  }
-#else  /* GRN_SUPPORT_REGEXP */
-  {
-    grn_raw_string string;
-    string.value = text;
-    string.length = text_len;
-    grn_raw_string sub_string;
-    sub_string.value = executor->data.simple_match.normalized_sub_text_raw;
-    sub_string.length = sub_text_len;
-    return grn_raw_string_have_sub_string(ctx, &string, &sub_string);
-  }
-#endif /* GRN_SUPPORT_REGEXP */
 }
 
 static grn_obj *
@@ -3214,11 +3158,15 @@ grn_expr_executor_exec_simple_match(grn_ctx *ctx,
                               &norm_target_raw,
                               &norm_target_raw_length_in_bytes,
                               NULL);
-    bool have_sub_text = grn_expr_executor_exec_simple_match_have_sub_text(
-      ctx,
-      executor,
-      norm_target_raw,
-      norm_target_raw_length_in_bytes);
+    grn_raw_string string;
+    string.value = norm_target_raw;
+    string.length = norm_target_raw_length_in_bytes;
+    grn_raw_string sub_string;
+    sub_string.value = executor->data.simple_match.normalized_sub_text_raw;
+    sub_string.length =
+      executor->data.simple_match.normalized_sub_text_raw_length_in_bytes;
+    bool have_sub_text =
+      grn_raw_string_have_sub_string(ctx, &string, &sub_string);
     GRN_BOOL_SET(ctx, result_buffer, have_sub_text);
     grn_obj_close(ctx, norm_target);
   }
@@ -3230,13 +3178,6 @@ static void
 grn_expr_executor_fin_simple_match(grn_ctx *ctx, grn_expr_executor *executor)
 {
   GRN_OBJ_FIN(ctx, &(executor->data.simple_match.result_buffer));
-
-#ifdef GRN_SUPPORT_REGEXP
-  if (executor->data.simple_match.regex) {
-    onig_free(static_cast<OnigRegex>(executor->data.simple_match.regex));
-  }
-#endif /* GRN_SUPPORT_REGEXP */
-
   grn_obj_close(ctx, executor->data.simple_match.normalized_sub_text);
   GRN_OBJ_FIN(ctx, &(executor->data.simple_match.value_buffer));
 }
