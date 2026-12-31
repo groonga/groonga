@@ -3801,6 +3801,10 @@ grn_expr_executor_exec_simple_condition_ra(grn_ctx *ctx,
       executor->data.simple_condition_ra.ra_element_size;
     void *raw_value;
     raw_value = grn_ra_ref_cache(ctx, ra, id, ra_cache);
+    if (!raw_value) {
+      GRN_BOOL_SET(ctx, result_buffer, false);
+      return result_buffer;
+    }
     GRN_BULK_REWIND(value_buffer);
     grn_bulk_write(ctx,
                    value_buffer,

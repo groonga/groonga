@@ -897,6 +897,9 @@ grn_table_group_single_key_records_foreach_fix_size(grn_ctx *ctx,
   grn_id value_id =
     grn_table_group_single_key_records_resolve_id(ctx, data, cursor, id);
   void *column_value = grn_ra_ref_cache(ctx, ra, value_id, &(data->cache));
+  if (!column_value) {
+    return ctx->rc;
+  }
   if (data->key.is_reference_column) {
     grn_id reference_id = *((grn_id *)column_value);
     if (reference_id == GRN_ID_NIL) {
@@ -1283,6 +1286,9 @@ grn_table_group_with_range_gap(grn_ctx *ctx, grn_obj *table,
               }
               id_ = (grn_id *)_grn_table_key(ctx, table, id, &key_size);
               v = grn_ra_ref_cache(ctx, ra, *id_, &cache);
+              if (!v) {
+                break;
+              }
               if (idp && *((grn_id *)v) &&
                   grn_table_at(ctx, range, *((grn_id *)v)) == GRN_ID_NIL) {
                 continue;
