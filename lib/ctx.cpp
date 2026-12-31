@@ -365,6 +365,10 @@ grn_ctx_impl_init(grn_ctx *ctx)
   ctx->impl->expr_vars = NULL;
   ctx->impl->stack = NULL;
   ctx->impl->current_selector_data = NULL;
+  for (auto &buffer : ctx->impl->inspect.buffers) {
+    GRN_TEXT_INIT(&buffer, 0);
+  }
+  ctx->impl->inspect.current = 0;
 
   CRITICAL_SECTION_INIT(ctx->impl->lock);
   CRITICAL_SECTION_INIT(ctx->impl->columns_cache_lock);
@@ -536,6 +540,10 @@ exit:
     }
     if (ctx->impl->values) {
       grn_array_close(ctx, ctx->impl->values);
+    }
+    /* See grn_ctx_impl_fin() for why this is done here. */
+    for (auto &buffer : ctx->impl->inspect.buffers) {
+      GRN_OBJ_FIN(ctx, &buffer);
     }
     grn_alloc_fin_ctx_impl(ctx);
     CRITICAL_SECTION_FIN(ctx->impl->columns_cache_lock);
@@ -754,6 +762,46 @@ grn_ctx_impl_should_log(grn_ctx *ctx)
   return true;
 }
 
+static const char *
+grn_ctx_inspect_internal(grn_ctx *ctx, grn_obj *obj, bool limited)
+{
+  if (!ctx->impl) {
+    return "(unavailable)";
+  }
+  auto &inspect = ctx->impl->inspect;
+  grn_obj *buffer = &(inspect.buffers[inspect.current]);
+  inspect.current = (inspect.current + 1) % GRN_CTX_INSPECT_N_BUFFERS;
+  /* Release a large buffer used by a previous call to reduce memory
+   * usage. */
+  constexpr size_t max_kept_buffer_size = 64 * 1024;
+  if (GRN_BULK_WSIZE(buffer) > max_kept_buffer_size) {
+    GRN_OBJ_FIN(ctx, buffer);
+    GRN_TEXT_INIT(buffer, 0);
+  }
+  GRN_BULK_REWIND(buffer);
+  if (limited) {
+    grn_inspect_limited(ctx, buffer, obj);
+  } else {
+    grn_inspect(ctx, buffer, obj);
+  }
+  if (grn_bulk_write(ctx, buffer, "", 1) != GRN_SUCCESS) {
+    return "(failed to inspect)";
+  }
+  return GRN_TEXT_VALUE(buffer);
+}
+
+const char *
+grn_ctx_inspect(grn_ctx *ctx, grn_obj *obj)
+{
+  return grn_ctx_inspect_internal(ctx, obj, false);
+}
+
+const char *
+grn_ctx_inspect_limited(grn_ctx *ctx, grn_obj *obj)
+{
+  return grn_ctx_inspect_internal(ctx, obj, true);
+}
+
 void
 grn_ctx_impl_set_current_error_message(grn_ctx *ctx)
 {
@@ -922,6 +970,11 @@ grn_ctx_impl_fin(grn_ctx *ctx)
     grn_obj *db = ctx->impl->db;
     ctx->impl->db = NULL;
     grn_obj_close(ctx, db);
+  }
+  /* This must be done after all objects are closed because closing
+   * them may report an error with grn_ctx_inspect(). */
+  for (auto &buffer : ctx->impl->inspect.buffers) {
+    GRN_OBJ_FIN(ctx, &buffer);
   }
   grn_alloc_fin_ctx_impl(ctx);
   grn_alloc_info_dump(ctx);

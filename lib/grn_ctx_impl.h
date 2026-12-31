@@ -239,6 +239,12 @@ struct _grn_ctx_impl {
     /* in nano seconds */
     grn_obj elapsed_times;
   } trace_log;
+
+  /* For grn_ctx_inspect(). They are reused in turn. */
+  struct {
+    grn_obj buffers[GRN_CTX_INSPECT_N_BUFFERS];
+    uint32_t current;
+  } inspect;
 };
 
 #define GRN_CTX_GET_WAL_ROLE(ctx) ((ctx)->impl->wal.role)
