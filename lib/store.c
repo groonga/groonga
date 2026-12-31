@@ -3704,7 +3704,22 @@ grn_ja_replace(
   }
   grn_io_seg_unref(ctx, ja->io, wal_data.segment);
   if (replaced) {
-    grn_ja_free(ctx, ja, &eback);
+    /* The new value is already stored. If we can't free the old
+     * value, its space is just leaked. We don't report it as a
+     * failure because callers can't undo the replace. */
+    grn_ctx_error error;
+    grn_ctx_error_stash(ctx, &error);
+    if (grn_ja_free(ctx, ja, &eback) != GRN_SUCCESS) {
+      grn_obj_log(ctx,
+                  (grn_obj *)ja,
+                  GRN_LOG_WARNING,
+                  wal_data.record_id,
+                  wal_data.tag,
+                  "failed to free the old value. Its space is leaked: %s",
+                  ctx->errbuf);
+      ERRCLR(ctx);
+    }
+    grn_ctx_error_unstash(ctx, &error, GRN_SUCCESS);
   }
 exit:
   if (!replaced) {
