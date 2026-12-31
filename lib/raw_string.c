@@ -50,50 +50,59 @@ grn_raw_string_have_sub_string(grn_ctx *ctx,
     return false;
   }
 
-  const char *string_current = string->value;
-  const char *string_end = string->value + string->length;
-  const char *sub_string_current = sub_string->value;
-  const char *sub_string_end = sub_string->value + sub_string->length;
-  int sub_string_start_char_len;
-  int sub_string_char_len;
-
-  sub_string_start_char_len =
-    grn_charlen(ctx, sub_string_current, sub_string_end);
-  if (sub_string_start_char_len == 0) {
-    return false;
+  /* A byte sequence match is always a character sequence match in UTF-8
+   * and single byte encodings. It's not always true in EUC-JP and
+   * Shift_JIS because the second byte of a character may be the same as
+   * the first byte of another character. We need to check whether a match
+   * starts at a character boundary for them. */
+  bool need_char_boundary_check = false;
+  switch (ctx->encoding) {
+  case GRN_ENC_EUC_JP:
+  case GRN_ENC_SJIS:
+    need_char_boundary_check = true;
+    break;
+  default:
+    break;
   }
-  sub_string_char_len = sub_string_start_char_len;
 
-  while (string_current < string_end) {
-    int string_char_len;
+  /* We find candidates by a byte in sub_string with memchr(). The first
+   * byte of a multibyte character is shared by many characters. For
+   * example, most Japanese characters in UTF-8 start with 0xE3. We use
+   * the last byte for this case to reduce candidates. */
+  size_t key_offset = 0;
+  if ((unsigned char)(sub_string->value[0]) >= 0x80) {
+    key_offset = sub_string->length - 1;
+  }
+  const char key = sub_string->value[key_offset];
 
-    string_char_len = grn_charlen(ctx, string_current, string_end);
-    if (string_char_len == 0) {
+  const char *string_end = string->value + string->length;
+  const char *last_candidate = string_end - sub_string->length;
+  const char *char_boundary = string->value;
+  const char *current = string->value;
+  while (current <= last_candidate) {
+    const char *key_position = memchr(current + key_offset,
+                                      key,
+                                      (size_t)(last_candidate - current) + 1);
+    if (!key_position) {
       return false;
     }
-
-    if (string_char_len == sub_string_char_len &&
-        memcmp(string_current,
-               sub_string_current,
-               (size_t)string_char_len) == 0) {
-      sub_string_current += sub_string_char_len;
-      if (sub_string_current == sub_string_end) {
+    const char *candidate = key_position - key_offset;
+    if (memcmp(candidate, sub_string->value, sub_string->length) == 0) {
+      if (!need_char_boundary_check) {
         return true;
       }
-
-      sub_string_char_len = grn_charlen(ctx, sub_string_current, sub_string_end);
-      if (sub_string_char_len == 0) {
-        return false;
+      while (char_boundary < candidate) {
+        int char_length = grn_charlen(ctx, char_boundary, string_end);
+        if (char_length == 0) {
+          return false;
+        }
+        char_boundary += char_length;
       }
-    } else {
-      if (sub_string_current != sub_string->value) {
-        sub_string_current = sub_string->value;
-        sub_string_char_len = sub_string_start_char_len;
-        continue;
+      if (char_boundary == candidate) {
+        return true;
       }
     }
-
-    string_current += string_char_len;
+    current = candidate + 1;
   }
 
   return false;

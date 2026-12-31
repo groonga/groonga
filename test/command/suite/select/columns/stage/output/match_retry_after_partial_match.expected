@@ -1,0 +1,38 @@
+table_create Memos TABLE_NO_KEY
+[[0,0.0,0.0],true]
+column_create Memos content COLUMN_SCALAR ShortText
+[[0,0.0,0.0],true]
+load --table Memos
+[
+{"content": "aaab"}
+]
+[[0,0.0,0.0],1]
+select Memos   --columns[matched].stage output   --columns[matched].type Bool   --columns[matched].value 'content @ "aab"'   --output_columns content,matched
+[
+  [
+    0,
+    0.0,
+    0.0
+  ],
+  [
+    [
+      [
+        1
+      ],
+      [
+        [
+          "content",
+          "ShortText"
+        ],
+        [
+          "matched",
+          "Bool"
+        ]
+      ],
+      [
+        "aaab",
+        true
+      ]
+    ]
+  ]
+]
