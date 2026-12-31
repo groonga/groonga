@@ -59,6 +59,10 @@ if(GRN_WITH_ONIGMO)
   endif()
 
   check_cflag("-Wno-missing-field-initializers")
+  # GCC 15 or later reports POSIX_BRACKET_ENTRY_INIT("xdigit", ...) in
+  # regparse.c. It's intentional because the name is used with its
+  # length. This is an error with -Werror such as in MariaDB's build.
+  check_cflag("-Wno-unterminated-string-initialization")
 
   include_directories(
     BEFORE
