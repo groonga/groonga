@@ -137,6 +137,58 @@ grn_inspect_indented(grn_ctx *ctx,
  */
 GRN_API grn_obj *
 grn_inspect_limited(grn_ctx *ctx, grn_obj *buffer, grn_obj *obj);
+
+/**
+ * \brief The number of strings returned by grn_ctx_inspect() and
+ *        grn_ctx_inspect_limited() that are valid at the same time.
+ *
+ * \since 16.2.2
+ */
+#define GRN_CTX_INSPECT_N_BUFFERS 4
+
+/**
+ * \brief Inspect specified object and return the inspected text as a
+ *        NUL-terminated string owned by \p ctx.
+ *
+ * \since 16.2.2
+ *
+ * This is for messages such as \ref GRN_LOG and `GRN_PLUGIN_ERROR()`
+ * arguments. You don't need to prepare a buffer:
+ *
+ * ```c
+ * GRN_PLUGIN_ERROR(ctx,
+ *                  GRN_INVALID_ARGUMENT,
+ *                  "[tag] invalid object: %s",
+ *                  grn_ctx_inspect(ctx, obj));
+ * ```
+ *
+ * \p ctx owns the returned string. It's valid until this function or
+ * grn_ctx_inspect_limited() is called \ref GRN_CTX_INSPECT_N_BUFFERS
+ * more times with the same \p ctx. So you can use up to
+ * \ref GRN_CTX_INSPECT_N_BUFFERS of them in one message. Don't keep the
+ * returned string.
+ *
+ * \param ctx The context object.
+ * \param obj The target object to inspect.
+ *
+ * \return The inspected object in text. This never returns `NULL`. This
+ *         returns a placeholder such as `(failed to inspect)` on failure.
+ */
+GRN_API const char *
+grn_ctx_inspect(grn_ctx *ctx, grn_obj *obj);
+/**
+ * \brief Same as grn_ctx_inspect() but the result is limited like
+ *        grn_inspect_limited().
+ *
+ * \since 16.2.2
+ *
+ * \param ctx The context object.
+ * \param obj The target object to inspect.
+ *
+ * \return The truncated inspected object in text.
+ */
+GRN_API const char *
+grn_ctx_inspect_limited(grn_ctx *ctx, grn_obj *obj);
 /**
  * \brief Inspect specified object and return the name of the specified object.
  *
