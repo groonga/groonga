@@ -48,6 +48,7 @@ all_targets = [
   "faiss",
   "h3",
   "jsoncons",
+  "libstemmer",
   "llama.cpp",
   "message-pack",
   "openzl",
@@ -99,6 +100,10 @@ targets.each do |target|
     url = "https://github.com/danielaparker/jsoncons/archive/refs/tags/"
     url << "v#{version}.tar.gz"
     download(url, "jsoncons-#{version}.tar.gz")
+  when "libstemmer"
+    version = cmakelists[/set\(GRN_LIBSTEMMER_BUNDLED_VERSION \"(.+)"\)/, 1]
+    url = "https://snowballstem.org/dist/libstemmer_c-#{version}.tar.gz"
+    download(url)
   when "llama.cpp"
     version = cmakelists[/set\(GRN_LLAMA_CPP_BUNDLED_VERSION \"(.+)"\)/, 1]
     url = "https://github.com/ggerganov/llama.cpp/archive/refs/tags/"
