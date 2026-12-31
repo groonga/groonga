@@ -7300,7 +7300,15 @@ grn_expr_syntax_expand_query_by_table(grn_ctx *ctx,
       GRN_OBJ_FIN(ctx, &inspected);
       GRN_API_RETURN(ctx->rc);
     }
-    if (term_column->header.domain != expanded_term_column->header.domain) {
+    grn_id term_table_id;
+    if (term_column_is_key) {
+      /* The domain of an accessor isn't its table. */
+      grn_obj *term_table = ((grn_accessor *)term_column)->obj;
+      term_table_id = DB_OBJ(term_table)->id;
+    } else {
+      term_table_id = term_column->header.domain;
+    }
+    if (term_table_id != expanded_term_column->header.domain) {
       grn_obj inspected_term_column;
       grn_obj inspected_expanded_term_column;
       GRN_TEXT_INIT(&inspected_term_column, 0);
