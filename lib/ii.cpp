@@ -11111,6 +11111,8 @@ token_info_skip(grn_ctx *ctx, token_info *ti, uint32_t rid, uint32_t sid)
   grn_posting *p;
   for (;;) {
     if (!(c = cursor_heap_min(ti->cursors))) {
+      /* The last cursor that has the posting was closed. */
+      ti->p = NULL;
       return GRN_END_OF_DATA;
     }
     p = c->post;
@@ -11133,6 +11135,8 @@ token_info_skip_pos(
   pos += ti->offset;
   for (;;) {
     if (!(c = cursor_heap_min(ti->cursors))) {
+      /* The last cursor that has the posting was closed. */
+      ti->p = NULL;
       return GRN_END_OF_DATA;
     }
     p = c->post;
@@ -13839,6 +13843,9 @@ grn_ii_select_cursor_next_prepare(grn_ctx *ctx, grn_ii_select_cursor *cursor)
     for (i = 0; i < n; i++) {
       token_info *ti = data->token_infos[i];
       if (ti->phrase_group_id == 0) {
+        if (!ti->p) {
+          continue;
+        }
         if ((ti->p->rid < data->next_rid) ||
             (ti->p->rid == data->next_rid && ti->p->sid < data->next_sid)) {
           continue;
