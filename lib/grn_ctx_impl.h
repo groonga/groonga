@@ -245,6 +245,9 @@ struct _grn_ctx_impl {
     grn_obj buffers[GRN_CTX_INSPECT_N_BUFFERS];
     uint32_t current;
   } inspect;
+
+  /* For grn_onigmo_cache_get(). See onigmo.c. */
+  void *onigmo_cache;
 };
 
 #define GRN_CTX_GET_WAL_ROLE(ctx) ((ctx)->impl->wal.role)
