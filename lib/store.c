@@ -3616,6 +3616,134 @@ grn_ja_free(grn_ctx *ctx, grn_ja *ja, grn_ja_einfo *einfo)
   }
 }
 
+/* Maps the segments that grn_ja_free() needs. grn_ja_free() for the
+ * same element info doesn't fail by a failed segment mapping after
+ * this unless the segments are unmapped or grn_ja_free() uses another
+ * free segment. For example, grn_ja_free() uses another free segment
+ * when allocating the new value uses the free segment mapped here.
+ * This must refer the same segments as grn_ja_free(). */
+static grn_rc
+grn_ja_free_prepare(
+  grn_ctx *ctx, grn_ja *ja, grn_id id, grn_ja_einfo *einfo, const char *tag)
+{
+  if (ETINY_P(einfo) || EHUGE_P(einfo)) {
+    return GRN_SUCCESS;
+  }
+  uint32_t segment;
+  uint32_t position;
+  uint32_t element_size;
+  EINFO_DEC(einfo, segment, position, element_size);
+  if (element_size == 0) {
+    return GRN_SUCCESS;
+  }
+  if (grn_ja_detect_element_type(ctx, ja, element_size) !=
+      GRN_JA_ELEMENT_CHUNK) {
+    if (!grn_io_seg_ref(ctx, ja->io, segment)) {
+      grn_obj_set_error(ctx,
+                        (grn_obj *)ja,
+                        GRN_NO_MEMORY_AVAILABLE,
+                        id,
+                        tag,
+                        "failed to refer sequential segment: "
+                        "segment:%u "
+                        "position:%u "
+                        "element-size:%u",
+                        segment,
+                        position,
+                        element_size);
+      return ctx->rc;
+    }
+    grn_io_seg_unref(ctx, ja->io, segment);
+    return GRN_SUCCESS;
+  }
+  uint32_t chunk_variation =
+    grn_ja_compute_chunk_msb(element_size) - JA_W_EINFO;
+  uint32_t lseg = ja->header->garbages[chunk_variation];
+  while (lseg != 0) {
+    grn_ja_ginfo *ginfo = grn_io_seg_ref(ctx, ja->io, lseg);
+    if (!ginfo) {
+      grn_obj_set_error(ctx,
+                        (grn_obj *)ja,
+                        GRN_NO_MEMORY_AVAILABLE,
+                        id,
+                        tag,
+                        "failed to refer garbage info segment: "
+                        "variation:%u "
+                        "segment:%u "
+                        "element-size:%u",
+                        chunk_variation,
+                        lseg,
+                        element_size);
+      return ctx->rc;
+    }
+    bool have_space = (ginfo->nrecs < grn_ja_n_garbages_in_a_segment);
+    uint32_t next = ginfo->next;
+    grn_io_seg_unref(ctx, ja->io, lseg);
+    if (have_space) {
+      return GRN_SUCCESS;
+    }
+    lseg = next;
+  }
+  /* grn_ja_free() uses a new garbage info segment. Allocating the new
+   * value may use this free segment before grn_ja_free(). */
+  lseg = grn_ja_find_free_segment(ja);
+  if (lseg == grn_ja_n_data_segments) {
+    /* We don't fail here. If we fail here, we can't clear a value
+     * to free space. grn_ja_replace() logs a warning for it. */
+    return GRN_SUCCESS;
+  }
+  if (!grn_io_seg_ref(ctx, ja->io, lseg)) {
+    grn_obj_set_error(ctx,
+                      (grn_obj *)ja,
+                      GRN_NO_MEMORY_AVAILABLE,
+                      id,
+                      tag,
+                      "failed to refer new garbage info segment: "
+                      "variation:%u "
+                      "segment:%u "
+                      "element-size:%u",
+                      chunk_variation,
+                      lseg,
+                      element_size);
+    return ctx->rc;
+  }
+  grn_io_seg_unref(ctx, ja->io, lseg);
+  return GRN_SUCCESS;
+}
+
+grn_rc
+grn_ja_prepare_replace(grn_ctx *ctx, grn_ja *ja, grn_id id)
+{
+  const char *tag = "[ja][prepare-replace]";
+  uint32_t lseg = id >> JA_W_EINFO_IN_A_SEGMENT;
+  uint32_t pos = id & JA_M_EINFO_IN_A_SEGMENT;
+  if (grn_io_lock(ctx, ja->io, grn_lock_timeout) != GRN_SUCCESS) {
+    return ctx->rc;
+  }
+  grn_rc rc = GRN_SUCCESS;
+  uint32_t segment = ja->header->element_segs[lseg];
+  if (segment != JA_ELEMENT_SEG_VOID) {
+    grn_ja_einfo *einfo = grn_io_seg_ref(ctx, ja->io, segment);
+    if (einfo) {
+      grn_ja_einfo current = einfo[pos];
+      grn_io_seg_unref(ctx, ja->io, segment);
+      rc = grn_ja_free_prepare(ctx, ja, id, &current, tag);
+    } else {
+      grn_obj_set_error(ctx,
+                        (grn_obj *)ja,
+                        GRN_NO_MEMORY_AVAILABLE,
+                        id,
+                        tag,
+                        "failed to refer element info segment: "
+                        "segment:%u",
+                        segment);
+      rc = ctx->rc;
+    }
+  }
+  grn_io_unlock(ctx, ja->io);
+  return rc;
+}
+
 grn_rc
 grn_ja_replace(
   grn_ctx *ctx, grn_ja *ja, grn_id id, grn_ja_einfo *ei, uint64_t *cas)

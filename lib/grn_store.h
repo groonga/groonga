@@ -183,6 +183,10 @@ grn_ja_put(grn_ctx *ctx,
            uint64_t *cas);
 grn_rc
 grn_ja_ensure_einfo_segment(grn_ctx *ctx, grn_ja *ja, grn_id id);
+/* Maps the segments that grn_ja_replace() needs to free the current
+ * value of the record. Call this before hooks update indexes. */
+grn_rc
+grn_ja_prepare_replace(grn_ctx *ctx, grn_ja *ja, grn_id id);
 grn_rc
 grn_ja_ensure_partition(grn_ctx *ctx,
                         grn_ja *ja,

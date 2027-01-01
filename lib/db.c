@@ -7452,6 +7452,24 @@ grn_obj_set_value_column_var_size(
       GRN_OBJ_FIN(ctx, &buffer);
       return rc;
     }
+    /*
+     * Map the segments that are needed to free the old value before
+     * running the hooks. If we fail to free the old value after the
+     * hooks, the value is replaced but the space of the old value is
+     * leaked.
+     *
+     * We do this only with hooks because this isn't cheap. Without
+     * hooks, the space of the old value may be leaked on failure.
+     */
+    if (DB_OBJ(column)->hooks[GRN_HOOK_SET]) {
+      grn_ja *replace_ja =
+        casted_value->header.type == GRN_VECTOR ? ja : write_ja;
+      rc = grn_ja_prepare_replace(ctx, replace_ja, id);
+      if (rc != GRN_SUCCESS) {
+        GRN_OBJ_FIN(ctx, &buffer);
+        return rc;
+      }
+    }
     if (call_hook(ctx, column, id, casted_value, flags)) {
       switch (casted_value->header.type) {
       case GRN_VOID:
