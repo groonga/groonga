@@ -61,7 +61,8 @@
  *
  * * COMPRESSED_VALUE_META_FLAG_RAW: Data is raw data (not compressed
  *   original data). If raw data is small (< COMPRESS_THRESHOLD_BYTE),
- *   compression is meaningless. So raw data is stored as-is.
+ *   compression is meaningless. So raw data is stored as-is. Raw data is
+ *   also stored as-is when compressed data isn't smaller than raw data.
  *
  * If COMPRESSED_VALUE_META_FLAG_RAW isn't used, data is compressed
  * data.
@@ -85,7 +86,7 @@
 #define COMPRESS_THRESHOLD_BYTE 256
 
 /*
- * Create a compressed value format data for small data. It has
+ * Create a compressed value format data for raw data. It has
  * the COMPRESSED_VALUE_META_FLAG_RAW flag.
  */
 static inline grn_rc
@@ -1224,71 +1225,89 @@ grn_compressor_decompress_openzl(grn_ctx *ctx, grn_decompress_data *data)
 }
 #endif /* GRN_WITH_OPENZL */
 
+/*
+ * Store data as-is with the COMPRESSED_VALUE_METADATA_FLAG_RAW flag. This
+ * is used for small data and for data that isn't smaller after
+ * compression.
+ */
+static grn_rc
+grn_compressor_compress_raw(grn_ctx *ctx, grn_compress_data *data)
+{
+  size_t input_len = data->header_len + data->body_len + data->footer_len;
+  data->packed_value = GRN_MALLOC(COMPRESSED_VALUE_LEN(input_len));
+  if (!data->packed_value) {
+    char message[GRN_CTX_MSGSIZE];
+    grn_strcpy(message, GRN_CTX_MSGSIZE, ctx->errbuf);
+    grn_rc rc;
+    switch (data->type) {
+    case GRN_COMPRESSION_TYPE_ZLIB:
+      rc = GRN_ZLIB_ERROR;
+      break;
+    case GRN_COMPRESSION_TYPE_LZ4:
+      rc = GRN_LZ4_ERROR;
+      break;
+    case GRN_COMPRESSION_TYPE_ZSTD:
+      rc = GRN_ZSTD_ERROR;
+      break;
+    case GRN_COMPRESSION_TYPE_BLOSC:
+      rc = GRN_BLOSC_ERROR;
+      break;
+    case GRN_COMPRESSION_TYPE_OPENZL:
+      rc = GRN_OPENZL_ERROR;
+      break;
+    default:
+      rc = ctx->rc == GRN_SUCCESS ? GRN_UNKNOWN_ERROR : ctx->rc;
+      break;
+    }
+    ERR(rc,
+        "[compressor][compress] failed to allocate packed buffer: %s",
+        message);
+    return ctx->rc;
+  }
+
+  grn_rc rc = grn_compressor_pack(ctx, data);
+  if (rc != GRN_SUCCESS) {
+    GRN_FREE(data->packed_value);
+    data->packed_value = NULL;
+    data->packed_value_len = 0;
+  }
+  return rc;
+}
+
 grn_rc
 grn_compressor_compress(grn_ctx *ctx, grn_compress_data *data)
 {
   size_t input_len = data->header_len + data->body_len + data->footer_len;
   if (input_len < COMPRESS_THRESHOLD_BYTE) {
-    data->packed_value = GRN_MALLOC(COMPRESSED_VALUE_LEN(input_len));
-    if (!data->packed_value) {
-      char message[GRN_CTX_MSGSIZE];
-      grn_strcpy(message, GRN_CTX_MSGSIZE, ctx->errbuf);
-      grn_rc rc;
-      switch (data->type) {
-      case GRN_COMPRESSION_TYPE_ZLIB:
-        rc = GRN_ZLIB_ERROR;
-        break;
-      case GRN_COMPRESSION_TYPE_LZ4:
-        rc = GRN_LZ4_ERROR;
-        break;
-      case GRN_COMPRESSION_TYPE_ZSTD:
-        rc = GRN_ZSTD_ERROR;
-        break;
-      case GRN_COMPRESSION_TYPE_BLOSC:
-        rc = GRN_BLOSC_ERROR;
-        break;
-      case GRN_COMPRESSION_TYPE_OPENZL:
-        rc = GRN_OPENZL_ERROR;
-        break;
-      default:
-        rc = ctx->rc == GRN_SUCCESS ? GRN_UNKNOWN_ERROR : ctx->rc;
-        break;
-      }
-      ERR(rc,
-          "[compressor][compress] failed to allocate packed buffer: %s",
-          message);
-      return ctx->rc;
-    }
-
-    grn_rc rc = grn_compressor_pack(ctx, data);
-    if (rc != GRN_SUCCESS) {
-      GRN_FREE(data->packed_value);
-      data->packed_value = NULL;
-      data->packed_value_len = 0;
-    }
-    return rc;
+    return grn_compressor_compress_raw(ctx, data);
   }
 
+  grn_rc rc;
   switch (data->type) {
 #ifdef GRN_WITH_ZLIB
   case GRN_COMPRESSION_TYPE_ZLIB:
-    return grn_compressor_compress_zlib(ctx, data);
+    rc = grn_compressor_compress_zlib(ctx, data);
+    break;
 #endif /* GRN_WITH_ZLIB */
 #ifdef GRN_WITH_LZ4
   case GRN_COMPRESSION_TYPE_LZ4:
-    return grn_compressor_compress_lz4(ctx, data);
+    rc = grn_compressor_compress_lz4(ctx, data);
+    break;
 #endif /* GRN_WITH_LZ4 */
 #ifdef GRN_WITH_ZSTD
   case GRN_COMPRESSION_TYPE_ZSTD:
-    return grn_compressor_compress_zstd(ctx, data);
+    rc = grn_compressor_compress_zstd(ctx, data);
+    break;
 #endif /* GRN_WITH_ZSTD */
 #ifdef GRN_WITH_BLOSC
   case GRN_COMPRESSION_TYPE_BLOSC:
-    return grn_compressor_compress_blosc(ctx, data);
+    rc = grn_compressor_compress_blosc(ctx, data);
+    break;
 #endif
 #ifdef GRN_WITH_OPENZL
   case GRN_COMPRESSION_TYPE_OPENZL:
-    return grn_compressor_compress_openzl(ctx, data);
+    rc = grn_compressor_compress_openzl(ctx, data);
+    break;
 #endif /* GRN_WITH_OPENZL */
   default:
     ERR(GRN_FUNCTION_NOT_IMPLEMENTED,
@@ -1296,6 +1315,29 @@ grn_compressor_compress(grn_ctx *ctx, grn_compress_data *data)
         data->type);
     return ctx->rc;
   }
+  if (rc != GRN_SUCCESS) {
+    return rc;
+  }
+
+  /* If compression doesn't reduce the size (for example, random binary or
+   * already compressed data), store the raw data instead. It's smaller and we
+   * don't need to decompress it on read. Readers already support raw data of
+   * any size because grn_compressor_unpack() checks only the flag.
+   *
+   * This isn't applied to Blosc and OpenZL. Blosc may use lossy filters such
+   * as GRN_OBJ_COMPRESS_FILTER_TRUNCATE_PRECISION_*. Raw data would skip
+   * them. */
+  const bool can_store_raw = (data->type == GRN_COMPRESSION_TYPE_ZLIB ||
+                              data->type == GRN_COMPRESSION_TYPE_LZ4 ||
+                              data->type == GRN_COMPRESSION_TYPE_ZSTD);
+  if (can_store_raw && data->packed_value_len == 0 &&
+      data->compressed_value_len >= COMPRESSED_VALUE_LEN(input_len)) {
+    GRN_FREE(data->compressed_value);
+    data->compressed_value = NULL;
+    data->compressed_value_len = 0;
+    return grn_compressor_compress_raw(ctx, data);
+  }
+  return rc;
 }
 
 grn_rc
