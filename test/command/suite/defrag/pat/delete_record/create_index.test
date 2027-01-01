@@ -1,0 +1,25 @@
+table_create Users TABLE_PAT_KEY ShortText
+column_create Users age COLUMN_SCALAR Int32
+
+load --table Users
+[
+{"_key": "alice", "age": 30},
+{"_key": "bob", "age": 31},
+{"_key": "carol", "age": 32},
+{"_key": "dave", "age": 33},
+{"_key": "eve", "age": 34},
+{"_key": "frank", "age": 35}
+]
+
+delete Users alice
+delete Users bob
+
+defrag Users
+
+table_create Ages TABLE_PAT_KEY Int32
+column_create Ages users_age COLUMN_INDEX Users age
+
+select Users \
+  --filter 'age >= 0' \
+  --output_columns _id,_key,age \
+  --sort_keys _id
