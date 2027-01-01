@@ -1,0 +1,3 @@
+load --table ShortText --values '[{"_key": "Groonga"}]'
+[[[-22,0.0,0.0],"not a table: <ShortText>"],0]
+#|e| not a table: <ShortText>
