@@ -173,6 +173,7 @@ repos:
           ?lib/nfkc\.c|
           ?lib/normalizer\.c|
           ?lib/obj\.c|
+          ?lib/onigmo\.c|
           ?lib/operator\.c|
           ?lib/output\.c|
           ?lib/pat\.c|
