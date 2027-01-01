@@ -1,0 +1,18 @@
+table_create Items TABLE_NO_KEY
+column_create Items a COLUMN_SCALAR UInt32
+column_create Items b COLUMN_SCALAR UInt32
+
+load --table Items
+[
+{"a": 1, "b": 1},
+{"a": 1, "b": 2},
+{"a": 2, "b": 1},
+{"a": 2, "b": 2},
+{"a": 3, "b": 3}
+]
+
+table_create Numbers TABLE_PAT_KEY UInt32
+column_create Numbers items_a COLUMN_INDEX Items a
+column_create Numbers items_b COLUMN_INDEX Items b
+
+select Items --filter 'a == 3 || !(a == 1 && b == 1)'
