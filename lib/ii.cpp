@@ -58,14 +58,7 @@
 #  include <mutex>
 #endif
 
-#ifdef GRN_SUPPORT_REGEXP
-#  define GRN_II_SELECT_ENABLE_SEQUENTIAL_SEARCH_TEXT
-#endif
-
-#ifdef GRN_II_SELECT_ENABLE_SEQUENTIAL_SEARCH_TEXT
-#  include "grn_string.h"
-#  include "grn_onigmo.h"
-#endif
+#include "grn_string.h"
 
 /* #define GRN_II_TOKEN_INFO_DEBUG */
 #ifdef GRN_II_TOKEN_INFO_DEBUG
@@ -15119,7 +15112,6 @@ grn_ii_select_sequential_search_reference(grn_ctx *ctx,
   return true;
 }
 
-#ifdef GRN_II_SELECT_ENABLE_SEQUENTIAL_SEARCH_TEXT
 static bool
 grn_ii_select_sequential_search_text_should_use(grn_ctx *ctx,
                                                 grn_ii_select_data *data)
@@ -15210,7 +15202,7 @@ static void
 grn_ii_select_sequential_search_text_body(grn_ctx *ctx,
                                           grn_ii_select_data *data,
                                           grn_encoding encoding,
-                                          OnigRegex regex)
+                                          grn_raw_string *normalized_query)
 {
   grn_obj buffer;
   GRN_TEXT_INIT(&buffer, 0);
@@ -15233,7 +15225,6 @@ grn_ii_select_sequential_search_text_body(grn_ctx *ctx,
         grn_obj_get_value(ctx, source, source_table_id, &buffer);
       }
 
-      OnigPosition position;
       grn_obj *value;
       const char *normalized_value;
       unsigned int normalized_value_length;
@@ -15248,16 +15239,12 @@ grn_ii_select_sequential_search_text_body(grn_ctx *ctx,
                                 &normalized_value,
                                 &normalized_value_length,
                                 NULL);
-      const OnigUChar *onig_value =
-        reinterpret_cast<const OnigUChar *>(normalized_value);
-      position = onig_search(regex,
-                             onig_value,
-                             onig_value + normalized_value_length,
-                             onig_value,
-                             onig_value + normalized_value_length,
-                             NULL,
-                             0);
-      if (position != ONIG_MISMATCH) {
+      grn_raw_string raw_normalized_value;
+      raw_normalized_value.value = normalized_value;
+      raw_normalized_value.length = normalized_value_length;
+      if (grn_raw_string_have_sub_string(ctx,
+                                         &raw_normalized_value,
+                                         normalized_query)) {
         grn_rset_posinfo info;
         info.rid = source_table_id;
         info.sid = i + 1;
@@ -15278,65 +15265,41 @@ grn_ii_select_sequential_search_text_body(grn_ctx *ctx,
 static bool
 grn_ii_select_sequential_search_text(grn_ctx *ctx, grn_ii_select_data *data)
 {
-  bool processed = false;
-
-  {
-    grn_encoding encoding;
-    grn_table_get_info(ctx,
-                       data->ii->lexicon,
-                       NULL,
-                       &encoding,
-                       NULL,
-                       NULL,
-                       NULL);
-    int nflags = 0;
-    grn_obj *query = grn_string_open_(ctx,
-                                      data->query,
-                                      data->query_len,
-                                      data->ii->lexicon,
-                                      nflags,
-                                      encoding);
-    const char *normalized_query;
-    unsigned int normalized_query_length;
-    grn_string_get_normalized(ctx,
-                              query,
-                              &normalized_query,
-                              &normalized_query_length,
-                              NULL);
-    {
-      OnigRegex regex;
-      regex = grn_onigmo_new(ctx,
-                             normalized_query,
-                             normalized_query_length,
-                             ONIG_OPTION_NONE,
-                             ONIG_SYNTAX_ASIS,
-                             "[ii][select][sequential]");
-      if (regex) {
-        grn_ii_select_sequential_search_text_body(ctx, data, encoding, regex);
-        onig_free(regex);
-        processed = true;
-      } else {
-        processed = false;
-      }
-    }
-    grn_obj_unlink(ctx, query);
-  }
-
-  return processed;
+  grn_encoding encoding;
+  grn_table_get_info(ctx, data->ii->lexicon, NULL, &encoding, NULL, NULL, NULL);
+  int nflags = 0;
+  grn_obj *query = grn_string_open_(ctx,
+                                    data->query,
+                                    data->query_len,
+                                    data->ii->lexicon,
+                                    nflags,
+                                    encoding);
+  const char *normalized_query;
+  unsigned int normalized_query_length;
+  grn_string_get_normalized(ctx,
+                            query,
+                            &normalized_query,
+                            &normalized_query_length,
+                            NULL);
+  grn_raw_string raw_normalized_query;
+  raw_normalized_query.value = normalized_query;
+  raw_normalized_query.length = normalized_query_length;
+  grn_ii_select_sequential_search_text_body(ctx,
+                                            data,
+                                            encoding,
+                                            &raw_normalized_query);
+  grn_obj_unlink(ctx, query);
+  return true;
 }
-#endif
 
 static bool
 grn_ii_select_sequential_search(grn_ctx *ctx, grn_ii_select_data *data)
 {
   if (grn_ii_select_sequential_search_reference_should_use(ctx, data)) {
     return grn_ii_select_sequential_search_reference(ctx, data);
-  }
-#ifdef GRN_II_SELECT_ENABLE_SEQUENTIAL_SEARCH_TEXT
-  else if (grn_ii_select_sequential_search_text_should_use(ctx, data)) {
+  } else if (grn_ii_select_sequential_search_text_should_use(ctx, data)) {
     return grn_ii_select_sequential_search_text(ctx, data);
   }
-#endif
 
   return false;
 }
