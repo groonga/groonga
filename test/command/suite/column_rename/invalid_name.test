@@ -1,0 +1,7 @@
+table_create Users TABLE_HASH_KEY ShortText
+column_create Users name COLUMN_SCALAR ShortText
+
+column_rename Users name _name
+
+object_exist Users.name
+object_exist Users._name
