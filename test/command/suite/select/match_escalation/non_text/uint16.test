@@ -1,0 +1,18 @@
+table_create Items TABLE_HASH_KEY ShortText
+column_create Items value COLUMN_SCALAR UInt16
+
+table_create Values TABLE_PAT_KEY UInt16
+column_create Values items_value COLUMN_INDEX Items value
+
+load --table Items
+[
+{"_key": "a", "value": 3},
+{"_key": "b", "value": 768}
+]
+
+load --table Items
+[
+{"_key": "a", "value": 1}
+]
+
+select Items --filter 'value @ 3'
