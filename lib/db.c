@@ -10642,13 +10642,10 @@ grn_obj_remove_db(
   grn_io_backend *io_backend = s->io_backend;
   grn_io_backend *original_io_backend = ctx->impl->io_backend;
 
-  rc = grn_obj_close(ctx, obj);
-  if (rc != GRN_SUCCESS) {
-    if (spath) {
-      GRN_FREE(spath);
-    }
-    return rc;
-  }
+  /* grn_obj_close() frees obj even on failure. */
+  grn_ctx_error close_error;
+  grn_obj_close(ctx, obj);
+  grn_ctx_error_stash(ctx, &close_error);
 
   ctx->impl->io_backend = io_backend;
 
@@ -10683,7 +10680,7 @@ grn_obj_remove_db(
 
 exit:
   ctx->impl->io_backend = original_io_backend;
-  return rc;
+  return grn_ctx_error_unstash(ctx, &close_error, rc);
 }
 
 static grn_rc
@@ -10960,10 +10957,10 @@ grn_obj_remove_pat(grn_ctx *ctx,
     return rc;
   }
 
-  rc = grn_obj_close(ctx, obj);
-  if (rc != GRN_SUCCESS) {
-    return rc;
-  }
+  /* grn_obj_close() frees obj even on failure. */
+  grn_ctx_error close_error;
+  grn_obj_close(ctx, obj);
+  grn_ctx_error_stash(ctx, &close_error);
 
   if (path) {
     rc = grn_ctx_mark_removing(ctx, id);
@@ -10986,7 +10983,7 @@ grn_obj_remove_pat(grn_ctx *ctx,
     grn_obj_touch(ctx, db, NULL);
   }
 
-  return rc;
+  return grn_ctx_error_unstash(ctx, &close_error, rc);
 }
 
 static grn_rc
@@ -11022,10 +11019,10 @@ grn_obj_remove_dat(grn_ctx *ctx,
     return rc;
   }
 
-  rc = grn_obj_close(ctx, obj);
-  if (rc != GRN_SUCCESS) {
-    return rc;
-  }
+  /* grn_obj_close() frees obj even on failure. */
+  grn_ctx_error close_error;
+  grn_obj_close(ctx, obj);
+  grn_ctx_error_stash(ctx, &close_error);
 
   if (path) {
     rc = grn_ctx_mark_removing(ctx, id);
@@ -11048,7 +11045,7 @@ grn_obj_remove_dat(grn_ctx *ctx,
     grn_obj_touch(ctx, db, NULL);
   }
 
-  return rc;
+  return grn_ctx_error_unstash(ctx, &close_error, rc);
 }
 
 static grn_rc
@@ -11084,10 +11081,10 @@ grn_obj_remove_hash(grn_ctx *ctx,
     return rc;
   }
 
-  rc = grn_obj_close(ctx, obj);
-  if (rc != GRN_SUCCESS) {
-    return rc;
-  }
+  /* grn_obj_close() frees obj even on failure. */
+  grn_ctx_error close_error;
+  grn_obj_close(ctx, obj);
+  grn_ctx_error_stash(ctx, &close_error);
 
   if (path) {
     rc = grn_ctx_mark_removing(ctx, id);
@@ -11110,7 +11107,7 @@ grn_obj_remove_hash(grn_ctx *ctx,
     grn_obj_touch(ctx, db, NULL);
   }
 
-  return rc;
+  return grn_ctx_error_unstash(ctx, &close_error, rc);
 }
 
 static grn_rc
@@ -11142,10 +11139,10 @@ grn_obj_remove_array(grn_ctx *ctx,
     return rc;
   }
 
-  rc = grn_obj_close(ctx, obj);
-  if (rc != GRN_SUCCESS) {
-    return rc;
-  }
+  /* grn_obj_close() frees obj even on failure. */
+  grn_ctx_error close_error;
+  grn_obj_close(ctx, obj);
+  grn_ctx_error_stash(ctx, &close_error);
 
   if (path) {
     rc = grn_ctx_mark_removing(ctx, id);
@@ -11168,7 +11165,7 @@ grn_obj_remove_array(grn_ctx *ctx,
     grn_obj_touch(ctx, db, NULL);
   }
 
-  return rc;
+  return grn_ctx_error_unstash(ctx, &close_error, rc);
 }
 
 static grn_rc
@@ -11189,10 +11186,10 @@ grn_obj_remove_ja(grn_ctx *ctx,
   if (rc != GRN_SUCCESS) {
     return rc;
   }
-  rc = grn_obj_close(ctx, obj);
-  if (rc != GRN_SUCCESS) {
-    return rc;
-  }
+  /* grn_obj_close() frees obj even on failure. */
+  grn_ctx_error close_error;
+  grn_obj_close(ctx, obj);
+  grn_ctx_error_stash(ctx, &close_error);
 
   if (path) {
     rc = grn_ctx_mark_removing(ctx, id);
@@ -11215,7 +11212,7 @@ grn_obj_remove_ja(grn_ctx *ctx,
     grn_obj_touch(ctx, db, NULL);
   }
 
-  return rc;
+  return grn_ctx_error_unstash(ctx, &close_error, rc);
 }
 
 static grn_rc
@@ -11235,10 +11232,10 @@ grn_obj_remove_ra(grn_ctx *ctx,
   if (rc != GRN_SUCCESS) {
     return rc;
   }
-  rc = grn_obj_close(ctx, obj);
-  if (rc != GRN_SUCCESS) {
-    return rc;
-  }
+  /* grn_obj_close() frees obj even on failure. */
+  grn_ctx_error close_error;
+  grn_obj_close(ctx, obj);
+  grn_ctx_error_stash(ctx, &close_error);
 
   if (path) {
     rc = grn_ctx_mark_removing(ctx, id);
@@ -11261,7 +11258,7 @@ grn_obj_remove_ra(grn_ctx *ctx,
     grn_obj_touch(ctx, db, NULL);
   }
 
-  return rc;
+  return grn_ctx_error_unstash(ctx, &close_error, rc);
 }
 
 static grn_rc
@@ -11278,10 +11275,10 @@ grn_obj_remove_index(grn_ctx *ctx,
   type = obj->header.type;
 
   delete_source_hook(ctx, obj);
-  rc = grn_obj_close(ctx, obj);
-  if (rc != GRN_SUCCESS) {
-    return rc;
-  }
+  /* grn_obj_close() frees obj even on failure. */
+  grn_ctx_error close_error;
+  grn_obj_close(ctx, obj);
+  grn_ctx_error_stash(ctx, &close_error);
 
   if (path) {
     rc = grn_ctx_mark_removing(ctx, id);
@@ -11304,7 +11301,7 @@ grn_obj_remove_index(grn_ctx *ctx,
     grn_obj_touch(ctx, db, NULL);
   }
 
-  return rc;
+  return grn_ctx_error_unstash(ctx, &close_error, rc);
 }
 
 static grn_rc
@@ -11316,10 +11313,10 @@ grn_obj_remove_db_obj(
 
   type = obj->header.type;
 
-  rc = grn_obj_close(ctx, obj);
-  if (rc != GRN_SUCCESS) {
-    return rc;
-  }
+  /* grn_obj_close() frees obj even on failure. */
+  grn_ctx_error close_error;
+  grn_obj_close(ctx, obj);
+  grn_ctx_error_stash(ctx, &close_error);
 
   if (path) {
     rc = grn_ctx_mark_removing(ctx, id);
@@ -11345,7 +11342,7 @@ grn_obj_remove_db_obj(
     grn_ctx_done_removing(ctx, id);
   }
 
-  return rc;
+  return grn_ctx_error_unstash(ctx, &close_error, rc);
 }
 
 static grn_rc
