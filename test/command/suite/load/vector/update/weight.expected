@@ -1,0 +1,55 @@
+table_create Memos TABLE_HASH_KEY ShortText
+[[0,0.0,0.0],true]
+column_create Memos tags COLUMN_VECTOR|WITH_WEIGHT ShortText
+[[0,0.0,0.0],true]
+table_create Tags TABLE_PAT_KEY ShortText
+[[0,0.0,0.0],true]
+column_create Tags memos_tags COLUMN_INDEX|WITH_WEIGHT Memos tags
+[[0,0.0,0.0],true]
+load --table Memos
+[
+{"_key": "memo", "tags": {"ab": 1, "c": 1}}
+]
+[[0,0.0,0.0],1]
+load --table Memos
+[
+{"_key": "memo", "tags": {"ab": 5, "c": 1}}
+]
+[[0,0.0,0.0],1]
+select Memos   --filter 'tags @ "ab"'   --output_columns _key,tags,_score
+[
+  [
+    0,
+    0.0,
+    0.0
+  ],
+  [
+    [
+      [
+        1
+      ],
+      [
+        [
+          "_key",
+          "ShortText"
+        ],
+        [
+          "tags",
+          "ShortText"
+        ],
+        [
+          "_score",
+          "Int32"
+        ]
+      ],
+      [
+        "memo",
+        {
+          "ab": 5,
+          "c": 1
+        },
+        6
+      ]
+    ]
+  ]
+]

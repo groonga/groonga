@@ -1,0 +1,19 @@
+table_create Memos TABLE_HASH_KEY ShortText
+column_create Memos tags COLUMN_VECTOR ShortText
+
+table_create Tags TABLE_PAT_KEY ShortText
+column_create Tags memos_tags COLUMN_INDEX Memos tags
+
+load --table Memos
+[
+{"_key": "memo", "tags": ["ab", "c"]}
+]
+
+load --table Memos
+[
+{"_key": "memo", "tags": ["a", "bc"]}
+]
+
+select Memos \
+  --filter 'tags @ "bc"' \
+  --output_columns _key,tags,_score
