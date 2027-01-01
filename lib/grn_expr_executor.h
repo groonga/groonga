@@ -68,7 +68,6 @@ typedef union {
   struct {
     grn_obj result_buffer;
     grn_obj *normalizer;
-    void *regex;
     grn_obj *normalized_sub_text;
     const char *normalized_sub_text_raw;
     unsigned int normalized_sub_text_raw_length_in_bytes;
