@@ -11776,14 +11776,61 @@ grn_obj_rename(grn_ctx *ctx,
                const char *name,
                unsigned int name_size)
 {
+  const char *tag = "[object][rename]";
   grn_rc rc = GRN_INVALID_ARGUMENT;
   GRN_API_ENTER;
-  if (ctx && ctx->impl && GRN_DB_P(ctx->impl->db) && GRN_DB_OBJP(obj) &&
-      !IS_TEMP(obj)) {
-    grn_db *s = (grn_db *)ctx->impl->db;
-    grn_obj *keys = (grn_obj *)s->keys;
-    rc = grn_table_update_by_id(ctx, keys, DB_OBJ(obj)->id, name, name_size);
+  if (!ctx->impl || !GRN_DB_P(ctx->impl->db)) {
+    ERR(rc,
+        "%s database isn't opened: %s -> <%.*s>",
+        tag,
+        grn_ctx_inspect(ctx, obj),
+        (int)name_size,
+        name);
+    goto exit;
   }
+  if (!GRN_DB_OBJP(obj) || IS_TEMP(obj)) {
+    ERR(rc,
+        "%s must be a persistent object: %s -> <%.*s>",
+        tag,
+        grn_ctx_inspect(ctx, obj),
+        (int)name_size,
+        name);
+    goto exit;
+  }
+
+  grn_db *s = (grn_db *)ctx->impl->db;
+  grn_obj *keys = (grn_obj *)s->keys;
+  grn_id id = DB_OBJ(obj)->id;
+  grn_id existing_id = grn_table_get(ctx, keys, name, name_size);
+  if (existing_id == id) {
+    rc = GRN_SUCCESS;
+    goto exit;
+  }
+  if (existing_id != GRN_ID_NIL) {
+    GRN_DEFINE_NAME_CUSTOM(obj, old_name);
+    ERR(rc,
+        "%s already used name: <%.*s> -> <%.*s>",
+        tag,
+        old_name_size,
+        old_name,
+        (int)name_size,
+        name);
+    goto exit;
+  }
+  rc = grn_table_update_by_id(ctx, keys, id, name, name_size);
+  if (rc != GRN_SUCCESS && ctx->rc == GRN_SUCCESS) {
+    /* For example, grn_table_update_by_id() doesn't support DB keys
+     * that aren't DAT. */
+    GRN_DEFINE_NAME_CUSTOM(obj, old_name);
+    ERR(rc,
+        "%s failed to rename: <%.*s> -> <%.*s>",
+        tag,
+        old_name_size,
+        old_name,
+        (int)name_size,
+        name);
+  }
+exit:
   GRN_API_RETURN(rc);
 }
 
@@ -11928,33 +11975,39 @@ grn_column_rename(grn_ctx *ctx,
 {
   grn_rc rc = GRN_INVALID_ARGUMENT;
   GRN_API_ENTER;
-  if (GRN_DB_OBJP(column)) {
-    char fullname[GRN_TABLE_MAX_KEY_SIZE];
-    grn_db *s = (grn_db *)DB_OBJ(column)->db;
-    int len = grn_table_get_key(ctx,
-                                s->keys,
-                                DB_OBJ(column)->header.domain,
-                                fullname,
-                                GRN_TABLE_MAX_KEY_SIZE);
-    if (name_size + 1 + len > GRN_TABLE_MAX_KEY_SIZE) {
-      ERR(GRN_INVALID_ARGUMENT,
-          "[column][rename] too long column name: required name_size(%d) < %d"
-          ": <%.*s>.<%.*s>",
-          name_size,
-          GRN_TABLE_MAX_KEY_SIZE - 1 - len,
-          len,
-          fullname,
-          name_size,
-          name);
-      goto exit;
-    }
-    fullname[len] = GRN_DB_DELIMITER;
-    grn_memcpy(fullname + len + 1, name, name_size);
-    name_size += len + 1;
-    rc = grn_obj_rename(ctx, column, fullname, name_size);
-    if (rc == GRN_SUCCESS) {
-      grn_obj_touch(ctx, column, NULL);
-    }
+  if (!GRN_DB_OBJP(column)) {
+    ERR(rc,
+        "[column][rename] must be a column: %s -> <%.*s>",
+        grn_ctx_inspect(ctx, column),
+        (int)name_size,
+        name);
+    goto exit;
+  }
+  char fullname[GRN_TABLE_MAX_KEY_SIZE];
+  grn_db *s = (grn_db *)DB_OBJ(column)->db;
+  int len = grn_table_get_key(ctx,
+                              s->keys,
+                              DB_OBJ(column)->header.domain,
+                              fullname,
+                              GRN_TABLE_MAX_KEY_SIZE);
+  if (name_size + 1 + len > GRN_TABLE_MAX_KEY_SIZE) {
+    ERR(GRN_INVALID_ARGUMENT,
+        "[column][rename] too long column name: required name_size(%d) < %d"
+        ": <%.*s>.<%.*s>",
+        name_size,
+        GRN_TABLE_MAX_KEY_SIZE - 1 - len,
+        len,
+        fullname,
+        name_size,
+        name);
+    goto exit;
+  }
+  fullname[len] = GRN_DB_DELIMITER;
+  grn_memcpy(fullname + len + 1, name, name_size);
+  name_size += len + 1;
+  rc = grn_obj_rename(ctx, column, fullname, name_size);
+  if (rc == GRN_SUCCESS) {
+    grn_obj_touch(ctx, column, NULL);
   }
 exit:
   GRN_API_RETURN(rc);

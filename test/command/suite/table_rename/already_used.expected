@@ -1,0 +1,21 @@
+table_create Users TABLE_HASH_KEY ShortText
+[[0,0.0,0.0],true]
+table_create People TABLE_HASH_KEY ShortText
+[[0,0.0,0.0],true]
+table_rename Users People
+[
+  [
+    [
+      -22,
+      0.0,
+      0.0
+    ],
+    "[object][rename] already used name: <Users> -> <People>"
+  ],
+  false
+]
+#|e| [object][rename] already used name: <Users> -> <People>
+object_exist Users
+[[0,0.0,0.0],true]
+object_exist People
+[[0,0.0,0.0],true]
