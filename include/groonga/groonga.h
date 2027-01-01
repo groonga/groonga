@@ -896,8 +896,8 @@ typedef uint32_t grn_column_flags;
 /* flags only for grn_table_flags and grn_column_flags */
 
 /* GRN_COLUMN_INDEX only uses this for now */
-#define GRN_OBJ_VISIBLE   ((uint32_t)(0x00 << 31))
-#define GRN_OBJ_INVISIBLE ((uint32_t)(0x01 << 31))
+#define GRN_OBJ_VISIBLE   ((uint32_t)0x00 << 31)
+#define GRN_OBJ_INVISIBLE ((uint32_t)0x01 << 31)
 
 /* obj types */
 
