@@ -1058,17 +1058,72 @@ else()
   set(GRN_WITH_KYTEA FALSE)
 endif()
 
+set(GRN_LIBSTEMMER_BUNDLED_VERSION "3.2.1")
+set(GRN_LIBSTEMMER_BUNDLED_SHA256
+    "15f082325f4a9aa5402eaa4af4a97edcac2b5afe96267dde42797de3fc2949e3")
 set(GRN_WITH_LIBSTEMMER
     "auto"
     CACHE STRING "use libstemmer for stemming token filter")
-if(NOT ${GRN_WITH_LIBSTEMMER} STREQUAL "no")
-  if("${GRN_WITH_LIBSTEMMER}" STREQUAL "yes")
-    find_package(Groongalibstemmer REQUIRED)
+if(NOT "${GRN_WITH_LIBSTEMMER}" STREQUAL "no")
+  if("${GRN_WITH_LIBSTEMMER}" STREQUAL "bundled")
+    set(Groongalibstemmer_FOUND FALSE)
   else()
-    find_package(Groongalibstemmer)
+    # "yes" is for backward compatibility.
+    if("${GRN_WITH_LIBSTEMMER}" STREQUAL "system" OR "${GRN_WITH_LIBSTEMMER}"
+                                                     STREQUAL "yes")
+      find_package(Groongalibstemmer REQUIRED)
+    else()
+      find_package(Groongalibstemmer)
+    endif()
   endif()
   if(Groongalibstemmer_FOUND)
     set(GRN_WITH_LIBSTEMMER TRUE)
+    message(STATUS "libstemmer: system")
+  elseif(NOT FETCHCONTENT_FULLY_DISCONNECTED)
+    # FETCHCONTENT_FULLY_DISCONNECTED isn't for disabling network
+    # access but deb uses it...
+
+    # We need to use function to create a variable scope
+    function(grn_build_libstemmer)
+      set(LIBSTEMMER_SOURCE_BASE_NAME
+          "libstemmer_c-${GRN_LIBSTEMMER_BUNDLED_VERSION}.tar.gz")
+      set(LIBSTEMMER_SOURCE_LOCAL_PATH
+          "${CMAKE_CURRENT_SOURCE_DIR}/vendor/${LIBSTEMMER_SOURCE_BASE_NAME}")
+      if(EXISTS ${LIBSTEMMER_SOURCE_LOCAL_PATH})
+        set(LIBSTEMMER_SOURCE_URL ${LIBSTEMMER_SOURCE_LOCAL_PATH})
+      else()
+        set(LIBSTEMMER_SOURCE_URL
+            "https://snowballstem.org/dist/${LIBSTEMMER_SOURCE_BASE_NAME}")
+      endif()
+      fetchcontent_declare(
+        libstemmer
+        ${GRN_FETCH_CONTENT_COMMON_OPTIONS}
+        URL ${LIBSTEMMER_SOURCE_URL}
+        URL_HASH "SHA256=${GRN_LIBSTEMMER_BUNDLED_SHA256}")
+      fetchcontent_makeavailable(libstemmer)
+      # We only need UTF-8 because TokenFilterStem only uses UTF-8.
+      file(GLOB LIBSTEMMER_SOURCES
+           "${libstemmer_SOURCE_DIR}/src_c/stem_UTF_8_*.c"
+           "${libstemmer_SOURCE_DIR}/runtime/*.c")
+      list(APPEND LIBSTEMMER_SOURCES
+           "${libstemmer_SOURCE_DIR}/libstemmer/libstemmer_utf8.c")
+      add_library(grn_libstemmer STATIC ${LIBSTEMMER_SOURCES})
+      # We don't export libstemmer's symbols from our modules.
+      set_target_properties(
+        grn_libstemmer PROPERTIES POSITION_INDEPENDENT_CODE ON
+                                  C_VISIBILITY_PRESET hidden)
+      target_include_directories(
+        grn_libstemmer SYSTEM
+        PUBLIC "$<BUILD_INTERFACE:${libstemmer_SOURCE_DIR}/include>")
+      add_library(Groonga::libstemmer ALIAS grn_libstemmer)
+      install(
+        FILES "${libstemmer_SOURCE_DIR}/COPYING" "${libstemmer_SOURCE_DIR}/NEWS"
+              "${libstemmer_SOURCE_DIR}/README"
+        DESTINATION "${GRN_DATA_DIR}/libstemmer")
+    endfunction()
+    grn_build_libstemmer()
+    set(GRN_WITH_LIBSTEMMER TRUE)
+    message(STATUS "libstemmer: (bundled)")
   else()
     set(GRN_WITH_LIBSTEMMER FALSE)
   endif()
