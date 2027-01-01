@@ -11790,6 +11790,66 @@ grn_obj_rename(grn_ctx *ctx,
   GRN_API_RETURN(rc);
 }
 
+/* This checks all new names before grn_table_rename() renames
+ * anything. If we find a too long name after we rename the table, the
+ * table and its columns are inconsistent. */
+static grn_rc
+grn_table_rename_check_name_size(grn_ctx *ctx,
+                                 grn_obj *table,
+                                 grn_hash *columns,
+                                 const char *name,
+                                 unsigned int name_size)
+{
+  if (name_size > GRN_TABLE_MAX_KEY_SIZE) {
+    GRN_DEFINE_NAME_CUSTOM(table, table_name);
+    ERR(GRN_INVALID_ARGUMENT,
+        "[table][rename] too long name: "
+        "<%.*s> -> <%.*s>: required name_size(%u) <= %u",
+        table_name_size,
+        table_name,
+        (int)name_size,
+        name,
+        name_size,
+        (unsigned int)GRN_TABLE_MAX_KEY_SIZE);
+    return ctx->rc;
+  }
+
+  grn_rc rc = GRN_SUCCESS;
+  GRN_HASH_EACH_BEGIN(ctx, columns, cursor, id)
+  {
+    void *key;
+    grn_hash_cursor_get_key(ctx, cursor, &key);
+    grn_obj *column = grn_ctx_at(ctx, *((grn_id *)key));
+    if (!column) {
+      continue;
+    }
+    char column_name[GRN_TABLE_MAX_KEY_SIZE];
+    int column_name_size =
+      grn_column_name(ctx, column, column_name, GRN_TABLE_MAX_KEY_SIZE);
+    if (name_size + 1 + column_name_size > GRN_TABLE_MAX_KEY_SIZE) {
+      GRN_DEFINE_NAME_CUSTOM(table, table_name);
+      ERR(GRN_INVALID_ARGUMENT,
+          "[table][rename] too long name for column: "
+          "<%.*s> -> <%.*s>: column:<%.*s>: required name_size(%u) <= %u",
+          table_name_size,
+          table_name,
+          (int)name_size,
+          name,
+          column_name_size,
+          column_name,
+          name_size,
+          (unsigned int)(GRN_TABLE_MAX_KEY_SIZE - 1 - column_name_size));
+      rc = ctx->rc;
+    }
+    grn_obj_unref(ctx, column);
+    if (rc != GRN_SUCCESS) {
+      break;
+    }
+  }
+  GRN_HASH_EACH_END(ctx, cursor);
+  return rc;
+}
+
 grn_rc
 grn_table_rename(grn_ctx *ctx,
                  grn_obj *table,
@@ -11831,7 +11891,9 @@ grn_table_rename(grn_ctx *ctx,
                               0,
                               GRN_OBJ_TABLE_HASH_KEY | GRN_HASH_TINY))) {
     grn_table_columns(ctx, table, "", 0, (grn_obj *)cols);
-    if (!(rc = grn_obj_rename(ctx, table, name, name_size))) {
+    rc = grn_table_rename_check_name_size(ctx, table, cols, name, name_size);
+    if (rc == GRN_SUCCESS &&
+        (rc = grn_obj_rename(ctx, table, name, name_size)) == GRN_SUCCESS) {
       grn_id *key;
       char fullname[GRN_TABLE_MAX_KEY_SIZE];
       grn_memcpy(fullname, name, name_size);
