@@ -6064,7 +6064,7 @@ buffer_flush_internal(grn_ctx *ctx,
         buffer_merge(ctx, ii, lseg, h, sb, sc, db, &dc, &merging_data);
         if (ctx->rc == GRN_SUCCESS) {
           const uint32_t actual_chunk_size = db->header.chunk_size;
-          bool need_chunk_free = true;
+          bool need_chunk_free = false;
           if (actual_chunk_size > 0) {
             chunk_new(ctx, ii, &dcn, actual_chunk_size);
             if (ctx->rc == GRN_SUCCESS) {
