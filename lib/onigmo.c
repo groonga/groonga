@@ -24,13 +24,13 @@ bool
 grn_onigmo_is_valid_encoding(grn_ctx *ctx)
 {
   switch (ctx->encoding) {
-  case GRN_ENC_EUC_JP :
-  case GRN_ENC_UTF8 :
-  case GRN_ENC_SJIS :
-  case GRN_ENC_LATIN1 :
-  case GRN_ENC_KOI8R :
+  case GRN_ENC_EUC_JP:
+  case GRN_ENC_UTF8:
+  case GRN_ENC_SJIS:
+  case GRN_ENC_LATIN1:
+  case GRN_ENC_KOI8R:
     return true;
-  default :
+  default:
     return false;
   }
 }
@@ -49,22 +49,22 @@ grn_onigmo_new(grn_ctx *ctx,
   OnigErrorInfo onig_error_info;
 
   switch (ctx->encoding) {
-  case GRN_ENC_EUC_JP :
+  case GRN_ENC_EUC_JP:
     onig_encoding = ONIG_ENCODING_EUC_JP;
     break;
-  case GRN_ENC_UTF8 :
+  case GRN_ENC_UTF8:
     onig_encoding = ONIG_ENCODING_UTF8;
     break;
-  case GRN_ENC_SJIS :
+  case GRN_ENC_SJIS:
     onig_encoding = ONIG_ENCODING_CP932;
     break;
-  case GRN_ENC_LATIN1 :
+  case GRN_ENC_LATIN1:
     onig_encoding = ONIG_ENCODING_ISO_8859_1;
     break;
-  case GRN_ENC_KOI8R :
+  case GRN_ENC_KOI8R:
     onig_encoding = ONIG_ENCODING_KOI8_R;
     break;
-  default :
+  default:
     ERR(GRN_INVALID_ARGUMENT,
         "%s[regexp][new] invalid encoding: <%.*s>: <%s>",
         context,
