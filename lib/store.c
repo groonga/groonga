@@ -218,10 +218,12 @@ grn_ra_truncate(grn_ctx *ctx, grn_ra *ra)
   uint32_t element_size = ra->header->element_size;
   grn_column_flags flags = ra->header->flags;
   generator = ra->generator;
-  if ((rc = grn_io_close(ctx, ra->io))) {
-    goto exit;
-  }
+  /* grn_io_close() frees IO even on failure. */
+  grn_ctx_error close_error;
+  grn_io_close(ctx, ra->io);
   ra->io = NULL;
+  grn_ctx_error_stash(ctx, &close_error);
+  rc = GRN_SUCCESS;
   if (path) {
     rc = grn_ra_remove(ctx, path);
   }
@@ -240,7 +242,7 @@ exit:
   if (generator.value) {
     GRN_FREE((char *)(generator.value));
   }
-  return rc;
+  return grn_ctx_error_unstash(ctx, &close_error, rc);
 }
 
 void *
@@ -1696,6 +1698,8 @@ grn_rc
 grn_ja_truncate(grn_ctx *ctx, grn_ja *ja)
 {
   grn_rc rc;
+  grn_ctx_error close_error;
+  close_error.rc = GRN_SUCCESS;
   const char *io_path;
   char *path = NULL;
   unsigned int max_element_size;
@@ -1717,10 +1721,10 @@ grn_ja_truncate(grn_ctx *ctx, grn_ja *ja)
   max_element_size = ja->header->max_element_size;
   flags = ja->header->flags;
   generator = ja->generator;
-  if ((rc = grn_io_close(ctx, ja->io))) {
-    goto exit;
-  }
+  /* grn_io_close() frees IO even on failure. */
+  grn_io_close(ctx, ja->io);
   ja->io = NULL;
+  grn_ctx_error_stash(ctx, &close_error);
   if (path) {
     rc = grn_ja_remove(ctx, path);
   }
@@ -1740,7 +1744,7 @@ exit:
   if (generator.value) {
     GRN_FREE((char *)(generator.value));
   }
-  return rc;
+  return grn_ctx_error_unstash(ctx, &close_error, rc);
 }
 
 static void *

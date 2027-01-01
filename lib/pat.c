@@ -2141,14 +2141,15 @@ grn_pat_truncate(grn_ctx *ctx, grn_pat *pat)
   if (path) {
     pat->header->truncated = true;
   }
-  if ((rc = grn_io_close(ctx, pat->io))) {
-    goto exit;
-  }
+  /* grn_io_close() frees IO even on failure. */
+  grn_ctx_error close_error;
+  grn_io_close(ctx, pat->io);
+  pat->io = NULL;
+  grn_ctx_error_stash(ctx, &close_error);
   grn_table_module_fin(ctx, &(pat->tokenizer));
   grn_table_modules_fin(ctx, &(pat->normalizers));
   grn_pat_close_token_filters(ctx, pat);
   grn_table_modules_fin(ctx, &(pat->extractors));
-  pat->io = NULL;
   if (path && (rc = grn_pat_remove(ctx, path))) {
     goto exit;
   }
@@ -2162,7 +2163,7 @@ exit:
   if (path) {
     GRN_FREE(path);
   }
-  return rc;
+  return grn_ctx_error_unstash(ctx, &close_error, rc);
 }
 
 static uint32_t

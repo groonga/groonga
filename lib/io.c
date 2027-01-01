@@ -1128,6 +1128,9 @@ grn_io_open(grn_ctx *ctx, const char *path, grn_io_mode mode)
 grn_rc
 grn_io_close(grn_ctx *ctx, grn_io *io)
 {
+  /* This continues closing on failure to release resources. This
+   * returns the first error. */
+  grn_rc rc = GRN_SUCCESS;
   uint32_t max_nfiles;
 
   max_nfiles = grn_io_max_n_files(io);
@@ -1155,6 +1158,9 @@ grn_io_close(grn_ctx *ctx, grn_io *io)
         /* if (atomic_read(mi->nref)) { return STILL_IN_USE ; } */
         fileinfo *fi = grn_io_get_segment_file_info(io, i);
         if (grn_io_file_unmap(ctx, io, fi, mi->map, segment_size) != 0) {
+          if (rc == GRN_SUCCESS) {
+            rc = ctx->rc == GRN_SUCCESS ? GRN_INPUT_OUTPUT_ERROR : ctx->rc;
+          }
           grn_io_file_discard(ctx, fi, mi->map, segment_size);
         }
         n_maps--;
@@ -1167,18 +1173,24 @@ grn_io_close(grn_ctx *ctx, grn_io *io)
     }
   }
   if (grn_io_file_unmap(ctx, io, io->fis, io->header, io->base) != 0) {
+    if (rc == GRN_SUCCESS) {
+      rc = ctx->rc == GRN_SUCCESS ? GRN_INPUT_OUTPUT_ERROR : ctx->rc;
+    }
     grn_io_file_discard(ctx, io->fis, io->header, io->base);
   }
   if (io->fis) {
     uint32_t i;
     for (i = 0; i < max_nfiles; i++) {
       fileinfo *fi = &(io->fis[i]);
-      grn_io_file_close(ctx, fi);
+      grn_rc close_rc = grn_io_file_close(ctx, fi);
+      if (rc == GRN_SUCCESS) {
+        rc = close_rc;
+      }
     }
     GRN_FREE(io->fis);
   }
   GRN_FREE(io);
-  return GRN_SUCCESS;
+  return rc;
 }
 
 uint32_t
