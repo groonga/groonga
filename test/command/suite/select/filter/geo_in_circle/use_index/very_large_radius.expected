@@ -1,0 +1,49 @@
+table_create Shops TABLE_HASH_KEY ShortText
+[[0,0.0,0.0],true]
+column_create Shops location COLUMN_SCALAR WGS84GeoPoint
+[[0,0.0,0.0],true]
+table_create Locations TABLE_PAT_KEY WGS84GeoPoint
+[[0,0.0,0.0],true]
+column_create Locations shops_location COLUMN_INDEX Shops location
+[[0,0.0,0.0],true]
+load --table Shops
+[
+{"_key": "Sapporo", "location": "43.06x141.35"},
+{"_key": "Sydney", "location": "-33.87x151.21"},
+{"_key": "Quito", "location": "-0.18x-78.47"},
+{"_key": "London", "location": "51.50x-0.12"}
+]
+[[0,0.0,0.0],4]
+select Shops   --filter 'geo_in_circle(location, "35.68x139.77", 100000000)'   --output_columns _key   --sort_keys _key
+[
+  [
+    0,
+    0.0,
+    0.0
+  ],
+  [
+    [
+      [
+        4
+      ],
+      [
+        [
+          "_key",
+          "ShortText"
+        ]
+      ],
+      [
+        "London"
+      ],
+      [
+        "Quito"
+      ],
+      [
+        "Sapporo"
+      ],
+      [
+        "Sydney"
+      ]
+    ]
+  ]
+]
