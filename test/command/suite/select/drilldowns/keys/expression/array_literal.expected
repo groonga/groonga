@@ -1,0 +1,96 @@
+table_create Memos TABLE_HASH_KEY ShortText
+[[0,0.0,0.0],true]
+column_create Memos tag COLUMN_SCALAR ShortText
+[[0,0.0,0.0],true]
+load --table Memos
+[
+{"_key": "a", "tag": "Groonga"},
+{"_key": "b", "tag": "Mroonga"},
+{"_key": "c", "tag": "Groonga"}
+]
+[[0,0.0,0.0],3]
+select Memos   --drilldowns[tag].keys '[1, 2], tag'   --drilldowns[tag].output_columns '_key[0], _key[1], _nsubrecs'
+[
+  [
+    0,
+    0.0,
+    0.0
+  ],
+  [
+    [
+      [
+        3
+      ],
+      [
+        [
+          "_id",
+          "UInt32"
+        ],
+        [
+          "_key",
+          "ShortText"
+        ],
+        [
+          "tag",
+          "ShortText"
+        ]
+      ],
+      [
+        1,
+        "a",
+        "Groonga"
+      ],
+      [
+        2,
+        "b",
+        "Mroonga"
+      ],
+      [
+        3,
+        "c",
+        "Groonga"
+      ]
+    ],
+    {
+      "tag": [
+        [
+          4
+        ],
+        [
+          [
+            "_key[0]",
+            null
+          ],
+          [
+            "_key[1]",
+            null
+          ],
+          [
+            "_nsubrecs",
+            "Int32"
+          ]
+        ],
+        [
+          1,
+          "Groonga",
+          2
+        ],
+        [
+          2,
+          "Groonga",
+          2
+        ],
+        [
+          1,
+          "Mroonga",
+          1
+        ],
+        [
+          2,
+          "Mroonga",
+          1
+        ]
+      ]
+    }
+  ]
+]
