@@ -65,14 +65,23 @@ grn_request_canceler_register(grn_ctx *ctx,
 {
   MUTEX_LOCK(grn_the_request_canceler->mutex);
   {
+    grn_ctx *canceler_ctx = &grn_the_request_canceler_ctx;
     grn_hash *entries = grn_the_request_canceler->entries;
     grn_id id;
     void *value;
-    id = grn_hash_add(&grn_the_request_canceler_ctx,
-                      entries, request_id, size, &value, NULL);
+    id = grn_hash_add(canceler_ctx, entries, request_id, size, &value, NULL);
     if (id) {
       grn_request_canceler_entry *entry = value;
       entry->ctx = ctx;
+    } else {
+      /* This context is shared by all requests. We must not keep the error.
+       * Otherwise, all requests can't be canceled after this. */
+      GRN_LOG(ctx,
+              GRN_LOG_WARNING,
+              "[request-canceler] failed to register a request: size:<%u>: %s",
+              size,
+              canceler_ctx->errbuf);
+      ERRCLR(canceler_ctx);
     }
   }
   MUTEX_UNLOCK(grn_the_request_canceler->mutex);

@@ -906,6 +906,11 @@ typedef struct {
 } request_timer_data;
 static request_timer_data the_request_timer_data;
 
+typedef struct {
+  unsigned int request_id_size;
+  char request_id[GRN_TABLE_MAX_KEY_SIZE];
+} request_timer_entry;
+
 static void *
 request_timer_register(const char *request_id,
                        unsigned int request_id_size,
@@ -914,6 +919,12 @@ request_timer_register(const char *request_id,
 {
   request_timer_data *data = user_data;
   grn_id id = GRN_ID_NIL;
+
+  if (request_id_size > GRN_TABLE_MAX_KEY_SIZE) {
+    /* The request canceler can't process this request ID too because it uses
+     * request ID as a key. */
+    return (void *)(uint64_t)id;
+  }
 
   if (MUTEX_LOCK_CHECK(data->mutex)) {
     grn_ctx *ctx = &(data->ctx);
@@ -938,10 +949,9 @@ request_timer_register(const char *request_id,
       }
       timeout_unix_time_msec++;
     }
-    grn_memcpy(value, &request_id_size, sizeof(unsigned int));
-    grn_memcpy(((uint8_t *)value) + sizeof(unsigned int),
-               request_id,
-               request_id_size);
+    request_timer_entry *entry = value;
+    entry->request_id_size = request_id_size;
+    grn_memcpy(entry->request_id, request_id, request_id_size);
     if (data->earliest_unix_time_msec == 0 ||
         data->earliest_unix_time_msec > timeout_unix_time_msec) {
       data->earliest_unix_time_msec = timeout_unix_time_msec;
@@ -1007,7 +1017,7 @@ request_timer_init(void)
   data->entries = grn_pat_create(ctx,
                                  NULL,
                                  sizeof(uint64_t),
-                                 GRN_TABLE_MAX_KEY_SIZE,
+                                 sizeof(request_timer_entry),
                                  GRN_OBJ_KEY_UINT);
   data->earliest_unix_time_msec = 0;
 
@@ -1093,46 +1103,56 @@ exit:
 }
 
 static void
-request_timer_process_timeout(void)
+request_timer_process_timeout(grn_ctx *ctx)
 {
   request_timer_data *data = &the_request_timer_data;
-  grn_ctx *ctx;
-  grn_timeval tv;
-  uint64_t max;
-  grn_pat_cursor *cursor;
+  grn_obj request_ids;
 
-  ctx = &(data->ctx);
-  if (grn_pat_size(ctx, data->entries) == 0) {
-    return;
+  GRN_OBJ_INIT(&request_ids, GRN_VECTOR, 0, GRN_DB_SHORT_TEXT);
+  if (MUTEX_LOCK_CHECK(data->mutex)) {
+    grn_ctx *timer_ctx = &(data->ctx);
+    if (grn_pat_size(timer_ctx, data->entries) > 0) {
+      grn_timeval tv;
+      grn_timeval_now(timer_ctx, &tv);
+      uint64_t max = GRN_TIMEVAL_TO_MSEC(&tv);
+      grn_pat_cursor *cursor = grn_pat_cursor_open(timer_ctx,
+                                                   data->entries,
+                                                   NULL,
+                                                   0,
+                                                   &max,
+                                                   sizeof(uint64_t),
+                                                   0,
+                                                   -1,
+                                                   GRN_CURSOR_ASCENDING);
+      if (cursor) {
+        while (grn_pat_cursor_next(timer_ctx, cursor) != GRN_ID_NIL) {
+          void *value;
+          grn_pat_cursor_get_value(timer_ctx, cursor, &value);
+          request_timer_entry *entry = value;
+          grn_vector_add_element(ctx,
+                                 &request_ids,
+                                 entry->request_id,
+                                 entry->request_id_size,
+                                 0,
+                                 GRN_DB_SHORT_TEXT);
+        }
+        grn_pat_cursor_close(timer_ctx, cursor);
+      }
+    }
+    MUTEX_UNLOCK(data->mutex);
   }
 
-  grn_timeval_now(ctx, &tv);
-  max = GRN_TIMEVAL_TO_MSEC(&tv);
-  cursor = grn_pat_cursor_open(ctx,
-                               data->entries,
-                               NULL,
-                               0,
-                               &max,
-                               sizeof(uint64_t),
-                               0,
-                               -1,
-                               GRN_CURSOR_ASCENDING);
-  if (!cursor) {
-    return;
-  }
-
-  grn_id id;
-  while ((id = grn_pat_cursor_next(ctx, cursor)) != GRN_ID_NIL) {
-    void *value;
+  /* We must not lock here because grn_request_canceler_cancel() calls
+   * request_timer_unregister(). */
+  uint32_t n_request_ids = grn_vector_size(ctx, &request_ids);
+  uint32_t i;
+  for (i = 0; i < n_request_ids; i++) {
     const char *request_id;
-    unsigned int request_id_size;
-
-    grn_pat_cursor_get_value(ctx, cursor, &value);
-    request_id_size = *((unsigned int *)value);
-    request_id = (const char *)(((uint8_t *)value) + sizeof(unsigned int));
+    uint32_t request_id_size =
+      grn_vector_get_element(ctx, &request_ids, i, &request_id, NULL, NULL);
     grn_request_canceler_cancel(request_id, request_id_size);
   }
-  grn_pat_cursor_close(ctx, cursor);
+  GRN_OBJ_FIN(ctx, &request_ids);
 }
 #endif /* GRN_HAVE_SOCKET */
 
@@ -1266,7 +1286,7 @@ run_server_loop(grn_ctx *ctx, grn_com_event *ev)
       }
       grn_edges_delete(ctx, edge);
     }
-    request_timer_process_timeout();
+    request_timer_process_timeout(ctx);
     /* todo : log stat */
   }
   running_event_loop = false;
