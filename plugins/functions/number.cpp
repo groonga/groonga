@@ -87,33 +87,21 @@ namespace {
 
     number = args[0];
     if (!grn_obj_is_number_family_bulk(ctx, number)) {
-      grn_obj inspected;
-
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, number);
       GRN_PLUGIN_ERROR(ctx,
                        GRN_INVALID_ARGUMENT,
-                       "%s(): the first argument must be a number: %.*s",
+                       "%s(): the first argument must be a number: %s",
                        FUNCTION_NAME,
-                       static_cast<int>(GRN_TEXT_LEN(&inspected)),
-                       GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+                       grn_ctx_inspect(ctx, number));
       return NULL;
     }
 
     interval = args[1];
     if (!grn_obj_is_number_family_bulk(ctx, interval)) {
-      grn_obj inspected;
-
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, interval);
       GRN_PLUGIN_ERROR(ctx,
                        GRN_INVALID_ARGUMENT,
-                       "%s(): the second argument must be a number: %.*s",
+                       "%s(): the second argument must be a number: %s",
                        FUNCTION_NAME,
-                       static_cast<int>(GRN_TEXT_LEN(&inspected)),
-                       GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+                       grn_ctx_inspect(ctx, interval));
       return NULL;
     }
 
@@ -227,16 +215,11 @@ namespace {
 
     grn_obj *target = args[0];
     if (!grn_obj_is_number_family_bulk(ctx, target)) {
-      grn_obj inspected;
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, target);
       GRN_PLUGIN_ERROR(ctx,
                        GRN_INVALID_ARGUMENT,
-                       "%s(): target value must be a number family value: %.*s",
+                       "%s(): target value must be a number family value: %s",
                        FUNCTION_NAME,
-                       (int)GRN_TEXT_LEN(&inspected),
-                       GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+                       grn_ctx_inspect(ctx, target));
       return grn_plugin_proc_alloc(ctx, user_data, GRN_DB_VOID, 0);
     }
 

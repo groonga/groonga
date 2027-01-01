@@ -40,14 +40,9 @@ func_cast_loose(grn_ctx *ctx, int nargs, grn_obj **args, grn_user_data *user_dat
 
   type = args[0];
   if (!grn_obj_is_type(ctx, type)) {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, type);
     GRN_PLUGIN_ERROR(ctx, GRN_INVALID_ARGUMENT,
-                     "cast_loose(): the first argument must be type: <%.*s>",
-                     (int)GRN_TEXT_LEN(&inspected),
-                     GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+                     "cast_loose(): the first argument must be type: <%s>",
+                     grn_ctx_inspect(ctx, type));
     return NULL;
   }
   type_id = grn_obj_id(ctx, type);
@@ -66,18 +61,13 @@ func_cast_loose(grn_ctx *ctx, int nargs, grn_obj **args, grn_user_data *user_dat
     if (rc != GRN_SUCCESS) {
       char type_name[GRN_TABLE_MAX_KEY_SIZE];
       int type_name_size;
-      grn_obj inspected;
       type_name_size = grn_obj_name(ctx, type, type_name, sizeof(type_name));
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, default_value);
       GRN_PLUGIN_ERROR(ctx, GRN_INVALID_ARGUMENT,
                        "cast_loose(): failed to set the default value: "
-                       "<%.*s>: <%.*s>",
+                       "<%.*s>: <%s>",
                        type_name_size,
                        type_name,
-                       (int)GRN_TEXT_LEN(&inspected),
-                       GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+                       grn_ctx_inspect(ctx, default_value));
     }
   }
 

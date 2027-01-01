@@ -63,17 +63,12 @@ window_sum(grn_ctx *ctx,
   grn_obj *first_target = first_args[0];
   if (!(grn_obj_is_scalar_column(ctx, first_target) ||
         grn_obj_is_accessor(ctx, first_target))) {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, first_target);
     GRN_PLUGIN_ERROR(ctx,
                      GRN_INVALID_ARGUMENT,
                      "window_sum(): "
                      "the target column must be "
-                     "scalar column or accessor: <%.*s>",
-                     (int)GRN_TEXT_LEN(&inspected),
-                     GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+                     "scalar column or accessor: <%s>",
+                     grn_ctx_inspect(ctx, first_target));
     return ctx->rc;
   }
 
@@ -93,16 +88,11 @@ window_sum(grn_ctx *ctx,
     break;
   default :
     {
-      grn_obj inspected;
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, first_target);
       GRN_PLUGIN_ERROR(ctx,
                        GRN_INVALID_ARGUMENT,
                        "window_sum(): "
-                       "the target column must be number column: <%.*s>",
-                       (int)GRN_TEXT_LEN(&inspected),
-                       GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+                       "the target column must be number column: <%s>",
+                       grn_ctx_inspect(ctx, first_target));
       return ctx->rc;
     }
     break;
@@ -132,16 +122,11 @@ window_sum(grn_ctx *ctx,
     break;
   default :
     {
-      grn_obj inspected;
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, first_output_column);
       GRN_PLUGIN_ERROR(ctx,
                        GRN_INVALID_ARGUMENT,
                        "window_sum(): "
-                       "the output column must be number column: <%.*s>",
-                       (int)GRN_TEXT_LEN(&inspected),
-                       GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+                       "the output column must be number column: <%s>",
+                       grn_ctx_inspect(ctx, first_output_column));
       return ctx->rc;
     }
     break;
@@ -337,16 +322,11 @@ window_count(grn_ctx *ctx,
     break;
   default :
     {
-      grn_obj inspected;
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, first_output_column);
       GRN_PLUGIN_ERROR(ctx,
                        GRN_INVALID_ARGUMENT,
                        "window_count(): "
-                       "the output column must be number column: <%.*s>",
-                       (int)GRN_TEXT_LEN(&inspected),
-                       GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+                       "the output column must be number column: <%s>",
+                       grn_ctx_inspect(ctx, first_output_column));
       return ctx->rc;
     }
     break;

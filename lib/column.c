@@ -477,8 +477,6 @@ grn_column_copy_different(grn_ctx *ctx,
       char to_name[GRN_TABLE_MAX_KEY_SIZE];
       int to_name_size;
       grn_obj *to_key_type;
-      grn_obj inspected_key;
-      grn_obj inspected_to_key_type;
 
       from_name_size = grn_obj_name(ctx,
                                     from_column,
@@ -489,21 +487,13 @@ grn_column_copy_different(grn_ctx *ctx,
                                   to_name,
                                   sizeof(to_name));
       to_key_type = grn_ctx_at(ctx, to_table->header.domain);
-      GRN_TEXT_INIT(&inspected_key, 0);
-      GRN_TEXT_INIT(&inspected_to_key_type, 0);
-      grn_inspect(ctx, &inspected_key, &from_key_buffer);
-      grn_inspect(ctx, &inspected_to_key_type, to_key_type);
       ERR(cast_rc,
-          "[column][copy] failed to cast key: <%.*s> -> %.*s: "
+          "[column][copy] failed to cast key: <%s> -> %s: "
           "<%.*s> -> <%.*s>",
-          (int)GRN_TEXT_LEN(&inspected_key),
-          GRN_TEXT_VALUE(&inspected_key),
-          (int)GRN_TEXT_LEN(&inspected_to_key_type),
-          GRN_TEXT_VALUE(&inspected_to_key_type),
+          grn_ctx_inspect(ctx, &from_key_buffer),
+          grn_ctx_inspect(ctx, to_key_type),
           from_name_size, from_name,
           to_name_size, to_name);
-      GRN_OBJ_FIN(ctx, &inspected_key);
-      GRN_OBJ_FIN(ctx, &inspected_to_key_type);
       break;
     }
     to_id = grn_table_add(ctx, to_table,
@@ -607,15 +597,10 @@ grn_column_cast_value(grn_ctx *ctx,
     break;
   default :
     {
-      grn_obj inspected;
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, column);
       ERR(GRN_INVALID_ARGUMENT,
-          "%s must be data column: %.*s",
+          "%s must be data column: %s",
           tag,
-          (int)GRN_TEXT_LEN(&inspected),
-          GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+          grn_ctx_inspect(ctx, column));
     }
     break;
   }

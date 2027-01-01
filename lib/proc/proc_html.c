@@ -37,16 +37,11 @@ func_html_extract(grn_ctx *ctx,
 
   grn_obj *html = args[0];
   if (!grn_obj_is_text_family_bulk(ctx, html)) {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, html);
     GRN_PLUGIN_ERROR(ctx,
                      GRN_INVALID_ARGUMENT,
                      "html_extract(): the first argument must be "
-                     "an HTML string: <%.*s>",
-                     (int)GRN_TEXT_LEN(&inspected),
-                     GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+                     "an HTML string: <%s>",
+                     grn_ctx_inspect(ctx, html));
     return NULL;
   }
 

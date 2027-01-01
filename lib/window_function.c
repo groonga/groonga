@@ -429,15 +429,10 @@ grn_window_add_record_validate(grn_ctx *ctx,
   }
 
   if (!grn_expr_is_window_function_call(ctx, window_function_call)) {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, window_function_call);
     ERR(GRN_INVALID_ARGUMENT,
-        "%s must be window function call: %.*s",
+        "%s must be window function call: %s",
         tag,
-        (int)GRN_TEXT_LEN(&inspected),
-        GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+        grn_ctx_inspect(ctx, window_function_call));
     return false;
   }
 

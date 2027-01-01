@@ -193,16 +193,11 @@ grn_proc_prefixed_options_parsev(grn_ctx *ctx,
   GRN_RECORD_INIT(&used_ids, GRN_OBJ_VECTOR, GRN_ID_NIL);
 
   if (options->header.type != GRN_TABLE_HASH_KEY) {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, options);
     GRN_PLUGIN_ERROR(ctx,
                      GRN_INVALID_ARGUMENT,
-                     "%s options must be a hash table: %.*s",
+                     "%s options must be a hash table: %s",
                      func_tag,
-                     (int)GRN_TEXT_LEN(&inspected),
-                     GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+                     grn_ctx_inspect(ctx, options));
     goto exit;
   }
 
@@ -324,17 +319,12 @@ grn_proc_prefixed_options_parsev(grn_ctx *ctx,
             func(ctx, GRN_TEXT_VALUE(&full_name), value, func_tag, user_data);
           if (rc != GRN_SUCCESS) {
             if (ctx->rc == GRN_SUCCESS) {
-              grn_obj inspected;
-              GRN_TEXT_INIT(&inspected, 0);
-              grn_inspect(ctx, &inspected, value);
               GRN_PLUGIN_ERROR(ctx,
                                rc,
-                               "%s[%s] failed to parse: <%.*s>",
+                               "%s[%s] failed to parse: <%s>",
                                func_tag,
                                name,
-                               (int)GRN_TEXT_LEN(&inspected),
-                               GRN_TEXT_VALUE(&inspected));
-              GRN_OBJ_FIN(ctx, &inspected);
+                               grn_ctx_inspect(ctx, value));
             }
             goto exit;
           }
@@ -439,18 +429,13 @@ grn_proc_prefixed_options_parsev(grn_ctx *ctx,
     }
     GRN_HASH_EACH_END(ctx, cursor);
     if (GRN_TEXT_LEN(&message) > 0) {
-      grn_obj inspected;
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, options);
       GRN_PLUGIN_ERROR(ctx,
                        GRN_INVALID_ARGUMENT,
-                       "%s unknown option names: %.*s: %.*s",
+                       "%s unknown option names: %.*s: %s",
                        func_tag,
                        (int)GRN_TEXT_LEN(&message),
                        GRN_TEXT_VALUE(&message),
-                       (int)GRN_TEXT_LEN(&inspected),
-                       GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+                       grn_ctx_inspect(ctx, options));
     }
     GRN_OBJ_FIN(ctx, &message);
   }
@@ -1571,16 +1556,11 @@ grn_proc_get_value_bool(grn_ctx *ctx,
     return grn_proc_option_value_bool(ctx, value, default_value);
   }
 
-  grn_obj inspected;
-  GRN_TEXT_INIT(&inspected, 0);
-  grn_inspect(ctx, &inspected, value);
   GRN_PLUGIN_ERROR(ctx,
                    GRN_INVALID_ARGUMENT,
-                   "%s value must be a bool or string: <%.*s>",
+                   "%s value must be a bool or string: <%s>",
                    tag,
-                   (int)GRN_TEXT_LEN(&inspected),
-                   GRN_TEXT_VALUE(&inspected));
-  GRN_OBJ_FIN(ctx, &inspected);
+                   grn_ctx_inspect(ctx, value));
   return default_value;
 }
 
@@ -1597,17 +1577,11 @@ grn_proc_get_value_int32(grn_ctx *ctx,
   }
 
   if (!grn_type_id_is_number_family(ctx, value->header.domain)) {
-    grn_obj inspected;
-
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, value);
     GRN_PLUGIN_ERROR(ctx,
                      GRN_INVALID_ARGUMENT,
-                     "%s value must be a number: <%.*s>",
+                     "%s value must be a number: <%s>",
                      tag,
-                     (int)GRN_TEXT_LEN(&inspected),
-                     GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+                     grn_ctx_inspect(ctx, value));
     return default_value_raw;
   }
 
@@ -1627,18 +1601,12 @@ grn_proc_get_value_int32(grn_ctx *ctx,
     GRN_OBJ_FIN(ctx, &buffer);
 
     if (rc != GRN_SUCCESS) {
-      grn_obj inspected;
-
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, value);
       GRN_PLUGIN_ERROR(ctx,
                        rc,
                        "%s "
-                       "failed to cast value to number: <%.*s>",
+                       "failed to cast value to number: <%s>",
                        tag,
-                       (int)GRN_TEXT_LEN(&inspected),
-                       GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+                       grn_ctx_inspect(ctx, value));
       value_raw = default_value_raw;
     }
   }
@@ -1659,17 +1627,11 @@ grn_proc_get_value_uint32(grn_ctx *ctx,
   }
 
   if (!grn_type_id_is_number_family(ctx, value->header.domain)) {
-    grn_obj inspected;
-
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, value);
     GRN_PLUGIN_ERROR(ctx,
                      GRN_INVALID_ARGUMENT,
-                     "%s value must be a number: <%.*s>",
+                     "%s value must be a number: <%s>",
                      tag,
-                     (int)GRN_TEXT_LEN(&inspected),
-                     GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+                     grn_ctx_inspect(ctx, value));
     return default_value_raw;
   }
 
@@ -1693,18 +1655,12 @@ grn_proc_get_value_uint32(grn_ctx *ctx,
     GRN_OBJ_FIN(ctx, &buffer);
 
     if (rc != GRN_SUCCESS) {
-      grn_obj inspected;
-
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, value);
       GRN_PLUGIN_ERROR(ctx,
                        rc,
                        "%s "
-                       "failed to cast value to number: <%.*s>",
+                       "failed to cast value to number: <%s>",
                        tag,
-                       (int)GRN_TEXT_LEN(&inspected),
-                       GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+                       grn_ctx_inspect(ctx, value));
       value_raw = default_value_raw;
     }
   }
@@ -1725,17 +1681,11 @@ grn_proc_get_value_int64(grn_ctx *ctx,
   }
 
   if (!grn_type_id_is_number_family(ctx, value->header.domain)) {
-    grn_obj inspected;
-
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, value);
     GRN_PLUGIN_ERROR(ctx,
                      GRN_INVALID_ARGUMENT,
-                     "%s value must be a number: <%.*s>",
+                     "%s value must be a number: <%s>",
                      tag,
-                     (int)GRN_TEXT_LEN(&inspected),
-                     GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+                     grn_ctx_inspect(ctx, value));
     return default_value_raw;
   }
 
@@ -1755,18 +1705,12 @@ grn_proc_get_value_int64(grn_ctx *ctx,
     GRN_OBJ_FIN(ctx, &buffer);
 
     if (rc != GRN_SUCCESS) {
-      grn_obj inspected;
-
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, value);
       GRN_PLUGIN_ERROR(ctx,
                        rc,
                        "%s "
-                       "failed to cast value to number: <%.*s>",
+                       "failed to cast value to number: <%s>",
                        tag,
-                       (int)GRN_TEXT_LEN(&inspected),
-                       GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+                       grn_ctx_inspect(ctx, value));
       value_raw = default_value_raw;
     }
   }
@@ -1785,16 +1729,11 @@ grn_proc_get_value_mode(grn_ctx *ctx,
   }
 
   if (value->header.domain != GRN_DB_TEXT) {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, value);
     GRN_PLUGIN_ERROR(ctx,
                      GRN_INVALID_ARGUMENT,
-                     "%s mode must be text: <%.*s>",
+                     "%s mode must be text: <%s>",
                      tag,
-                     (int)GRN_TEXT_LEN(&inspected),
-                     GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+                     grn_ctx_inspect(ctx, value));
     return default_mode;
   }
 
@@ -1880,16 +1819,11 @@ grn_proc_get_value_operator(grn_ctx *ctx,
   }
 
   if (value->header.domain != GRN_DB_TEXT) {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, value);
     GRN_PLUGIN_ERROR(ctx,
                      GRN_INVALID_ARGUMENT,
-                     "%s operator must be text: <%.*s>",
+                     "%s operator must be text: <%s>",
                      tag,
-                     (int)GRN_TEXT_LEN(&inspected),
-                     GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+                     grn_ctx_inspect(ctx, value));
     return default_operator;
   }
 
@@ -1942,16 +1876,11 @@ grn_proc_get_value_tokenize_mode(grn_ctx *ctx,
   }
 
   if (!grn_obj_is_text_family_bulk(ctx, value)) {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, value);
     GRN_PLUGIN_ERROR(ctx,
                      GRN_INVALID_ARGUMENT,
-                     "%s tokenize mode must be text bulk: <%.*s>",
+                     "%s tokenize mode must be text bulk: <%s>",
                      tag,
-                     (int)GRN_TEXT_LEN(&inspected),
-                     GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+                     grn_ctx_inspect(ctx, value));
     return default_mode;
   }
 
@@ -1998,16 +1927,11 @@ grn_proc_get_value_token_cursor_flags(grn_ctx *ctx,
   }
 
   if (!grn_obj_is_text_family_bulk(ctx, value)) {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, value);
     GRN_PLUGIN_ERROR(ctx,
                      GRN_INVALID_ARGUMENT,
-                     "%s token cursor flags must be text bulk: <%.*s>",
+                     "%s token cursor flags must be text bulk: <%s>",
                      tag,
-                     (int)GRN_TEXT_LEN(&inspected),
-                     GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+                     grn_ctx_inspect(ctx, value));
     return default_flags;
   }
 
@@ -2069,17 +1993,11 @@ grn_proc_get_value_double(grn_ctx *ctx,
   }
 
   if (!grn_type_id_is_number_family(ctx, value->header.domain)) {
-    grn_obj inspected;
-
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, value);
     GRN_PLUGIN_ERROR(ctx,
                      GRN_INVALID_ARGUMENT,
-                     "%s value must be a number: <%.*s>",
+                     "%s value must be a number: <%s>",
                      tag,
-                     (int)GRN_TEXT_LEN(&inspected),
-                     GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+                     grn_ctx_inspect(ctx, value));
     return default_value_raw;
   }
 
@@ -2103,18 +2021,12 @@ grn_proc_get_value_double(grn_ctx *ctx,
     GRN_OBJ_FIN(ctx, &buffer);
 
     if (rc != GRN_SUCCESS) {
-      grn_obj inspected;
-
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, value);
       GRN_PLUGIN_ERROR(ctx,
                        rc,
                        "%s "
-                       "failed to cast value to number: <%.*s>",
+                       "failed to cast value to number: <%s>",
                        tag,
-                       (int)GRN_TEXT_LEN(&inspected),
-                       GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+                       grn_ctx_inspect(ctx, value));
       value_raw = default_value_raw;
     }
   }
@@ -2181,18 +2093,13 @@ grn_proc_get_value_column(grn_ctx *ctx,
   grn_obj *column =
     grn_obj_column(ctx, table, GRN_TEXT_VALUE(value), GRN_TEXT_LEN(value));
   if (!column) {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect_limited(ctx, &inspected, table);
     GRN_PLUGIN_ERROR(ctx,
                      GRN_INVALID_ARGUMENT,
-                     "%s column doesn't exist: <%.*s>: %.*s",
+                     "%s column doesn't exist: <%.*s>: %s",
                      tag,
                      (int)GRN_TEXT_LEN(value),
                      GRN_TEXT_VALUE(value),
-                     (int)GRN_TEXT_LEN(&inspected),
-                     GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+                     grn_ctx_inspect_limited(ctx, table));
     return NULL;
   }
 
@@ -2437,14 +2344,9 @@ proc_truncate(grn_ctx *ctx, int nargs, grn_obj **args, grn_user_data *user_data)
       break;
     default:
       {
-        grn_obj buffer;
-        GRN_TEXT_INIT(&buffer, 0);
-        grn_inspect(ctx, &buffer, target);
         ERR(GRN_INVALID_ARGUMENT,
-            "[truncate] not a table nor column object: <%.*s>",
-            (int)GRN_TEXT_LEN(&buffer),
-            GRN_TEXT_VALUE(&buffer));
-        GRN_OBJ_FIN(ctx, &buffer);
+            "[truncate] not a table nor column object: <%s>",
+            grn_ctx_inspect(ctx, target));
       }
       break;
     }
@@ -3683,14 +3585,9 @@ func_html_untag(grn_ctx *ctx,
   default:
     GRN_TEXT_INIT(&html, 0);
     if (grn_obj_cast(ctx, html_arg, &html, false)) {
-      grn_obj inspected;
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, html_arg);
       ERR(GRN_INVALID_ARGUMENT,
-          "failed to cast to text: <%.*s>",
-          (int)GRN_TEXT_LEN(&inspected),
-          GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+          "failed to cast to text: <%s>",
+          grn_ctx_inspect(ctx, html_arg));
       GRN_OBJ_FIN(ctx, &html);
       return NULL;
     }
@@ -5296,15 +5193,10 @@ selector_prefix_rk_search_key(
   grn_rc rc = GRN_SUCCESS;
 
   if (table->header.type != GRN_TABLE_PAT_KEY) {
-    grn_obj inspected_table;
-    GRN_TEXT_INIT(&inspected_table, 0);
-    grn_inspect(ctx, &inspected_table, table);
     ERR(GRN_INVALID_ARGUMENT,
-        "prefix_rk_serach(): table of _key must TABLE_PAT_KEY: %.*s",
-        (int)GRN_TEXT_LEN(&inspected_table),
-        GRN_TEXT_VALUE(&inspected_table));
+        "prefix_rk_serach(): table of _key must TABLE_PAT_KEY: %s",
+        grn_ctx_inspect(ctx, table));
     rc = ctx->rc;
-    GRN_OBJ_FIN(ctx, &inspected_table);
     goto exit;
   }
 

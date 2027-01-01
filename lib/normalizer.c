@@ -5615,19 +5615,14 @@ table_options_open(grn_ctx *ctx,
       }
       if (!grn_obj_is_text_family_scalar_column(ctx,
                                                 options->normalized_column)) {
-        grn_obj inspected;
-        GRN_TEXT_INIT(&inspected, 0);
-        grn_inspect_limited(ctx, &inspected, options->normalized_column);
         ERR(GRN_INVALID_ARGUMENT,
-            "%s[%.*s] must be a text family scalar column: <%.*s>: <%.*s>",
+            "%s[%.*s] must be a text family scalar column: <%.*s>: <%s>",
             tag,
             (int)(name_raw.length),
             name_raw.value,
             (int)name_length,
             name,
-            (int)GRN_TEXT_LEN(&inspected),
-            GRN_TEXT_VALUE(&inspected));
-        GRN_OBJ_FIN(ctx, &inspected);
+            grn_ctx_inspect_limited(ctx, options->normalized_column));
         break;
       }
     } else if (GRN_RAW_STRING_EQUAL_CSTRING(name_raw, "target")) {
@@ -5707,39 +5702,25 @@ table_options_open(grn_ctx *ctx,
                   raw_target_name.value,
                   raw_target_name.length);
     if (!grn_obj_is_index_column(ctx, options->target_index_column)) {
-      grn_obj inspected;
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect_limited(ctx, &inspected, options->target_index_column);
       ERR(GRN_INVALID_ARGUMENT,
           "%s[target] must be a column "
           "in the same table as the normalized column or "
-          "index column to resolve the table of the normalized column: <%.*s>",
+          "index column to resolve the table of the normalized column: <%s>",
           tag,
-          (int)GRN_TEXT_LEN(&inspected), GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+          grn_ctx_inspect_limited(ctx, options->target_index_column));
       goto exit;
     }
     if (DB_OBJ(options->target_index_column)->range !=
         options->normalized_column->header.domain) {
-      grn_obj inspected_target;
-      GRN_TEXT_INIT(&inspected_target, 0);
-      grn_inspect_limited(ctx, &inspected_target, options->target_index_column);
-      grn_obj inspected_normalized;
-      GRN_TEXT_INIT(&inspected_normalized, 0);
       grn_obj *normalized_table =
         grn_ctx_at(ctx, options->normalized_column->header.domain);
-      grn_inspect_limited(ctx, &inspected_normalized, normalized_table);
-      grn_obj_unref(ctx, normalized_table);
       ERR(GRN_INVALID_ARGUMENT,
           "%s[target] index column must be "
-          "for the table of the normalized column: <%.*s>: <%.*s>",
+          "for the table of the normalized column: <%s>: <%s>",
           tag,
-          (int)GRN_TEXT_LEN(&inspected_target),
-          GRN_TEXT_VALUE(&inspected_target),
-          (int)GRN_TEXT_LEN(&inspected_normalized),
-          GRN_TEXT_VALUE(&inspected_normalized));
-      GRN_OBJ_FIN(ctx, &inspected_normalized);
-      GRN_OBJ_FIN(ctx, &inspected_target);
+          grn_ctx_inspect_limited(ctx, options->target_index_column),
+          grn_ctx_inspect_limited(ctx, normalized_table));
+      grn_obj_unref(ctx, normalized_table);
       goto exit;
     }
     options->target_table =
@@ -5787,29 +5768,19 @@ table_options_open(grn_ctx *ctx,
   }
 
   if (options->target_table->header.type != GRN_TABLE_PAT_KEY) {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect_limited(ctx, &inspected, options->target_table);
     ERR(GRN_INVALID_ARGUMENT,
-        "%s[%s] table must be a TABLE_PAT_KEY: <%.*s>",
+        "%s[%s] table must be a TABLE_PAT_KEY: <%s>",
         tag,
         target_table_option_name,
-        (int)GRN_TEXT_LEN(&inspected),
-        GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+        grn_ctx_inspect_limited(ctx, options->target_table));
     goto exit;
   }
   if (options->target_table->header.domain != GRN_DB_SHORT_TEXT) {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect_limited(ctx, &inspected, options->target_table);
     ERR(GRN_INVALID_ARGUMENT,
-        "%s[%s] table's key must be ShortText: <%.*s>",
+        "%s[%s] table's key must be ShortText: <%s>",
         tag,
         target_table_option_name,
-        (int)GRN_TEXT_LEN(&inspected),
-        GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+        grn_ctx_inspect_limited(ctx, options->target_table));
     goto exit;
   }
 

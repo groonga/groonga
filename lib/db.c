@@ -10299,18 +10299,13 @@ remove_index(grn_ctx *ctx, grn_obj *obj, grn_hook_entry entry, uint32_t flags)
       // TODO: multicolumn  MULTI_COLUMN_INDEXP
       rc = grn_obj_remove_internal(ctx, target, flags);
     } else {
-      grn_obj inspected;
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect_limited(ctx, &inspected, target);
       ERR(GRN_UNKNOWN_ERROR,
-          "%s[%s][%s] hook has an unsupported index target: %u: %.*s",
+          "%s[%s][%s] hook has an unsupported index target: %u: %s",
           tag,
           name,
           grn_hook_entry_to_string(entry),
           data->target,
-          (int)GRN_TEXT_LEN(&inspected),
-          GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+          grn_ctx_inspect_limited(ctx, target));
       rc = ctx->rc;
     }
     if (rc != GRN_SUCCESS) {
@@ -13073,16 +13068,11 @@ grn_obj_traverse_recursive_dispatch(grn_ctx *ctx,
     break;
   default:
     {
-      grn_obj inspected;
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect_limited(ctx, &inspected, obj);
       ERR(GRN_INVALID_ARGUMENT,
           "%s[recursive] "
-          "object must be DB, table or column: %.*s",
+          "object must be DB, table or column: %s",
           data->tag,
-          (int)GRN_TEXT_LEN(&inspected),
-          GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+          grn_ctx_inspect_limited(ctx, obj));
     }
     break;
   }
@@ -13539,16 +13529,11 @@ grn_obj_traverse_recursive_dependent_dispatch(
     break;
   default:
     {
-      grn_obj inspected;
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect_limited(ctx, &inspected, obj);
       ERR(GRN_INVALID_ARGUMENT,
           "%s[recursive][dependent] "
-          "object must be DB, table or column: %.*s",
+          "object must be DB, table or column: %s",
           data->tag,
-          (int)GRN_TEXT_LEN(&inspected),
-          GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+          grn_ctx_inspect_limited(ctx, obj));
     }
     break;
   }
@@ -14430,14 +14415,9 @@ grn_obj_reinit_for(grn_ctx *ctx, grn_obj *obj, grn_obj *domain_obj)
   grn_obj_flags flags = 0;
 
   if (!GRN_DB_OBJP(domain_obj) && domain_obj->header.type != GRN_ACCESSOR) {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect_limited(ctx, &inspected, domain_obj);
     ERR(GRN_INVALID_ARGUMENT,
-        "[reinit] invalid domain object: <%.*s>",
-        (int)GRN_TEXT_LEN(&inspected),
-        GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+        "[reinit] invalid domain object: <%s>",
+        grn_ctx_inspect_limited(ctx, domain_obj));
     return ctx->rc;
   }
 
@@ -15022,17 +15002,12 @@ grn_obj_flush_lock(grn_ctx *ctx, grn_obj *obj, const char *tag)
   if (rc != GRN_SUCCESS) {
     char errbuf[GRN_CTX_MSGSIZE];
     grn_strcpy(errbuf, GRN_CTX_MSGSIZE, ctx->errbuf);
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, obj);
     ERR(rc,
-        "%s failed to lock%s%s: <%.*s>",
+        "%s failed to lock%s%s: <%s>",
         tag,
         errbuf[0] == '\0' ? "" : ": ",
         errbuf,
-        (int)GRN_TEXT_LEN(&inspected),
-        GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+        grn_ctx_inspect(ctx, obj));
   }
   return rc;
 }
@@ -15048,17 +15023,12 @@ grn_obj_flush_unlock(grn_ctx *ctx, grn_obj *obj, const char *tag)
   if (rc != GRN_SUCCESS) {
     char errbuf[GRN_CTX_MSGSIZE];
     grn_strcpy(errbuf, GRN_CTX_MSGSIZE, ctx->errbuf);
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, obj);
     ERR(rc,
-        "%s failed to unlock%s%s: <%.*s>",
+        "%s failed to unlock%s%s: <%s>",
         tag,
         errbuf[0] == '\0' ? "" : ": ",
         errbuf,
-        (int)GRN_TEXT_LEN(&inspected),
-        GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+        grn_ctx_inspect(ctx, obj));
     return rc;
   }
 
@@ -15216,15 +15186,10 @@ grn_obj_flush_only_opened_internal(grn_ctx *ctx, grn_obj *obj, bool lock)
   const char *tag = "[obj][flush][only-opened]";
 
   if (!grn_obj_is_db(ctx, obj)) {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, obj);
     ERR(GRN_INVALID_ARGUMENT,
-        "%s DB is only support for now: <%.*s>",
+        "%s DB is only support for now: <%s>",
         tag,
-        (int)GRN_TEXT_LEN(&inspected),
-        GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+        grn_ctx_inspect(ctx, obj));
     return ctx->rc;
   }
 

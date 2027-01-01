@@ -611,14 +611,9 @@ grn_accessor_execute(grn_ctx *ctx,
   GRN_API_ENTER;
 
   if (!grn_obj_is_accessor(ctx, accessor)) {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, accessor);
     ERR(GRN_INVALID_ARGUMENT,
-        "[accessor][execute] must be accessor: %.*s",
-        (int)GRN_TEXT_LEN(&inspected),
-        GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+        "[accessor][execute] must be accessor: %s",
+        grn_ctx_inspect(ctx, accessor));
     GRN_API_RETURN(ctx->rc);
   }
 
@@ -759,22 +754,14 @@ static void
 grn_accessor_estimate_size_for_query_cast_failed(
   grn_ctx *ctx, grn_accessor_estimate_size_for_query_data *data)
 {
-  grn_obj detail;
-  GRN_TEXT_INIT(&detail, 0);
-  GRN_TEXT_PUTS(ctx, &detail, "<");
-  grn_inspect(ctx, &detail, data->query);
-  GRN_TEXT_PUTS(ctx, &detail, "> -> ");
   grn_obj *domain = grn_ctx_at(ctx, data->query_casted.header.domain);
-  grn_inspect(ctx, &detail, domain);
-  grn_obj_unlink(ctx, domain);
-  GRN_TEXT_PUTS(ctx, &detail, ": ");
-  grn_inspect(ctx, &detail, data->accessor);
   ERR(GRN_INVALID_ARGUMENT,
       "[accessor][estimate-size][query][cast] "
-      "failed: %.*s",
-      (int)GRN_TEXT_LEN(&detail),
-      GRN_TEXT_VALUE(&detail));
-  GRN_OBJ_FIN(ctx, &detail);
+      "failed: <%s> -> %s: %s",
+      grn_ctx_inspect(ctx, data->query),
+      grn_ctx_inspect(ctx, domain),
+      grn_ctx_inspect(ctx, data->accessor));
+  grn_obj_unlink(ctx, domain);
 }
 
 static bool
@@ -866,14 +853,9 @@ grn_accessor_estimate_size_for_query(grn_ctx *ctx,
   GRN_API_ENTER;
 
   if (!grn_obj_is_accessor(ctx, accessor)) {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, accessor);
     ERR(GRN_INVALID_ARGUMENT,
-        "[accessor][estimate-size][query] must be accessor: %.*s",
-        (int)GRN_TEXT_LEN(&inspected),
-        GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+        "[accessor][estimate-size][query] must be accessor: %s",
+        grn_ctx_inspect(ctx, accessor));
     GRN_API_RETURN(0);
   }
 
@@ -963,15 +945,10 @@ grn_accessor_to_string(grn_ctx *ctx,
   }
 
   if (!grn_obj_is_accessor(ctx, accessor)) {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, accessor);
     ERR(GRN_INVALID_ARGUMENT,
-        "%s must be accessor: %.*s",
+        "%s must be accessor: %s",
         tag,
-        (int)GRN_TEXT_LEN(&inspected),
-        GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+        grn_ctx_inspect(ctx, accessor));
     GRN_API_RETURN(ctx->rc);
   }
 

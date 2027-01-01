@@ -221,17 +221,12 @@ grn_nfkc_version_option_process(grn_ctx *ctx,
     grn_obj value;
     GRN_VALUE_FIX_SIZE_INIT(&value, GRN_OBJ_DO_SHALLOW_COPY, domain);
     GRN_TEXT_SET(ctx, &value, version, version_length);
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, &value);
     ERR(GRN_INVALID_ARGUMENT,
-        "%s[%.*s] must be a text: <%.*s>",
+        "%s[%.*s] must be a text: <%s>",
         tag,
         (int)(name_raw->length),
         name_raw->value,
-        (int)GRN_TEXT_LEN(&inspected),
-        GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+        grn_ctx_inspect(ctx, &value));
     GRN_OBJ_FIN(ctx, &value);
     return grn_nfkc_funcs_null;
   }

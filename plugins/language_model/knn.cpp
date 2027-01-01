@@ -1378,16 +1378,11 @@ namespace {
       unsigned int n_indexes =
         grn_column_find_index_data(ctx, target, GRN_OP_SIMILAR, &index_data, 1);
       if (n_indexes == 0) {
-        grn_obj inspected;
-        GRN_TEXT_INIT(&inspected, 0);
-        grn_inspect(ctx, &inspected, target);
         GRN_PLUGIN_ERROR(ctx,
                          GRN_INVALID_ARGUMENT,
-                         "%s no index: <%.*s>",
+                         "%s no index: <%s>",
                          tag,
-                         static_cast<int>(GRN_TEXT_LEN(&inspected)),
-                         GRN_TEXT_VALUE(&inspected));
-        GRN_OBJ_FIN(ctx, &inspected);
+                         grn_ctx_inspect(ctx, target));
         return ctx->rc;
       }
 
@@ -1435,16 +1430,11 @@ namespace {
                                                           &index_data,
                                                           1);
       if (n_indexes == 0) {
-        grn_obj inspected;
-        GRN_TEXT_INIT(&inspected, 0);
-        grn_inspect(ctx, &inspected, target);
         GRN_PLUGIN_ERROR(ctx,
                          GRN_INVALID_ARGUMENT,
-                         "%s no index: <%.*s>",
+                         "%s no index: <%s>",
                          tag,
-                         static_cast<int>(GRN_TEXT_LEN(&inspected)),
-                         GRN_TEXT_VALUE(&inspected));
-        GRN_OBJ_FIN(ctx, &inspected);
+                         grn_ctx_inspect(ctx, target));
         return ctx->rc;
       }
 

@@ -197,16 +197,11 @@ grn_selector_data_parse_score_column_option_value(grn_ctx *ctx,
         if (data->score_table->header.domain == DB_OBJ(data->table)->id) {
           data->score_column = value;
         } else {
-          grn_obj inspected;
-          GRN_TEXT_INIT(&inspected, 0);
-          grn_inspect(ctx, &inspected, value);
           ERR(GRN_INVALID_ARGUMENT,
-              "%s[%s] unrelated score column: %.*s",
+              "%s[%s] unrelated score column: %s",
               tag,
               name,
-              (int)GRN_TEXT_LEN(&inspected),
-              GRN_TEXT_VALUE(&inspected));
-          GRN_OBJ_FIN(ctx, &inspected);
+              grn_ctx_inspect(ctx, value));
         }
       }
     }
@@ -219,17 +214,12 @@ grn_selector_data_parse_score_column_option_value(grn_ctx *ctx,
                                           (uint32_t)GRN_TEXT_LEN(value));
       data->score_table = data->result_set;
     } else {
-      grn_obj inspected;
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, value);
       ERR(GRN_INVALID_ARGUMENT,
           "%s[%s] must be a fixed size column or "
-          "column name in result set: %.*s",
+          "column name in result set: %s",
           tag,
           name,
-          (int)GRN_TEXT_LEN(&inspected),
-          GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+          grn_ctx_inspect(ctx, value));
     }
     break;
   }
@@ -274,17 +264,12 @@ grn_selector_data_set_tags_internal(grn_ctx *ctx,
       }
     }
   } else {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, new_tags);
     ERR(GRN_INVALID_ARGUMENT,
         "%s[%s] must be "
-        "a ShortText bulk or a ShortText vector: %.*s",
+        "a ShortText bulk or a ShortText vector: %s",
         tag,
         name,
-        (int)GRN_TEXT_LEN(&inspected),
-        GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+        grn_ctx_inspect(ctx, new_tags));
   }
   return ctx->rc;
 }
@@ -326,16 +311,11 @@ grn_selector_data_parse_tags_column_option_value(grn_ctx *ctx,
       if (data->tags_table->header.domain == DB_OBJ(data->table)->id) {
         data->tags_column = value;
       } else {
-        grn_obj inspected;
-        GRN_TEXT_INIT(&inspected, 0);
-        grn_inspect(ctx, &inspected, value);
         ERR(GRN_INVALID_ARGUMENT,
-            "%s[%s] unrelated tags column: %.*s",
+            "%s[%s] unrelated tags column: %s",
             tag,
             name,
-            (int)GRN_TEXT_LEN(&inspected),
-            GRN_TEXT_VALUE(&inspected));
-        GRN_OBJ_FIN(ctx, &inspected);
+            grn_ctx_inspect(ctx, value));
       }
     }
   } else {
@@ -346,19 +326,14 @@ grn_selector_data_parse_tags_column_option_value(grn_ctx *ctx,
                                          (uint32_t)GRN_TEXT_LEN(value));
       data->tags_table = data->result_set;
     } else {
-      grn_obj inspected;
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, value);
       ERR(GRN_INVALID_ARGUMENT,
           "%s[%s] must be "
           "a ShortText vector column, "
           "a reference vector column or "
-          "a column name in result set: %.*s",
+          "a column name in result set: %s",
           tag,
           name,
-          (int)GRN_TEXT_LEN(&inspected),
-          GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+          grn_ctx_inspect(ctx, value));
     }
   }
   return ctx->rc;

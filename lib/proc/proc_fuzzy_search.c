@@ -394,16 +394,11 @@ selector_fuzzy_search_execute(grn_ctx *ctx,
   }
 
   if (!target) {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, target);
     GRN_PLUGIN_ERROR(ctx, GRN_INVALID_ARGUMENT,
                      "fuzzy_search(): "
-                     "column must be COLUMN_INDEX or TABLE_PAT_KEY: <%.*s>",
-                     (int)GRN_TEXT_LEN(&inspected),
-                     GRN_TEXT_VALUE(&inspected));
+                     "column must be COLUMN_INDEX or TABLE_PAT_KEY: <%s>",
+                     grn_ctx_inspect(ctx, target));
     rc = ctx->rc;
-    GRN_OBJ_FIN(ctx, &inspected);
   } else {
     grn_search_optarg options = {0};
     options.mode = GRN_OP_FUZZY;

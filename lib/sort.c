@@ -880,15 +880,10 @@ grn_table_sort_value(grn_ctx *ctx,
     } else {
       grn_id range_id = grn_obj_get_range(ctx, key);
       if (range_id == GRN_ID_NIL) {
-        grn_obj inspected;
-        GRN_TEXT_INIT(&inspected, 0);
-        grn_inspect(ctx, &inspected, key);
         ERR(GRN_INVALID_ARGUMENT,
-            "%s unknown key type: %.*s",
+            "%s unknown key type: %s",
             tag,
-            (int)GRN_TEXT_LEN(&inspected),
-            GRN_TEXT_VALUE(&inspected));
-        GRN_OBJ_FIN(ctx, &inspected);
+            grn_ctx_inspect(ctx, key));
         goto exit;
       }
       grn_obj *range = grn_ctx_at(ctx, range_id);

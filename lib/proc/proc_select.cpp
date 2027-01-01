@@ -195,18 +195,13 @@ namespace {
         }
         if (!(grn_obj_is_type(ctx_, new_type) ||
               grn_obj_is_table(ctx_, new_type))) {
-          grn_obj inspected;
-          GRN_TEXT_INIT(&inspected, 0);
-          grn_inspect(ctx_, &inspected, new_type);
           GRN_PLUGIN_ERROR(ctx_,
                            GRN_INVALID_ARGUMENT,
-                           "[select][columns][%s][%.*s] invalid type: %.*s",
+                           "[select][columns][%s][%.*s] invalid type: %s",
                            grn_dynamic_column_stage_name(stage),
                            static_cast<int>(label.length),
                            label.value,
-                           static_cast<int>(GRN_TEXT_LEN(&inspected)),
-                           GRN_TEXT_VALUE(&inspected));
-          GRN_OBJ_FIN(ctx_, &inspected);
+                           grn_ctx_inspect(ctx_, new_type));
           grn_obj_unlink(ctx_, new_type);
           return false;
         }
@@ -2352,17 +2347,12 @@ grn_proc_syntax_expand_query(grn_ctx *ctx,
   }
 
   if (!grn_obj_is_table(ctx, query_expander)) {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, query_expander);
     GRN_PLUGIN_ERROR(ctx,
                      GRN_INVALID_ARGUMENT,
                      "%s query expander with expanded term column "
-                     "must be table: <%.*s>",
+                     "must be table: <%s>",
                      error_message_tag,
-                     (int)GRN_TEXT_LEN(&inspected),
-                     GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+                     grn_ctx_inspect(ctx, query_expander));
     return ctx->rc;
   }
 
@@ -2375,19 +2365,14 @@ grn_proc_syntax_expand_query(grn_ctx *ctx,
                                           expanded_term_column_name,
                                           expanded_term_column_name_len);
     if (!expanded_term_column) {
-      grn_obj inspected;
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, query_expander);
       GRN_PLUGIN_ERROR(ctx,
                        GRN_INVALID_ARGUMENT,
                        "%s nonexistent expanded term column: <%.*s>: "
-                       "query expander: <%.*s>",
+                       "query expander: <%s>",
                        error_message_tag,
                        (int)expanded_term_column_name_len,
                        expanded_term_column_name,
-                       (int)GRN_TEXT_LEN(&inspected),
-                       GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+                       grn_ctx_inspect(ctx, query_expander));
       return ctx->rc;
     }
 
@@ -2397,19 +2382,14 @@ grn_proc_syntax_expand_query(grn_ctx *ctx,
                                    term_column_name,
                                    term_column_name_len);
       if (!term_column) {
-        grn_obj inspected;
-        GRN_TEXT_INIT(&inspected, 0);
-        grn_inspect(ctx, &inspected, query_expander);
         GRN_PLUGIN_ERROR(ctx,
                          GRN_INVALID_ARGUMENT,
                          "%s nonexistent term column: <%.*s>: "
-                         "query expander: <%.*s>",
+                         "query expander: <%s>",
                          error_message_tag,
                          (int)term_column_name_len,
                          term_column_name,
-                         (int)GRN_TEXT_LEN(&inspected),
-                         GRN_TEXT_VALUE(&inspected));
-        GRN_OBJ_FIN(ctx, &inspected);
+                         grn_ctx_inspect(ctx, query_expander));
         if (grn_obj_is_accessor(ctx, expanded_term_column)) {
           grn_obj_unlink(ctx, expanded_term_column);
         }
@@ -3190,16 +3170,11 @@ grn_proc_expr_query_flags_parse(grn_ctx *ctx,
         grn_obj value;
         GRN_VALUE_FIX_SIZE_INIT(&value, 0, domain);
         GRN_TEXT_SET(ctx, &value, flag, flag_size);
-        grn_obj inspected;
-        GRN_TEXT_INIT(&inspected, 0);
-        grn_inspect(ctx, &inspected, &value);
         GRN_PLUGIN_ERROR(ctx,
                          GRN_INVALID_ARGUMENT,
-                         "%s query flag must be string: %.*s",
+                         "%s query flag must be string: %s",
                          error_message_tag,
-                         (int)GRN_TEXT_LEN(&inspected),
-                         GRN_TEXT_VALUE(&inspected));
-        GRN_OBJ_FIN(ctx, &inspected);
+                         grn_ctx_inspect(ctx, &value));
         GRN_OBJ_FIN(ctx, &value);
         return 0;
       }
@@ -3233,16 +3208,11 @@ grn_proc_expr_query_flags_parse(grn_ctx *ctx,
 #undef CHECK_EXPR_FLAG
     }
   } else {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, query_flags);
     GRN_PLUGIN_ERROR(ctx,
                      GRN_INVALID_ARGUMENT,
-                     "%s must be string or string vector: %.*s",
+                     "%s must be string or string vector: %s",
                      error_message_tag,
-                     (int)GRN_TEXT_LEN(&inspected),
-                     GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+                     grn_ctx_inspect(ctx, query_flags));
   }
 
   return flags;

@@ -497,17 +497,12 @@ namespace grnarrow {
           } else {
             auto ctx = ctx_;
             GRN_DEFINE_NAME(grn_loader_->table);
-            grn_obj inspected;
-            GRN_TEXT_INIT(&inspected, 0);
-            grn_inspect(ctx_, &inspected, &bulk_);
             ERR(GRN_INVALID_ARGUMENT,
-                "[table][load][%.*s][%s] failed to cast to <UInt32>: <%.*s>",
+                "[table][load][%.*s][%s] failed to cast to <UInt32>: <%s>",
                 name_size,
                 name,
                 GRN_COLUMN_NAME_ID,
-                (int)GRN_TEXT_LEN(&inspected),
-                GRN_TEXT_VALUE(&inspected));
-            GRN_OBJ_FIN(ctx_, &inspected);
+                grn_ctx_inspect(ctx_, &bulk_));
           }
           GRN_OBJ_FIN(ctx_, &casted_record_id);
         }
@@ -2096,15 +2091,10 @@ namespace grnarrow {
       auto type = grn_column_to_arrow_type(ctx_, column, object_cache_);
       if (!type) {
         auto ctx = ctx_;
-        grn_obj inspected;
-        GRN_TEXT_INIT(&inspected, 0);
-        grn_inspect(ctx_, &inspected, column);
         ERR(GRN_FUNCTION_NOT_IMPLEMENTED,
-            "%s[add-field] unsupported column: <%.*s>",
+            "%s[add-field] unsupported column: <%s>",
             tag_.c_str(),
-            (int)GRN_TEXT_LEN(&inspected),
-            GRN_TEXT_VALUE(&inspected));
-        GRN_OBJ_FIN(ctx_, &inspected);
+            grn_ctx_inspect(ctx_, column));
         return;
       }
       auto field = arrow::field(name, type);
@@ -2125,15 +2115,10 @@ namespace grnarrow {
         grn_column_to_arrow_type(ctx_, index_type, object_cache_);
       if (!arrow_index_type) {
         auto ctx = ctx_;
-        grn_obj inspected;
-        GRN_TEXT_INIT(&inspected, 0);
-        grn_inspect(ctx_, &inspected, index_type);
         ERR(GRN_FUNCTION_NOT_IMPLEMENTED,
-            "%s[add-field-text-dictionary] unsupported index type: <%.*s>",
+            "%s[add-field-text-dictionary] unsupported index type: <%s>",
             tag_.c_str(),
-            (int)GRN_TEXT_LEN(&inspected),
-            GRN_TEXT_VALUE(&inspected));
-        GRN_OBJ_FIN(ctx_, &inspected);
+            grn_ctx_inspect(ctx_, index_type));
         return;
       }
       auto type = arrow::dictionary(arrow_index_type, arrow::utf8());
@@ -2157,15 +2142,10 @@ namespace grnarrow {
         auto type = grn_column_to_arrow_type(ctx_, column, object_cache_);
         if (!type) {
           auto ctx = ctx_;
-          grn_obj inspected;
-          GRN_TEXT_INIT(&inspected, 0);
-          grn_inspect(ctx_, &inspected, column);
           ERR(GRN_FUNCTION_NOT_IMPLEMENTED,
-              "%s[add-field-union] unsupported column: <%.*s>",
+              "%s[add-field-union] unsupported column: <%s>",
               tag_.c_str(),
-              (int)GRN_TEXT_LEN(&inspected),
-              GRN_TEXT_VALUE(&inspected));
-          GRN_OBJ_FIN(ctx_, &inspected);
+              grn_ctx_inspect(ctx_, column));
           return;
         }
         fields.emplace_back(arrow::field(std::to_string(i), std::move(type)));

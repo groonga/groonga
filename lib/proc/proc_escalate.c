@@ -61,16 +61,11 @@ selector_escalate(grn_ctx *ctx,
   for (i = 1; i < n_args; i += 2) {
     grn_obj *condition_text = args[i];
     if (!grn_obj_is_text_family_bulk(ctx, condition_text)) {
-      grn_obj inspected;
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, condition_text);
       ERR(GRN_INVALID_ARGUMENT,
-          "%s the %dth argument must be condition as string: %.*s",
+          "%s the %dth argument must be condition as string: %s",
           tag,
           (i - 1),
-          (int)GRN_TEXT_LEN(&inspected),
-          GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+          grn_ctx_inspect(ctx, condition_text));
       goto exit;
     }
 
@@ -106,16 +101,11 @@ selector_escalate(grn_ctx *ctx,
 
     grn_obj *threashold = args[i + 1];
     if (!grn_obj_is_number_family_bulk(ctx, threashold)) {
-      grn_obj inspected;
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, threashold);
       ERR(GRN_INVALID_ARGUMENT,
-          "%s the %dth argument must be threshold as number: %.*s",
+          "%s the %dth argument must be threshold as number: %s",
           tag,
           (i - 1) + 1,
-          (int)GRN_TEXT_LEN(&inspected),
-          GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+          grn_ctx_inspect(ctx, threashold));
       goto exit;
     }
 

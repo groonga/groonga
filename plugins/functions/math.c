@@ -42,16 +42,10 @@ func_math_abs(grn_ctx *ctx, int n_args, grn_obj **args,
   number = args[0];
   if (!(number->header.type == GRN_BULK &&
         grn_type_id_is_number_family(ctx, number->header.domain))) {
-    grn_obj inspected;
-
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, number);
     GRN_PLUGIN_ERROR(ctx, GRN_INVALID_ARGUMENT,
                      "math_abs(): the first argument must be a number: "
-                     "<%.*s>",
-                     (int)GRN_TEXT_LEN(&inspected),
-                     GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+                     "<%s>",
+                     grn_ctx_inspect(ctx, number));
     return NULL;
   }
 

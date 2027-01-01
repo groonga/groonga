@@ -38,17 +38,11 @@ func_binary_length(grn_ctx *ctx,
 
   grn_obj *target = args[0];
   if (target->header.type != GRN_BULK) {
-    grn_obj inspected;
-
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, target);
     GRN_PLUGIN_ERROR(ctx,
                      GRN_INVALID_ARGUMENT,
                      "binary_length(): target object must be a bulk: "
-                     "<%.*s>",
-                     (int)GRN_TEXT_LEN(&inspected),
-                     GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+                     "<%s>",
+                     grn_ctx_inspect(ctx, target));
     return NULL;
   }
 

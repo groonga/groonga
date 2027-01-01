@@ -1868,17 +1868,12 @@ table_open_options(grn_ctx *ctx,
           break;
         }
         if (options->table->header.type != GRN_TABLE_PAT_KEY) {
-          grn_obj inspected;
-          GRN_TEXT_INIT(&inspected, 0);
-          grn_inspect(ctx, &inspected, options->table);
           ERR(GRN_INVALID_ARGUMENT,
               "[tokenizer][table] table must be a patricia trie table: "
-              "<%.*s>: <%.*s>",
+              "<%.*s>: <%s>",
               (int)name_length,
               name,
-              (int)GRN_TEXT_LEN(&inspected),
-              GRN_TEXT_VALUE(&inspected));
-          GRN_OBJ_FIN(ctx, &inspected);
+              grn_ctx_inspect(ctx, options->table));
           break;
         }
       }
@@ -2152,15 +2147,10 @@ document_vector_idf_base_options_parse(
                                                       source_lexicon_name,
                                                       GRN_TABLE_MAX_KEY_SIZE);
         if (!grn_obj_is_table_with_key(ctx, source_lexicon)) {
-          grn_obj inspected;
-          GRN_TEXT_INIT(&inspected, 0);
-          grn_inspect(ctx, &inspected, source_lexicon);
           ERR(GRN_INVALID_ARGUMENT,
-              "%s table's key must be a table with key: <%.*s>",
+              "%s table's key must be a table with key: <%s>",
               tag,
-              (int)GRN_TEXT_LEN(&inspected),
-              GRN_TEXT_VALUE(&inspected));
-          GRN_OBJ_FIN(ctx, &inspected);
+              grn_ctx_inspect(ctx, source_lexicon));
           grn_obj_unref(ctx, source_lexicon);
           break;
         }
@@ -2212,17 +2202,12 @@ document_vector_idf_base_options_parse(
         }
         if (!(grn_obj_is_scalar_column(ctx, options->df_column) &&
               options->df_column->header.domain != GRN_DB_UINT32)) {
-          grn_obj inspected;
-          GRN_TEXT_INIT(&inspected, 0);
-          grn_inspect(ctx, &inspected, options->df_column);
           ERR(GRN_INVALID_ARGUMENT,
-              "%s[df_column] must be an UInt32 scalar column: <%.*s>: <%.*s>",
+              "%s[df_column] must be an UInt32 scalar column: <%.*s>: <%s>",
               tag,
               (int)name_length,
               name,
-              (int)GRN_TEXT_LEN(&inspected),
-              GRN_TEXT_VALUE(&inspected));
-          GRN_OBJ_FIN(ctx, &inspected);
+              grn_ctx_inspect(ctx, options->df_column));
           break;
         }
       }

@@ -119,15 +119,9 @@ func_vector_slice(grn_ctx *ctx, int n_args, grn_obj **args,
   }
 
   if (!grn_type_id_is_number_family(ctx, from_raw->header.domain)) {
-    grn_obj inspected;
-
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, from_raw);
     GRN_PLUGIN_ERROR(ctx, GRN_INVALID_ARGUMENT,
-                     "vector_slice(): from must be a number: <%.*s>",
-                     (int)GRN_TEXT_LEN(&inspected),
-                     GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+                     "vector_slice(): from must be a number: <%s>",
+                     grn_ctx_inspect(ctx, from_raw));
     return NULL;
   }
   if (from_raw->header.domain == GRN_DB_INT32) {
@@ -146,31 +140,19 @@ func_vector_slice(grn_ctx *ctx, int n_args, grn_obj **args,
     GRN_OBJ_FIN(ctx, &buffer);
 
     if (rc != GRN_SUCCESS) {
-      grn_obj inspected;
-
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, from_raw);
       GRN_PLUGIN_ERROR(ctx, rc,
                        "vector_slice(): "
-                       "failed to cast from value to number: <%.*s>",
-                       (int)GRN_TEXT_LEN(&inspected),
-                       GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+                       "failed to cast from value to number: <%s>",
+                       grn_ctx_inspect(ctx, from_raw));
       return NULL;
     }
   }
 
   if (length_raw) {
     if (!grn_type_id_is_number_family(ctx, length_raw->header.domain)) {
-      grn_obj inspected;
-
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, length_raw);
       GRN_PLUGIN_ERROR(ctx, GRN_INVALID_ARGUMENT,
-                       "vector_slice(): length must be a number: <%.*s>",
-                       (int)GRN_TEXT_LEN(&inspected),
-                       GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+                       "vector_slice(): length must be a number: <%s>",
+                       grn_ctx_inspect(ctx, length_raw));
       return NULL;
     }
     if (length_raw->header.domain == GRN_DB_INT32) {
@@ -189,16 +171,10 @@ func_vector_slice(grn_ctx *ctx, int n_args, grn_obj **args,
       GRN_OBJ_FIN(ctx, &buffer);
 
       if (rc != GRN_SUCCESS) {
-        grn_obj inspected;
-
-        GRN_TEXT_INIT(&inspected, 0);
-        grn_inspect(ctx, &inspected, length_raw);
         GRN_PLUGIN_ERROR(ctx, rc,
                          "vector_slice(): "
-                         "failed to cast length value to number: <%.*s>",
-                         (int)GRN_TEXT_LEN(&inspected),
-                         GRN_TEXT_VALUE(&inspected));
-        GRN_OBJ_FIN(ctx, &inspected);
+                         "failed to cast length value to number: <%s>",
+                         grn_ctx_inspect(ctx, length_raw));
         return NULL;
       }
     }

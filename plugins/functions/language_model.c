@@ -44,16 +44,11 @@ func_language_model_vectorize(grn_ctx *ctx,
 
   grn_obj *model_name = args[0];
   if (!grn_obj_is_text_family_bulk(ctx, model_name)) {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, model_name);
     GRN_PLUGIN_ERROR(ctx,
                      GRN_INVALID_ARGUMENT,
-                     "%s the 1st argument must be model name: %.*s",
+                     "%s the 1st argument must be model name: %s",
                      tag,
-                     (int)(GRN_TEXT_LEN(&inspected)),
-                     GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+                     grn_ctx_inspect(ctx, model_name));
     goto exit;
   }
   grn_language_model_loader_set_model(ctx,
@@ -63,16 +58,11 @@ func_language_model_vectorize(grn_ctx *ctx,
 
   grn_obj *text = args[1];
   if (!grn_obj_is_text_family_bulk(ctx, text)) {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, text);
     GRN_PLUGIN_ERROR(ctx,
                      GRN_INVALID_ARGUMENT,
-                     "%s the 2nd argument must be text to vectorize: %.*s",
+                     "%s the 2nd argument must be text to vectorize: %s",
                      tag,
-                     (int)(GRN_TEXT_LEN(&inspected)),
-                     GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+                     grn_ctx_inspect(ctx, text));
     goto exit;
   }
 
@@ -95,16 +85,11 @@ func_language_model_vectorize(grn_ctx *ctx,
     }
 
     if (prefix && !grn_obj_is_text_family_bulk(ctx, prefix)) {
-      grn_obj inspected;
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, prefix);
       GRN_PLUGIN_ERROR(ctx,
                        GRN_INVALID_ARGUMENT,
-                       "%s prefix must be a string: %.*s",
+                       "%s prefix must be a string: %s",
                        tag,
-                       (int)(GRN_TEXT_LEN(&inspected)),
-                       GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+                       grn_ctx_inspect(ctx, prefix));
       goto exit;
     }
   }
@@ -200,16 +185,11 @@ applier_language_model_vectorize(grn_ctx *ctx, grn_applier_data *data)
 
   grn_obj *model_name = args[0];
   if (!grn_obj_is_text_family_bulk(ctx, model_name)) {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, model_name);
     GRN_PLUGIN_ERROR(ctx,
                      GRN_INVALID_ARGUMENT,
-                     "%s the 1st argument must be model name: %.*s",
+                     "%s the 1st argument must be model name: %s",
                      tag,
-                     (int)(GRN_TEXT_LEN(&inspected)),
-                     GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+                     grn_ctx_inspect(ctx, model_name));
     goto exit;
   }
   grn_language_model_loader_set_model(ctx,
@@ -220,17 +200,12 @@ applier_language_model_vectorize(grn_ctx *ctx, grn_applier_data *data)
   grn_obj *input_column = args[1];
   if (!(grn_obj_is_text_family_scalar_column(ctx, input_column) ||
         grn_obj_is_text_family_scalar_accessor(ctx, input_column))) {
-    grn_obj inspected;
-    GRN_TEXT_INIT(&inspected, 0);
-    grn_inspect(ctx, &inspected, input_column);
     GRN_PLUGIN_ERROR(ctx,
                      GRN_INVALID_ARGUMENT,
                      "%s the 2nd argument must be a text family column "
-                     "or accessor to vectorize: %.*s",
+                     "or accessor to vectorize: %s",
                      tag,
-                     (int)(GRN_TEXT_LEN(&inspected)),
-                     GRN_TEXT_VALUE(&inspected));
-    GRN_OBJ_FIN(ctx, &inspected);
+                     grn_ctx_inspect(ctx, input_column));
     goto exit;
   }
 
@@ -273,16 +248,11 @@ applier_language_model_vectorize(grn_ctx *ctx, grn_applier_data *data)
     }
 
     if (prefix && !grn_obj_is_text_family_bulk(ctx, prefix)) {
-      grn_obj inspected;
-      GRN_TEXT_INIT(&inspected, 0);
-      grn_inspect(ctx, &inspected, prefix);
       GRN_PLUGIN_ERROR(ctx,
                        GRN_INVALID_ARGUMENT,
-                       "%s prefix must be a string: %.*s",
+                       "%s prefix must be a string: %s",
                        tag,
-                       (int)(GRN_TEXT_LEN(&inspected)),
-                       GRN_TEXT_VALUE(&inspected));
-      GRN_OBJ_FIN(ctx, &inspected);
+                       grn_ctx_inspect(ctx, prefix));
       goto exit;
     }
     if (prefix && GRN_TEXT_LEN(prefix) > 0) {
