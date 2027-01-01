@@ -1,0 +1,58 @@
+table_create Memos TABLE_NO_KEY
+[[0,0.0,0.0],true]
+column_create Memos title COLUMN_SCALAR ShortText
+[[0,0.0,0.0],true]
+column_create Memos tags COLUMN_VECTOR ShortText
+[[0,0.0,0.0],true]
+load --table Memos
+[
+{"title": "Groonga", "tags": ["C", "search"]},
+{"title": "Rroonga", "tags": ["Ruby", "Groonga"]},
+{"title": "Ruby", "tags": ["language"]}
+]
+[[0,0.0,0.0],3]
+select Memos --match_columns title||tags --query Groonga
+[
+  [
+    0,
+    0.0,
+    0.0
+  ],
+  [
+    [
+      [
+        2
+      ],
+      [
+        [
+          "_id",
+          "UInt32"
+        ],
+        [
+          "tags",
+          "ShortText"
+        ],
+        [
+          "title",
+          "ShortText"
+        ]
+      ],
+      [
+        1,
+        [
+          "C",
+          "search"
+        ],
+        "Groonga"
+      ],
+      [
+        2,
+        [
+          "Ruby",
+          "Groonga"
+        ],
+        "Rroonga"
+      ]
+    ]
+  ]
+]

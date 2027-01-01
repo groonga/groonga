@@ -1,0 +1,48 @@
+table_create Memos TABLE_NO_KEY
+[[0,0.0,0.0],true]
+column_create Memos title COLUMN_SCALAR ShortText
+[[0,0.0,0.0],true]
+column_create Memos content COLUMN_SCALAR ShortText
+[[0,0.0,0.0],true]
+load --table Memos
+[
+{"title": "Groonga", "content": "Fast full text search"},
+{"title": "Mroonga", "content": "MySQL storage engine based on Groonga"},
+{"title": "PGroonga", "content": "PostgreSQL extension"},
+{"title": "Rroonga", "content": "Ruby bindings"}
+]
+[[0,0.0,0.0],4]
+select Memos --match_columns title||content --query 'post*'
+[
+  [
+    0,
+    0.0,
+    0.0
+  ],
+  [
+    [
+      [
+        1
+      ],
+      [
+        [
+          "_id",
+          "UInt32"
+        ],
+        [
+          "content",
+          "ShortText"
+        ],
+        [
+          "title",
+          "ShortText"
+        ]
+      ],
+      [
+        3,
+        "PostgreSQL extension",
+        "PGroonga"
+      ]
+    ]
+  ]
+]

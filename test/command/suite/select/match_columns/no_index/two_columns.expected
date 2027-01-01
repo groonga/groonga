@@ -19,7 +19,7 @@ select Memos --match_columns title||content --query Groonga
   [
     [
       [
-        0
+        1
       ],
       [
         [
@@ -34,6 +34,11 @@ select Memos --match_columns title||content --query Groonga
           "title",
           "ShortText"
         ]
+      ],
+      [
+        1,
+        "Try Groonga!",
+        "Groonga"
       ]
     ]
   ]

@@ -1,0 +1,60 @@
+table_create Users TABLE_HASH_KEY ShortText
+[[0,0.0,0.0],true]
+column_create Users name COLUMN_SCALAR ShortText
+[[0,0.0,0.0],true]
+table_create Memos TABLE_HASH_KEY ShortText
+[[0,0.0,0.0],true]
+column_create Memos user COLUMN_SCALAR Users
+[[0,0.0,0.0],true]
+load --table Users
+[
+{"_key": "alice", "name": "Alice Groonga"},
+{"_key": "bob", "name": "Bob"}
+]
+[[0,0.0,0.0],2]
+load --table Memos
+[
+{"_key": "Groonga", "user": "bob"},
+{"_key": "Mroonga", "user": "alice"},
+{"_key": "Rroonga", "user": "bob"}
+]
+[[0,0.0,0.0],3]
+select Memos --match_columns _key||user.name --query Groonga
+[
+  [
+    0,
+    0.0,
+    0.0
+  ],
+  [
+    [
+      [
+        2
+      ],
+      [
+        [
+          "_id",
+          "UInt32"
+        ],
+        [
+          "_key",
+          "ShortText"
+        ],
+        [
+          "user",
+          "Users"
+        ]
+      ],
+      [
+        1,
+        "Groonga",
+        "bob"
+      ],
+      [
+        2,
+        "Mroonga",
+        "alice"
+      ]
+    ]
+  ]
+]
