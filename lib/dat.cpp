@@ -185,9 +185,10 @@ namespace {
     GRN_OBJ_FIN(ctx, &(dat->token_filter_procs));
   }
 
-  void
+  grn_rc
   grn_dat_fin(grn_ctx *ctx, grn_dat *dat)
   {
+    grn_rc rc = GRN_SUCCESS;
     CRITICAL_SECTION_FIN(dat->lock);
     grn_dat_trie_delete(ctx, static_cast<grn::dat::Trie *>(dat->old_trie));
     grn_dat_trie_delete(ctx, static_cast<grn::dat::Trie *>(dat->trie));
@@ -198,13 +199,14 @@ namespace {
         uint32_t n_dirty_opens;
         GRN_ATOMIC_ADD_EX(&(dat->header->n_dirty_opens), -1, n_dirty_opens);
       }
-      grn_io_close(ctx, dat->io);
+      rc = grn_io_close(ctx, dat->io);
       dat->io = NULL;
     }
     grn_table_module_fin(ctx, &(dat->tokenizer));
     grn_table_modules_fin(ctx, &(dat->normalizers));
     grn_dat_close_token_filters(ctx, dat);
     grn_table_modules_fin(ctx, &(dat->extractors));
+    return rc;
   }
 
   /*
@@ -1027,15 +1029,19 @@ grn_dat_open(grn_ctx *ctx, const char *path)
 grn_rc
 grn_dat_close(grn_ctx *ctx, grn_dat *dat)
 {
+  grn_rc rc = GRN_SUCCESS;
   if (dat) {
     if (dat->io->path[0] != '\0' &&
         GRN_CTX_GET_WAL_ROLE(ctx) == GRN_WAL_ROLE_PRIMARY) {
       grn_obj_flush(ctx, reinterpret_cast<grn_obj *>(dat));
     }
-    grn_dat_fin(ctx, dat);
+    rc = grn_dat_fin(ctx, dat);
+    if (rc != GRN_SUCCESS) {
+      ERR(rc, "[dat][close] failed to close IO");
+    }
     GRN_FREE(dat);
   }
-  return GRN_SUCCESS;
+  return rc;
 }
 
 grn_rc
