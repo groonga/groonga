@@ -1890,7 +1890,7 @@ namespace {
         if (tag.is_embedded) {
           GRN_BULK_REWIND(&string_value_);
           const size_t size = tag.metadata;
-          std::memcpy(embedded_string_buffer_, &(tag.data), size);
+          grn_memcpy(embedded_string_buffer_, &(tag.data), size);
           GRN_TEXT_SET(ctx_, &string_value_, embedded_string_buffer_, size);
         } else {
           const auto index = tag.data;

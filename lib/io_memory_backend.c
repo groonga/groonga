@@ -149,7 +149,7 @@ grn_io_memory_write_range(grn_io_memory_file *file,
         return false;
       }
     }
-    memcpy(file->chunks[nth_chunk] + chunk_offset, source, chunk_size);
+    grn_memcpy(file->chunks[nth_chunk] + chunk_offset, source, chunk_size);
     source += chunk_size;
     offset += chunk_size;
     size -= chunk_size;
@@ -173,7 +173,9 @@ grn_io_memory_read_range(grn_io_memory_file *file,
       chunk_size = size;
     }
     if (nth_chunk < file->n_chunks && file->chunks[nth_chunk]) {
-      memcpy(destination, file->chunks[nth_chunk] + chunk_offset, chunk_size);
+      grn_memcpy(destination,
+                 file->chunks[nth_chunk] + chunk_offset,
+                 chunk_size);
     } else {
       memset(destination, 0, chunk_size);
     }
@@ -211,7 +213,7 @@ grn_io_memory_open(grn_ctx *ctx,
     }
     memory_file = calloc(1, sizeof(grn_io_memory_file));
     if (memory_file) {
-      memory_file->path = strdup(path);
+      memory_file->path = grn_strdup_raw(path);
     }
     if (!memory_file || !memory_file->path) {
       free(memory_file);
@@ -443,7 +445,7 @@ grn_io_memory_path_rename(grn_ctx *ctx,
     rc = ctx->rc;
     goto exit;
   }
-  char *path = strdup(new_path);
+  char *path = grn_strdup_raw(new_path);
   if (!path) {
     ERR(GRN_NO_MEMORY_AVAILABLE,
         "[io][memory][path][rename] failed to allocate: <%s> -> <%s>",

@@ -3911,7 +3911,7 @@ grn_bulk_detach(grn_ctx *ctx, grn_obj *bulk)
     if (!data) {
       return NULL;
     }
-    memcpy(data, GRN_BULK_HEAD(bulk), GRN_BULK_VSIZE(bulk));
+    grn_memcpy(data, GRN_BULK_HEAD(bulk), GRN_BULK_VSIZE(bulk));
   }
   GRN_BULK_REWIND(bulk);
   return data;
