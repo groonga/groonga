@@ -3134,21 +3134,24 @@ grn_io_file_is_opened_posix(fileinfo *fi)
 static inline grn_rc
 grn_io_file_close_posix(grn_ctx *ctx, fileinfo *fi)
 {
+  grn_rc rc = GRN_SUCCESS;
   if (fi->fd != -1) {
     if (grn_close(fi->fd) == -1) {
       ERRNO_ERR("close");
-      return ctx->rc;
-    }
-    fi->fd = -1;
-    if (fi->path) {
+      rc = ctx->rc;
+    } else if (fi->path) {
       GRN_LOG(ctx, GRN_LOG_DUMP, "[io][close] <%s>", fi->path);
     }
+    /* We can't retry close() on failure. The file descriptor may be
+     * already released and reused by other thread. For example, it's
+     * always released on Linux. */
+    fi->fd = -1;
   }
   if (fi->path) {
     free(fi->path);
     fi->path = NULL;
   }
-  return GRN_SUCCESS;
+  return rc;
 }
 
 /* WASI doesn't have mmap(). wasi-libc provides an emulation but it
