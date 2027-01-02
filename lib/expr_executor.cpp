@@ -97,13 +97,29 @@ namespace {
     }
   }
 
+  // The stack has pointers to elements of e->values. So we can't expand
+  // e->values here.
+  inline bool
+  use_value(grn_ctx *ctx, ExecuteData &data)
+  {
+    if (data.vp - data.e->values >=
+        static_cast<ptrdiff_t>(data.e->values_size)) {
+      ERR(GRN_NO_MEMORY_AVAILABLE, "no more e->values");
+      return false;
+    }
+    data.vp++;
+    if (data.vp - data.e->values > data.e->values_tail) {
+      data.e->values_tail = data.vp - data.e->values;
+    }
+    return true;
+  }
+
   inline bool
   push1(grn_ctx *ctx, ExecuteData &data, grn_obj *v)
   {
     if (EXPRVP(v)) {
-      data.vp++;
-      if (data.vp - data.e->values > data.e->values_tail) {
-        data.e->values_tail = data.vp - data.e->values;
+      if (!use_value(ctx, data)) {
+        return false;
       }
     }
     data.s1 = data.s0;
@@ -147,11 +163,12 @@ namespace {
       data.sp += (ctx->impl->stack - data.s_);
       data.s_ = ctx->impl->stack;
     }
-    *(data.sp) = data.s0 = value = data.vp++;
-    data.sp++;
-    if (data.vp - data.e->values > data.e->values_tail) {
-      data.e->values_tail = data.vp - data.e->values;
+    grn_obj *next_value = data.vp;
+    if (!use_value(ctx, data)) {
+      return false;
     }
+    *(data.sp) = data.s0 = value = next_value;
+    data.sp++;
     return true;
   }
 
@@ -166,10 +183,11 @@ namespace {
         ERR(GRN_INVALID_ARGUMENT, "stack underflow");
         return false;
       }
-      data.sp[-1] = data.s0 = value = data.vp++;
-      if (data.vp - data.e->values > data.e->values_tail) {
-        data.e->values_tail = data.vp - data.e->values;
+      grn_obj *next_value = data.vp;
+      if (!use_value(ctx, data)) {
+        return false;
       }
+      data.sp[-1] = data.s0 = value = next_value;
       data.s0->header.impl_flags |= GRN_OBJ_EXPRVALUE;
     }
     return true;
@@ -196,10 +214,11 @@ namespace {
       return false;
     }
     data.s1 = (data.sp > data.s_ + 1) ? data.sp[-2] : NULL;
-    data.sp[-1] = data.s0 = value = data.vp++;
-    if (data.vp - data.e->values > data.e->values_tail) {
-      data.e->values_tail = data.vp - data.e->values;
+    grn_obj *next_value = data.vp;
+    if (!use_value(ctx, data)) {
+      return false;
     }
+    data.sp[-1] = data.s0 = value = next_value;
     data.s0->header.impl_flags |= GRN_OBJ_EXPRVALUE;
     return true;
   }
