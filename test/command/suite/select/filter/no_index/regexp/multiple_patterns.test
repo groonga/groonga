@@ -1,0 +1,12 @@
+table_create Memos TABLE_NO_KEY
+column_create Memos content COLUMN_SCALAR Text
+
+load --table Memos
+[
+{"content": "groonga"},
+{"content": "mroonga"},
+{"content": "rroonga x"}
+]
+
+select Memos \
+  --filter '(content @~ "\\\\Agr") == true || (content @~ "x\\\\z") == true'

@@ -36,6 +36,7 @@
 #include "grn_snip.h"
 #include "grn_output.h"
 #include "grn_normalizer.h"
+#include "grn_onigmo.h"
 #include "grn_mrb.h"
 #include "grn_ctx_impl_mrb.h"
 #include "grn_ctx_impl_lua.h"
@@ -369,6 +370,7 @@ grn_ctx_impl_init(grn_ctx *ctx)
     GRN_TEXT_INIT(&buffer, 0);
   }
   ctx->impl->inspect.current = 0;
+  ctx->impl->onigmo_cache = NULL;
 
   CRITICAL_SECTION_INIT(ctx->impl->lock);
   CRITICAL_SECTION_INIT(ctx->impl->columns_cache_lock);
@@ -889,6 +891,9 @@ grn_ctx_impl_fin(grn_ctx *ctx)
   }
   GRN_HASH_EACH_END(ctx, cursor);
   grn_hash_close(ctx, ctx->impl->variables);
+#ifdef GRN_SUPPORT_REGEXP
+  grn_onigmo_cache_fin(ctx);
+#endif
   {
     grn_obj *stack;
     grn_obj *spaces;

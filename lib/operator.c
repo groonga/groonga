@@ -1347,21 +1347,13 @@ string_match_regexp(grn_ctx *ctx,
                     unsigned int pattern_len)
 {
 #ifdef GRN_SUPPORT_REGEXP
-  OnigRegex regex;
-
-  regex = grn_onigmo_new(ctx,
-                         pattern,
-                         pattern_len,
-                         GRN_ONIGMO_OPTION_DEFAULT,
-                         GRN_ONIGMO_SYNTAX_DEFAULT,
-                         "[operator]");
+  OnigRegex regex =
+    grn_onigmo_cache_get(ctx, pattern, pattern_len, "[operator]");
   if (!regex) {
     return false;
   }
 
-  bool matched = regexp_is_match(ctx, regex, target, target_len);
-  onig_free(regex);
-  return matched;
+  return regexp_is_match(ctx, regex, target, target_len);
 #else  /* GRN_SUPPORT_REGEXP */
   return false;
 #endif /* GRN_SUPPORT_REGEXP */
@@ -1636,19 +1628,16 @@ exec_regexp_uvector_bulk(grn_ctx *ctx, grn_obj *uvector, grn_obj *pattern)
     return false;
   }
 
-  regex = grn_onigmo_new(ctx,
-                         GRN_TEXT_VALUE(pattern),
-                         GRN_TEXT_LEN(pattern),
-                         GRN_ONIGMO_OPTION_DEFAULT,
-                         GRN_ONIGMO_SYNTAX_DEFAULT,
-                         "[operator]");
+  regex = grn_onigmo_cache_get(ctx,
+                               GRN_TEXT_VALUE(pattern),
+                               GRN_TEXT_LEN(pattern),
+                               "[operator]");
   if (!regex) {
     return false;
   }
 
   domain = grn_ctx_at(ctx, uvector->header.domain);
   if (!domain) {
-    onig_free(regex);
     return false;
   }
 
@@ -1698,8 +1687,6 @@ exec_regexp_uvector_bulk(grn_ctx *ctx, grn_obj *uvector, grn_obj *pattern)
 
   grn_obj_unlink(ctx, domain);
 
-  onig_free(regex);
-
   return matched;
 #else  /* GRN_SUPPORT_REGEXP */
   return false;
@@ -1720,12 +1707,10 @@ exec_regexp_vector_bulk(grn_ctx *ctx, grn_obj *vector, grn_obj *pattern)
     return false;
   }
 
-  regex = grn_onigmo_new(ctx,
-                         GRN_TEXT_VALUE(pattern),
-                         GRN_TEXT_LEN(pattern),
-                         GRN_ONIGMO_OPTION_DEFAULT,
-                         GRN_ONIGMO_SYNTAX_DEFAULT,
-                         "[operator]");
+  regex = grn_onigmo_cache_get(ctx,
+                               GRN_TEXT_VALUE(pattern),
+                               GRN_TEXT_LEN(pattern),
+                               "[operator]");
   if (!regex) {
     return false;
   }
@@ -1764,8 +1749,6 @@ exec_regexp_vector_bulk(grn_ctx *ctx, grn_obj *vector, grn_obj *pattern)
     }
   }
   grn_obj_unlink(ctx, normalizer);
-
-  onig_free(regex);
 
   return matched;
 #else  /* GRN_SUPPORT_REGEXP */

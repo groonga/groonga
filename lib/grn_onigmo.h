@@ -47,6 +47,18 @@ grn_onigmo_new(grn_ctx *ctx,
                const OnigSyntaxType *syntax,
                const char *context);
 
+/* This returns a regular expression compiled with
+ * GRN_ONIGMO_OPTION_DEFAULT and GRN_ONIGMO_SYNTAX_DEFAULT. It's cached
+ * in ctx. The returned regular expression is owned by ctx. Callers
+ * must not free it. It may be freed by the next call. */
+OnigRegex
+grn_onigmo_cache_get(grn_ctx *ctx,
+                     const char *pattern,
+                     size_t pattern_length,
+                     const char *context);
+void
+grn_onigmo_cache_fin(grn_ctx *ctx);
+
 #endif /* GRN_SUPPORT_REGEXP */
 
 #ifdef __cplusplus
