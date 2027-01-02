@@ -1349,7 +1349,7 @@ grn_com_sopen(grn_ctx *ctx,
   }
   cs->accepting = true;
 exit:
-  if (!cs && lfd != 1) {
+  if (!cs && lfd != GRN_INVALID_SOCKET) {
     grn_sock_close(lfd);
   }
   if (bind_address_info) {
