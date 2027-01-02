@@ -2005,8 +2005,8 @@ grn_p_loader(grn_ctx *ctx, grn_loader *loader)
     grn_obj *value = ((grn_obj *)GRN_BULK_HEAD(&(loader->values))) + i;
     GRN_BULK_REWIND(&buffer);
     grn_inspect(ctx, &buffer, value);
-    printf("    %" GRN_FMT_SIZE ": %.*s,\n",
-           i,
+    printf("    %llu: %.*s,\n",
+           (unsigned long long)i,
            (int)GRN_TEXT_LEN(&buffer),
            GRN_TEXT_VALUE(&buffer));
   }
