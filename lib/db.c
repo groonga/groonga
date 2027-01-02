@@ -11955,10 +11955,14 @@ grn_table_rename(grn_ctx *ctx,
       grn_id *key;
       char fullname[GRN_TABLE_MAX_KEY_SIZE];
       grn_memcpy(fullname, name, name_size);
-      fullname[name_size] = GRN_DB_DELIMITER;
       GRN_HASH_EACH(ctx, cols, id, &key, NULL, NULL, {
         grn_obj *col = grn_ctx_at(ctx, *key);
         if (col) {
+          /* We must not do this without a column. If name_size is
+           * GRN_TABLE_MAX_KEY_SIZE, this is out of fullname. The
+           * table doesn't have a column in the case because
+           * grn_table_rename_check_name_size() rejects it. */
+          fullname[name_size] = GRN_DB_DELIMITER;
           int colname_len =
             grn_column_name(ctx,
                             col,
