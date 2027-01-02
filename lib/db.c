@@ -11928,6 +11928,20 @@ grn_table_rename(grn_ctx *ctx,
         name);
     goto exit;
   }
+  if (!name || name_size == 0) {
+    GRN_DEFINE_NAME_CUSTOM(table, table_name);
+    rc = GRN_INVALID_ARGUMENT;
+    ERR(rc,
+        "[table][rename] new name is missing: <%.*s>",
+        table_name_size,
+        table_name);
+    goto exit;
+  }
+  if (grn_db_check_name(ctx, name, name_size) != GRN_SUCCESS) {
+    GRN_DB_CHECK_NAME_ERR("[table][rename]", name, name_size);
+    rc = ctx->rc;
+    goto exit;
+  }
 
   if ((cols = grn_hash_create(ctx,
                               NULL,
@@ -11981,6 +11995,20 @@ grn_column_rename(grn_ctx *ctx,
         grn_ctx_inspect(ctx, column),
         (int)name_size,
         name);
+    goto exit;
+  }
+  if (!name || name_size == 0) {
+    GRN_DEFINE_NAME_CUSTOM(column, column_name);
+    rc = GRN_INVALID_ARGUMENT;
+    ERR(rc,
+        "[column][rename] new name is missing: <%.*s>",
+        column_name_size,
+        column_name);
+    goto exit;
+  }
+  if (grn_db_check_name(ctx, name, name_size) != GRN_SUCCESS) {
+    GRN_DB_CHECK_NAME_ERR("[column][rename]", name, name_size);
+    rc = ctx->rc;
     goto exit;
   }
   char fullname[GRN_TABLE_MAX_KEY_SIZE];
