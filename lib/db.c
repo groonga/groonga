@@ -8977,7 +8977,7 @@ grn_obj_set_info_source_validate(grn_ctx *ctx, grn_obj *obj, grn_obj *value)
   }
   lexicon_domain_is_table = grn_obj_is_table(ctx, lexicon_domain);
   {
-    grn_obj *tokenizer;
+    grn_obj *tokenizer = NULL;
     grn_table_get_info(ctx, lexicon, NULL, NULL, &tokenizer, NULL, NULL);
     lexicon_have_tokenizer = (tokenizer != NULL);
 
@@ -10439,7 +10439,7 @@ static grn_rc
 remove_columns(grn_ctx *ctx, grn_obj *table, uint32_t flags)
 {
   grn_id table_id = DB_OBJ(table)->id;
-  uint32_t table_name_size;
+  uint32_t table_name_size = 0;
   const char *table_name =
     _grn_table_key(ctx, ctx->impl->db, table_id, &table_name_size);
   return remove_columns_raw(ctx, table_id, table_name, table_name_size, flags);
@@ -16051,7 +16051,7 @@ grn_column_find_index_data_column_range(grn_ctx *ctx,
 
     int section = (MULTI_COLUMN_INDEXP(target)) ? hook_data->section : 0;
     grn_obj *lexicon = grn_ctx_at(ctx, target->header.domain);
-    grn_obj *tokenizer;
+    grn_obj *tokenizer = NULL;
     if (!lexicon) {
       report_hook_has_dangling_reference_error(ctx,
                                                target,

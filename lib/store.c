@@ -1630,7 +1630,7 @@ grn_ja_get_max_partition_id(grn_ctx *ctx,
 static grn_rc
 grn_ja_remove_additional_partitions(grn_ctx *ctx, const char *ja_path)
 {
-  uint8_t max_partition_id;
+  uint8_t max_partition_id = 0;
   grn_rc rc = grn_ja_get_max_partition_id(ctx, ja_path, &max_partition_id);
   if (rc != GRN_SUCCESS) {
     return rc;
@@ -3230,7 +3230,7 @@ grn_ja_set_partition_id(grn_ctx *ctx,
 static grn_ja *
 grn_ja_resolve_partition(grn_ctx *ctx, grn_ja *ja, grn_id id)
 {
-  uint8_t partition_id;
+  uint8_t partition_id = 0;
   if (grn_ja_get_partition_id(ctx, ja, id, &partition_id) != GRN_SUCCESS) {
     return NULL;
   }

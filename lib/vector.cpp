@@ -302,7 +302,7 @@ grn_vector_get_element(grn_ctx *ctx,
                        uint32_t *weight,
                        grn_id *domain)
 {
-  float weight_float;
+  float weight_float = 0.0f;
   uint32_t length = grn_vector_get_element_float(ctx,
                                                  vector,
                                                  offset,
@@ -356,7 +356,7 @@ grn_vector_pop_element(grn_ctx *ctx,
                        uint32_t *weight,
                        grn_id *domain)
 {
-  float weight_float;
+  float weight_float = 0.0f;
   uint32_t length =
     grn_vector_pop_element_float(ctx, vector, str, &weight_float, domain);
   if (weight) {
@@ -585,9 +585,9 @@ grn_vector_copy(grn_ctx *ctx, grn_obj *src, grn_obj *dest)
   uint32_t n_elements = grn_vector_size(ctx, src);
   uint32_t i;
   for (i = 0; i < n_elements; i++) {
-    const char *content;
-    float weight;
-    grn_id domain;
+    const char *content = nullptr;
+    float weight = 0.0f;
+    grn_id domain = GRN_ID_NIL;
     uint32_t content_size =
       grn_vector_get_element_float(ctx, src, i, &content, &weight, &domain);
     grn_vector_add_element_float(ctx,
@@ -637,8 +637,8 @@ grn_vector_join(grn_ctx *ctx,
     if (i > 0 && separator_length > 0) {
       GRN_TEXT_PUT(ctx, destination, separator, separator_length);
     }
-    const char *content;
-    grn_id domain;
+    const char *content = nullptr;
+    grn_id domain = GRN_ID_NIL;
     uint32_t content_size =
       grn_vector_get_element_float(ctx, vector, i, &content, NULL, &domain);
     GRN_TEXT_SET(ctx, &element, content, content_size);
@@ -744,7 +744,7 @@ grn_uvector_get_element(grn_ctx *ctx,
                         uint32_t offset,
                         uint32_t *weight)
 {
-  float weight_float;
+  float weight_float = 0.0f;
   grn_id id =
     grn_uvector_get_element_record(ctx, uvector, offset, &weight_float);
   if (weight) {
