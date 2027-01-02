@@ -579,7 +579,7 @@ grn_com_receiver(grn_ctx *ctx, grn_com *com)
   if (ev->acceptor == com) {
     grn_com *ncs;
     grn_sock fd = accept(com->fd, NULL, NULL);
-    if (fd == -1) {
+    if (fd == GRN_INVALID_SOCKET) {
       if (errno == EMFILE) {
         grn_com_event_stop_accept(ctx, ev);
       } else {
@@ -1096,7 +1096,7 @@ exit:
 grn_com *
 grn_com_copen(grn_ctx *ctx, grn_com_event *ev, const char *dest, int port)
 {
-  grn_sock fd = -1;
+  grn_sock fd = GRN_INVALID_SOCKET;
   grn_com *cs = NULL;
 
   struct addrinfo hints, *addrinfo_list, *addrinfo_ptr;
@@ -1250,7 +1250,7 @@ grn_com_sopen(grn_ctx *ctx,
               grn_msg_handler *func,
               struct hostent *he)
 {
-  grn_sock lfd = -1;
+  grn_sock lfd = GRN_INVALID_SOCKET;
   grn_com *cs = NULL;
   int getaddrinfo_result;
   struct addrinfo *bind_address_info = NULL;
@@ -1300,7 +1300,8 @@ grn_com_sopen(grn_ctx *ctx,
     }
     goto exit;
   }
-  if ((lfd = socket(bind_address_info->ai_family, SOCK_STREAM, 0)) == -1) {
+  if ((lfd = socket(bind_address_info->ai_family, SOCK_STREAM, 0)) ==
+      GRN_INVALID_SOCKET) {
     SOERR("socket");
     goto exit;
   }
