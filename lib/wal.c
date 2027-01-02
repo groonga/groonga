@@ -1553,12 +1553,12 @@ grn_wal_dump(grn_ctx *ctx, grn_obj *obj)
           }
           break;
         default :
-          printf("%" GRN_FMT_INT64U, kv->val.via.u64);
+          printf("%llu", (unsigned long long)(kv->val.via.u64));
           break;
         }
         break;
       case MSGPACK_OBJECT_NEGATIVE_INTEGER :
-        printf("%" GRN_FMT_INT64D, kv->val.via.i64);
+        printf("%lld", (long long)(kv->val.via.i64));
         break;
       case MSGPACK_OBJECT_FLOAT32 :
       case MSGPACK_OBJECT_FLOAT64 :
