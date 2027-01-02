@@ -666,7 +666,11 @@ grn_db_open(grn_ctx *ctx, const char *path)
   s->obj.db = (grn_obj *)s;
   s->obj.header.domain = GRN_ID_NIL;
   DB_OBJ(&s->obj)->range = GRN_ID_NIL;
-  grn_ctx_use(ctx, (grn_obj *)s);
+  /* grn_ctx_use() does nothing when an error is already reported. The
+   * database must be the current database to initialize it. */
+  if (grn_ctx_use(ctx, (grn_obj *)s) != GRN_SUCCESS) {
+    goto exit;
+  }
   {
     bool need_flush = false;
     unsigned int n_records;
