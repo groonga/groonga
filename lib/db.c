@@ -387,7 +387,11 @@ grn_db_create(grn_ctx *ctx, const char *path, grn_db_create_optarg *optarg)
   if (!s->options) {
     goto exit;
   }
-  grn_ctx_use(ctx, (grn_obj *)s);
+  /* grn_ctx_use() does nothing when an error is already reported. The
+   * database must be the current database to initialize it. */
+  if (grn_ctx_use(ctx, (grn_obj *)s) != GRN_SUCCESS) {
+    goto exit;
+  }
   grn_db_init_builtin_types(ctx);
   if (ctx->rc != GRN_SUCCESS) {
     goto exit;
