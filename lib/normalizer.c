@@ -2482,9 +2482,9 @@ grn_nfkc_normalize_unify_stateless(grn_ctx *ctx,
     if (unify->c) {
       size_t i;
       if (unifying == current) {
-        memcpy(unify->c,
-               data->context.checks + i_byte,
-               sizeof(int16_t) * char_length);
+        grn_memcpy(unify->c,
+                   data->context.checks + i_byte,
+                   sizeof(int16_t) * char_length);
         unify->c += char_length;
       } else {
         *(unify->c++) += data->context.checks[i_byte];
@@ -3760,22 +3760,22 @@ grn_nfkc_normalize_unify_stateful(grn_ctx *ctx,
       unify->d += n_unified_bytes;
       unify->n_characters += n_unified_characters;
       if (unify->t) {
-        memcpy(unify->t,
-               data->context.types + i_character,
-               sizeof(uint8_t) * n_unified_characters);
+        grn_memcpy(unify->t,
+                   data->context.types + i_character,
+                   sizeof(uint8_t) * n_unified_characters);
         unify->t += n_unified_characters;
       }
       if (unify->c) {
-        memcpy(unify->c,
-               data->context.checks + i_byte,
-               sizeof(int16_t) * n_unified_bytes);
+        grn_memcpy(unify->c,
+                   data->context.checks + i_byte,
+                   sizeof(int16_t) * n_unified_bytes);
         unify->c += n_unified_bytes;
         unify->c[0] = 0;
       }
       if (unify->o) {
-        memcpy(unify->o,
-               data->context.offsets + i_character,
-               sizeof(uint64_t) * n_unified_characters);
+        grn_memcpy(unify->o,
+                   data->context.offsets + i_character,
+                   sizeof(uint64_t) * n_unified_characters);
         unify->o += n_unified_characters;
       }
     } else {
