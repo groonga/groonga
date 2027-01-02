@@ -70,7 +70,7 @@ targets.each do |target|
   case target
   when "base64"
     version = cmakelists[/set\(GRN_BASE64_BUNDLED_VERSION \"(.+)"\)/, 1]
-    url = "https://github.com/aklomp/base64/archive/refs/tags/"
+    url = "https://github.com/aklomp/akbase64/archive/refs/tags/"
     url << "v#{version}.tar.gz"
     download(url, "base64-#{version}.tar.gz")
   when "blosc"

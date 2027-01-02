@@ -2292,12 +2292,12 @@ else()
   set(GRN_WITH_CURL FALSE)
 endif()
 
-set(GRN_BASE64_BUNDLED_VERSION "0.5.2")
+set(GRN_BASE64_BUNDLED_VERSION "0.6.1")
 set(GRN_BASE64_BUNDLED_SHA256
-    "723a0f9f4cf44cf79e97bcc315ec8f85e52eb104c8882942c3f2fba95acc080d")
+    "6d1c8284d9d946e21972a56925d9283cd16d679019627c40eb7708c0b73c6550")
 set(GRN_WITH_BASE64
     "auto"
-    CACHE STRING "Use aklomp/base64 for ShortBinary/Binary/LargeBinary.")
+    CACHE STRING "Use aklomp/akbase64 for ShortBinary/Binary/LargeBinary.")
 set(GRN_WITH_BASE64_BUNDLED FALSE)
 if(NOT "${GRN_WITH_BASE64}" STREQUAL "no")
   if("${GRN_WITH_BASE64}" STREQUAL "bundled")
@@ -2326,7 +2326,7 @@ if(NOT "${GRN_WITH_BASE64}" STREQUAL "no")
         set(BASE64_SOURCE_URL ${BASE64_SOURCE_LOCAL_PATH})
       else()
         set(BASE64_SOURCE_URL
-            "https://github.com/aklomp/base64/archive/refs/tags")
+            "https://github.com/aklomp/akbase64/archive/refs/tags")
         string(APPEND BASE64_SOURCE_URL
                "/v${GRN_BASE64_BUNDLED_VERSION}.tar.gz")
       endif()
