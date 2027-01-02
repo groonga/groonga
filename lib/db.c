@@ -431,6 +431,7 @@ exit:
       grn_options_close(ctx, s->options);
       grn_options_remove(ctx, path);
     }
+    grn_array_close(ctx, s->deferred_unrefs);
     grn_tiny_array_fin(&s->values);
     CRITICAL_SECTION_FIN(s->lock);
     GRN_FREE(s);
