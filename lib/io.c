@@ -725,8 +725,8 @@ grn_io_create(grn_ctx *ctx,
         header->flags = flags;
         header->lock = 0;
         grn_memcpy(header->idstr, GRN_IO_IDSTR, 16);
-        grn_io_file_sync(ctx, &(fis[0]), header, b);
-        if ((io = GRN_CALLOC(sizeof(grn_io)))) {
+        if (grn_io_file_sync(ctx, &(fis[0]), header, b) == 0 &&
+            (io = GRN_CALLOC(sizeof(grn_io)))) {
           grn_io_mapinfo *maps = NULL;
           if ((maps = GRN_CALLOC(sizeof(grn_io_mapinfo) * max_segment))) {
             grn_strncpy(io->path, PATH_MAX, path, path_length + 1);
